@@ -10,7 +10,7 @@ project = Path(__file__).resolve().parent
 repo = project.parent
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
-metadata = json.loads(subprocess.check_output(['cargo', 'metadata', '--locked', '--offline', '--format-version', '1', '--manifest-path', str(project / 'Cargo.toml')], cwd=repo / 'memvid-agent-core'))
+metadata = json.loads(subprocess.check_output(['cargo', 'metadata', '--locked', '--format-version', '1', '--manifest-path', str(project / 'Cargo.toml')], cwd=repo / 'memvid-agent-core'))
 lines = ['Dependencias registradas en Cargo.lock; algunas pueden ser de compilación o de otras plataformas.\n']
 for package in sorted(metadata['packages'], key=lambda p: (p['name'], p['version'])):
     lines.append(f"{package['name']} {package['version']} | {package.get('license') or 'ver archivos incluidos'} | {package.get('repository') or ''}\n")
