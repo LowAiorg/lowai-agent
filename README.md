@@ -156,6 +156,33 @@ Después abre **JULIA** en el menú de aplicaciones o pulsa su icono en la barra
 
 Desinstalar el paquete no borra `~/.local/share/julia`: conserva conversaciones, configuración, modelos y conocimiento. Para borrar también los datos personales hay que eliminar esa carpeta manualmente.
 
+### Docker y contenedores
+
+El `.deb` se puede instalar en una imagen `ubuntu:24.04`:
+
+```bash
+docker run --rm -it \
+  -v "$PWD/julia-voz_0.1.0_amd64.deb:/tmp/julia.deb:ro" \
+  -v julia-data:/root/.local/share/julia \
+  ubuntu:24.04
+```
+
+Dentro del contenedor:
+
+```bash
+apt-get update
+apt-get install -y /tmp/julia.deb
+```
+
+Comprobaciones realizadas en `ubuntu:24.04`:
+
+- `apt` resuelve todas las dependencias y el paquete queda `install ok installed`.
+- `python3` importa GTK 3 y WebKit2 4.1.
+- Están presentes `julia-backend-generic`, `julia-backend-avx2` y el catálogo de modelos.
+- `dpkg -V julia-voz` queda limpio si se desactiva la exclusión de documentación que traen algunas imágenes Docker (`/etc/dpkg/dpkg.cfg.d/excludes`).
+
+JULIA es una aplicación de escritorio: para abrir la interfaz dentro de un contenedor hacen falta un servidor X11/Wayland, DBus y, para voz, acceso a PulseAudio y `/dev/snd`. Sin esos elementos la instalación es correcta, pero no se puede usar la ventana ni el micrófono. El modelo de lenguaje no va dentro del `.deb`: se descarga en el primer arranque, por lo que el contenedor necesita Internet y un volumen para `~/.local/share/julia`. El sandbox puede requerir `--privileged` o una política de namespaces adecuada; si no está disponible, JULIA lo indica y sigue funcionando.
+
 ---
 
 ## Primer arranque
