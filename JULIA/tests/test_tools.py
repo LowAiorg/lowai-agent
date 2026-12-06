@@ -243,6 +243,7 @@ class ToolTests(unittest.TestCase):
             self.assertIn('echo hola', files[0].read_text(encoding='utf-8'))
 
     def test_git_tools_in_temporary_repository(self):
+        self.assertEqual(tools._git_env()['GIT_TERMINAL_PROMPT'], '0')
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             subprocess.run(['git', 'init', '-q'], cwd=root, check=True)

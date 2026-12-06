@@ -1007,7 +1007,11 @@ GIT_MAX_OUTPUT = 32768
 
 def _git_env():
     keys = ('HOME', 'PATH', 'LANG', 'LANGUAGE', 'LC_ALL', 'LC_CTYPE', 'TERM')
-    return {key: value for key, value in os.environ.items() if key in keys}
+    env = {key: value for key, value in os.environ.items() if key in keys}
+    env['GIT_TERMINAL_PROMPT'] = '0'
+    env['GIT_PAGER'] = 'cat'
+    env.setdefault('GIT_SSH_COMMAND', 'ssh -o BatchMode=yes -o ConnectTimeout=10')
+    return env
 
 
 def _run_git(project, args, name, cancelled=None, timeout=30):
