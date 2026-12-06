@@ -339,6 +339,10 @@ def help_text():
                       'subtarea acotada de 2 pasos.\n'
                       '· Código: pide una función o programa y JULIA lo escribirá sin decir que '
                       'necesita hardware. Para probarlo, pide el sandbox: bubblewrap sin red y sin HOME.\n'
+                      '· Scripts: el botón «⤓ Descargar script» guarda el código en ~/Downloads; '
+                      'script.save también puede hacerlo desde el agente.\n'
+                      '· Git: estado, diff, log, ramas, add, commit, push y pull dentro del proyecto, '
+                      'con confirmación para las acciones que escriben o usan la red.\n'
                       '· Conversaciones: el botón ☰ abre el historial; el modelo pone un título y '
                       'cada conversación se guarda en ~/.local/share/julia/conversations.\n'
                       'Escribe la pregunta o pulsa un botón. No consulto sensores para el tiempo atmosférico.')
@@ -799,6 +803,24 @@ def preview(tool, args, project):
     if tool == 'web.download':
         return (f'Descargar a ~/Downloads: {args.get("url", "")}\n'
                 f'Nombre: {args.get("filename", "") or "(derivado de la URL)"}')
+    if tool == 'git.add':
+        paths = args.get('paths', '')
+        return (f'Carpeta Git: {project}\n'
+                f'Añadir: {"todo (-A)" if args.get("all") or not paths else paths}')
+    if tool == 'git.commit':
+        return f'Carpeta Git: {project}\nCommit: {args.get("message", "")}'
+    if tool == 'git.push':
+        return (f'Carpeta Git: {project}\nPush: '
+                f'{args.get("remote", "") or "(remoto por defecto)"} '
+                f'{args.get("branch", "") or "(rama actual)"}')
+    if tool == 'git.pull':
+        return f'Carpeta Git: {project}\nPull --ff-only desde el remoto por defecto.'
+    if tool == 'script.save':
+        content = str(args.get('content', ''))
+        return (f'Guardar script en ~/Downloads: '
+                f'{args.get("filename", "") or "(nombre automático)"}\n'
+                f'Lenguaje: {args.get("language", "") or "(inferido)"}\n'
+                f'Bytes: {len(content.encode("utf-8"))}\n\n{content[:1200]}')
     if tool == 'project.tests':
         try:
             command = project_test_command(project)
@@ -978,6 +1000,106 @@ def run_command(project, command, cancelled=None, timeout=60, max_output=32768):
     return ToolResult('shell.run', 'Comando',
                       f'Carpeta: {root}\nComando: {shlex.join(argv)}\n{summary}\n\n{content}',
                       reason is None and code == 0)
+
+
+GIT_MAX_OUTPUT = 32768
+
+
+def _git_env():
+    keys = ('HOME', 'PATH', 'LANG', 'LANGUAGE', 'LC_ALL', 'LC_CTYPE', 'TERM')
+    return {key: value for key, value in os.environ.items() if key in keys}
+
+
+def _run_git(project, args, name, cancelled=None, timeout=30):
+    try:
+        root = _project_root(project)
+    except (OSError, ValueError) as exc:
+        return ToolResult(name, 'Git', str(exc), False)
+    if cancelled and cancelled.is_set():
+        return ToolResult(name, 'Git', 'Operación Git cancelada.', False)
+    try:
+        result = subprocess.run(['git', *args], cwd=root, capture_output=True,
+                                text=True, timeout=timeout, check=False, env=_git_env())
+    except (OSError, subprocess.SubprocessError) as exc:
+        return ToolResult(name, 'Git', f'No se pudo ejecutar git: {exc}', False)
+    output = (result.stdout + result.stderr).strip() or '(sin salida)'
+    truncated = len(output) > GIT_MAX_OUTPUT
+    if truncated:
+        output = output[:GIT_MAX_OUTPUT] + '\n… salida truncada.'
+    return ToolResult(name, 'Git',
+                      f'Carpeta: {root}\nComando: git {shlex.join(args)}\n'
+                      f'Código: {result.returncode}\n\n{output}',
+                      result.returncode == 0)
+
+
+def git_status(project, cancelled=None):
+    return _run_git(project, ['status', '--short', '--branch'], 'git.status', cancelled)
+
+
+def git_diff(project, path='', cancelled=None):
+    args = ['diff', '--stat', '--patch']
+    if path:
+        try:
+            root, target = _project_target(project, path, must_exist=True, allow_root=True)
+        except (OSError, ValueError) as exc:
+            return ToolResult('git.diff', 'Git', str(exc), False)
+        args += ['--', str(target.relative_to(root))]
+    return _run_git(project, args, 'git.diff', cancelled)
+
+
+def git_log(project, limit=10, cancelled=None):
+    try:
+        limit = max(1, min(int(limit), 50))
+    except (TypeError, ValueError):
+        limit = 10
+    return _run_git(project, ['log', '--oneline', '--decorate', '-n', str(limit)],
+                    'git.log', cancelled)
+
+
+def git_branch(project, cancelled=None):
+    return _run_git(project, ['branch', '-vv'], 'git.branch', cancelled)
+
+
+def git_add(project, paths='', all_files=False, cancelled=None):
+    if all_files:
+        return _run_git(project, ['add', '-A'], 'git.add', cancelled)
+    if isinstance(paths, str):
+        paths = [part.strip() for part in re.split(r'[,\n]', paths) if part.strip()]
+    elif not isinstance(paths, (list, tuple)):
+        paths = []
+    paths = [str(path) for path in paths if str(path).strip()]
+    if not paths:
+        return _run_git(project, ['add', '-A'], 'git.add', cancelled)
+    try:
+        root = _project_root(project)
+        relative = []
+        for path in paths:
+            _, target = _project_target(project, path, must_exist=True, allow_root=True)
+            relative.append(str(target.relative_to(root)))
+    except (OSError, ValueError) as exc:
+        return ToolResult('git.add', 'Git', str(exc), False)
+    return _run_git(project, ['add', '--', *relative], 'git.add', cancelled)
+
+
+def git_commit(project, message, cancelled=None):
+    if not isinstance(message, str) or not message.strip():
+        return ToolResult('git.commit', 'Git', 'Falta el mensaje del commit.', False)
+    message = message.strip()
+    if len(message) > 500:
+        return ToolResult('git.commit', 'Git', 'El mensaje supera 500 caracteres.', False)
+    return _run_git(project, ['commit', '-m', message], 'git.commit', cancelled)
+
+
+def git_push(project, remote='', branch='', cancelled=None):
+    values = [value for value in (remote, branch) if value]
+    for value in values:
+        if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9._/-]+', value):
+            return ToolResult('git.push', 'Git', 'Remoto o rama no válidos.', False)
+    return _run_git(project, ['push', *values], 'git.push', cancelled, timeout=120)
+
+
+def git_pull(project, cancelled=None):
+    return _run_git(project, ['pull', '--ff-only'], 'git.pull', cancelled, timeout=120)
 
 
 SANDBOX_MAX_CODE = 64 * 1024
@@ -1216,6 +1338,98 @@ def download_url(url, filename='', cancelled=None, max_bytes=64 * 1024 * 1024):
                       f'Archivo: {destination}\nBytes: {len(data)}\nTipo: {content_type}\nFuente: {url}')
 
 
+SCRIPT_EXTENSIONS = {
+    'python': 'py', 'py': 'py', 'python3': 'py',
+    'bash': 'sh', 'sh': 'sh', 'shell': 'sh', 'zsh': 'sh',
+    'javascript': 'js', 'js': 'js', 'node': 'js',
+    'typescript': 'ts', 'ts': 'ts',
+    'rust': 'rs', 'rs': 'rs',
+    'c': 'c', 'cpp': 'cpp', 'c++': 'cpp', 'cxx': 'cpp', 'h': 'h',
+    'java': 'java', 'go': 'go', 'golang': 'go',
+    'php': 'php', 'ruby': 'rb', 'rb': 'rb', 'lua': 'lua',
+    'sql': 'sql', 'html': 'html', 'css': 'css', 'json': 'json',
+    'yaml': 'yml', 'yml': 'yml', 'toml': 'toml', 'perl': 'pl',
+    'kotlin': 'kt', 'swift': 'swift', 'scala': 'scala', 'dart': 'dart',
+    'elixir': 'ex', 'ex': 'ex', 'haskell': 'hs', 'lisp': 'lisp',
+    'scheme': 'scm', 'clojure': 'clj',
+}
+SCRIPT_MAX_BYTES = 512 * 1024
+
+
+def script_extension(language='', content=''):
+    value = _fold(str(language or '')).strip().lstrip('.')
+    if value in SCRIPT_EXTENSIONS:
+        return SCRIPT_EXTENSIONS[value]
+    text = str(content or '')
+    first = text.splitlines()[0].lower() if text.splitlines() else ''
+    if first.startswith('#!'):
+        if 'python' in first:
+            return 'py'
+        if 'bash' in first or first.endswith('/sh'):
+            return 'sh'
+        if 'node' in first:
+            return 'js'
+    if re.search(r'^\s*(?:def|import|from)\s+\w+', text, re.M):
+        return 'py'
+    if re.search(r'^\s*(?:function|const|let|var)\s+\w+', text, re.M):
+        return 'js'
+    if re.search(r'\b(?:fn|use|impl)\s+\w+', text):
+        return 'rs'
+    return 'txt'
+
+
+def script_filename(language='', content=''):
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+    return f'julia-script-{stamp}.{script_extension(language, content)}'
+
+
+def save_script(path, content, language=''):
+    if not isinstance(content, str) or not content.strip():
+        return ToolResult('script.save', 'Script guardado', 'El script está vacío.', False)
+    data = content.encode('utf-8')
+    if len(data) > SCRIPT_MAX_BYTES:
+        return ToolResult('script.save', 'Script guardado',
+                          f'El script supera {SCRIPT_MAX_BYTES // 1024} KiB.', False)
+    try:
+        target = Path(path).expanduser()
+        if target.exists() and target.is_dir():
+            raise ValueError('La ruta es una carpeta')
+        _atomic_write_text(target, content)
+        os.chmod(target, 0o644)
+    except (OSError, ValueError) as exc:
+        return ToolResult('script.save', 'Script guardado', str(exc), False)
+    return ToolResult('script.save', 'Script guardado',
+                      f'Archivo: {target}\nBytes: {len(data)}\n'
+                      f'Lenguaje: {language or script_extension(language, content)}')
+
+
+def save_script_download(content, filename='', language='', cancelled=None,
+                         directory=None):
+    if cancelled and cancelled.is_set():
+        return ToolResult('script.save', 'Script guardado', 'Descarga cancelada.', False)
+    if not isinstance(content, str) or not content.strip():
+        return ToolResult('script.save', 'Script guardado', 'El script está vacío.', False)
+    directory = Path(directory or Path.home() / 'Downloads')
+    extension = script_extension(language, content)
+    name = Path(filename).name if filename else script_filename(language, content)
+    name = re.sub(r'[^A-Za-z0-9._-]+', '_', name).strip('._')[:120]
+    if not name:
+        name = script_filename(language, content)
+    if not Path(name).suffix:
+        name = f'{name}.{extension}'
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        target = directory / name
+        stem, suffix = target.stem, target.suffix
+        counter = 1
+        while target.exists():
+            target = directory / f'{stem}-{counter}{suffix}'
+            counter += 1
+    except OSError as exc:
+        return ToolResult('script.save', 'Script guardado', f'No se pudo preparar: {exc}', False)
+    return save_script(target, content, language)
+
+
 def search_web(query, cancelled=None, max_results=5):
     try:
         url = 'https://html.duckduckgo.com/html/?' + urllib.parse.urlencode({'q': query})
@@ -1326,6 +1540,28 @@ TOOL_SPECS = {
                        'args': {}, 'confirm': False, 'needs_project': False},
     'project.tests': {'group': 'project', 'desc': 'Ejecuta las pruebas del proyecto con confirmación',
                       'args': {}, 'confirm': 'tests', 'needs_project': True},
+    'git.status': {'group': 'git', 'desc': 'Estado del repositorio Git',
+                   'args': {}, 'confirm': False, 'needs_project': True},
+    'git.diff': {'group': 'git', 'desc': 'Diff de cambios, con stat y parche',
+                 'args': {'path': 'ruta opcional'}, 'confirm': False, 'needs_project': True},
+    'git.log': {'group': 'git', 'desc': 'Últimos commits',
+                'args': {'limit': 'número opcional'}, 'confirm': False, 'needs_project': True},
+    'git.branch': {'group': 'git', 'desc': 'Rama actual y ramas locales',
+                   'args': {}, 'confirm': False, 'needs_project': True},
+    'git.add': {'group': 'git', 'desc': 'Prepara archivos para el commit',
+                'args': {'paths': 'rutas separadas por comas', 'all': 'true para todo'},
+                'confirm': 'git', 'needs_project': True},
+    'git.commit': {'group': 'git', 'desc': 'Crea un commit con un mensaje',
+                   'args': {'message': 'mensaje del commit'}, 'confirm': 'git', 'needs_project': True},
+    'git.push': {'group': 'git', 'desc': 'Sube commits al remoto',
+                 'args': {'remote': 'remoto opcional', 'branch': 'rama opcional'},
+                 'confirm': 'git', 'needs_project': True},
+    'git.pull': {'group': 'git', 'desc': 'Actualiza con fast-forward desde el remoto',
+                 'args': {}, 'confirm': 'git', 'needs_project': True},
+    'script.save': {'group': 'script', 'desc': 'Guarda un script generado en ~/Downloads',
+                    'args': {'content': 'código', 'filename': 'nombre opcional',
+                             'language': 'lenguaje opcional'},
+                    'confirm': 'script', 'needs_project': False},
     'task': {'group': 'task', 'desc': 'Delega una subtarea acotada al mismo agente',
              'args': {'prompt': 'instrucción de la subtarea'}, 'confirm': False,
              'needs_project': False},
@@ -1351,6 +1587,16 @@ def tools_for(text):
         names += ['web.fetch', 'web.search', 'web.download']
     if _has(value, ('tarea', 'tareas', 'pendiente', 'pendientes')):
         names += ['todo.read', 'todo.write']
+    if _has(value, ('git', 'commit', 'repositorio', 'rama', 'push', 'pull', 'diff', 'log')):
+        names += ['git.status', 'git.diff', 'git.log', 'git.branch']
+        if _has(value, ('prepara', 'preparar', 'añade', 'anade', 'add', 'commit',
+                        'push', 'sube', 'subir', 'pull', 'actualiza', 'actualizar')):
+            names += ['git.add', 'git.commit', 'git.push', 'git.pull']
+    if _has(value, ('script', 'scripts')) and _has(value, ('descarga', 'descargar',
+                                                           'guarda', 'guardar',
+                                                           'crea', 'crear', 'genera',
+                                                           'generar', 'haz', 'hazme')):
+        names += ['script.save']
 
     if _has(value, ('temperatura', 'memoria', 'ram', 'disco', 'cpu', 'procesador',
                     'red', 'ip', 'wifi', 'sistema', 'equipo', 'hardware',
@@ -1405,7 +1651,7 @@ _AGENT_VERBS = ('lee', 'leer', 'escribe', 'escribir', 'crea', 'crear', 'edita', 
 _AGENT_NOUNS = ('archivo', 'archivos', 'fichero', 'ficheros', 'carpeta', 'carpetas',
                 'directorio', 'proyecto', 'proyectos', 'codigo', 'comando', 'terminal',
                 'shell', 'web', 'url', 'http', 'internet', 'todo', 'tarea', 'tareas',
-                'prueba', 'pruebas', 'test', 'tests', 'sandbox')
+                'prueba', 'pruebas', 'test', 'tests', 'sandbox', 'script', 'scripts')
 
 
 def needs_agent(text):
@@ -1490,6 +1736,26 @@ def execute(name, args=None, project=None, cancel=None, state_dir=None):
             return search_web(args.get('query', ''), cancel)
         if name == 'web.download':
             return download_url(args.get('url', ''), args.get('filename', ''), cancel)
+        if name == 'git.status':
+            return git_status(project, cancel)
+        if name == 'git.diff':
+            return git_diff(project, args.get('path', ''), cancel)
+        if name == 'git.log':
+            return git_log(project, args.get('limit', 10), cancel)
+        if name == 'git.branch':
+            return git_branch(project, cancel)
+        if name == 'git.add':
+            return git_add(project, args.get('paths', ''), args.get('all', False), cancel)
+        if name == 'git.commit':
+            return git_commit(project, args.get('message', ''), cancel)
+        if name == 'git.push':
+            return git_push(project, args.get('remote', ''), args.get('branch', ''), cancel)
+        if name == 'git.pull':
+            return git_pull(project, cancel)
+        if name == 'script.save':
+            return save_script_download(args.get('content', ''),
+                                        args.get('filename', ''),
+                                        args.get('language', ''), cancel)
         if name == 'todo.read':
             return todo_read(state_dir)
         if name == 'todo.write':

@@ -8,9 +8,11 @@ MAX_STEPS = 4
 MAX_RESULT = 2000
 DIRECT_READ_TOOLS = {'fs.read', 'fs.list', 'fs.glob', 'fs.grep', 'web.fetch',
                      'web.search', 'todo.read', 'host.temperature', 'host.memory',
-                     'host.disk', 'host.cpu', 'host.network', 'host.system'}
+                     'host.disk', 'host.cpu', 'host.network', 'host.system',
+                     'host.datetime', 'git.status', 'git.diff', 'git.log', 'git.branch'}
 DIRECT_TOOLS = DIRECT_READ_TOOLS | {'sandbox.run', 'shell.run', 'fs.write',
-                                    'fs.edit', 'fs.delete'}
+                                    'fs.edit', 'fs.delete', 'git.add', 'git.commit',
+                                    'git.push', 'git.pull', 'script.save'}
 _NON_SIMPLE = ('resume', 'resumen', 'resumir', 'resumelo', 'resumelos', 'resumela',
                'resumelas', 'explica', 'explicar', 'analiza', 'analizar', 'compara',
                'comparar', 'interpreta', 'interpretar', 'por que', 'porque', 'luego',

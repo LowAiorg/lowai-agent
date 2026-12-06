@@ -109,7 +109,7 @@ if [[ -f "$stage/usr/lib/julia/julia-backend-cuda" ]]; then
 fi
 shlibs="$(cd "$work" && dpkg-shlibdeps -O "${shlibdeps_args[@]}" | sed 's/^shlibs:Depends=//')"
 size="$(du -sk "$stage/usr" | cut -f1)"
-depends="$shlibs, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libayatana-appindicator3-1, gnome-shell-extension-appindicator, xdg-utils, bubblewrap, apparmor, pulseaudio-utils, speech-dispatcher, speech-dispatcher-espeak-ng, libnotify-bin"
+depends="$shlibs, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libayatana-appindicator3-1, gnome-shell-extension-appindicator, xdg-utils, git, bubblewrap, apparmor, pulseaudio-utils, speech-dispatcher, speech-dispatcher-espeak-ng, libnotify-bin"
 {
   printf 'Package: julia-voz\n'
   printf 'Version: %s\n' "$version"

@@ -100,6 +100,7 @@ La interfaz nunca ejecuta directamente texto generado por el modelo. El agente p
 - `bubblewrap` y AppArmor para el sandbox; el paquete instala el perfil necesario.
 - `gir1.2-webkit2-4.1` para el panel de mapas incrustado.
 - `xdg-utils` para abrir archivos con la aplicación predeterminada.
+- `git` para las herramientas de repositorio.
 - Opcional: GPU NVIDIA con driver y bibliotecas CUDA para el backend GPU.
 
 ### Para compilar
@@ -301,6 +302,8 @@ Herramientas del agente:
 | Host | `host.temperature`, `host.memory`, `host.disk`, `host.cpu`, `host.network`, `host.system`, `host.datetime` |
 | Archivos | `fs.read`, `fs.list`, `fs.glob`, `fs.grep`, `fs.write`, `fs.edit`, `fs.delete`, `fs.open` |
 | Proyecto | `project.select`, `project.tests` |
+| Git | `git.status`, `git.diff`, `git.log`, `git.branch`, `git.add`, `git.commit`, `git.push`, `git.pull` |
+| Scripts | `script.save` |
 | Ejecución | `shell.run`, `sandbox.run` |
 | Web | `web.fetch`, `web.search`, `web.download` |
 | Tareas | `todo.read`, `todo.write`, `task` |
@@ -311,7 +314,20 @@ Límites:
 - `web.fetch` limita a 5 MiB y 20 s; `web.download` a 64 MiB y guarda en `~/Downloads` sin ejecutar.
 - `fs.write` y `fs.edit` limitan a 256 KiB.
 - `fs.grep` limita a 200 archivos y 8 MiB.
-- Las herramientas de proyecto requieren una carpeta seleccionada.
+- `script.save` guarda hasta 512 KiB en `~/Downloads` sin ejecutar el script.
+- `git.add`, `git.commit`, `git.push` y `git.pull` piden confirmación; `git.push` usa las credenciales configuradas en el sistema y nunca las pide JULIA.
+- Las herramientas de proyecto y Git requieren una carpeta seleccionada.
+
+### Git
+
+Con un proyecto seleccionado, JULIA puede consultar el repositorio y preparar cambios:
+
+- `git.status`, `git.diff`, `git.log` y `git.branch` son lecturas y no piden confirmación.
+- `git.add`, `git.commit`, `git.push` y `git.pull` muestran la carpeta y la acción antes de ejecutarse.
+- `git.commit` usa el mensaje indicado; `git.push` y `git.pull` usan las credenciales y el remoto configurados en Git.
+- No se ejecuta `git` a través de un shell libre; las rutas se validan dentro del proyecto y `git.pull` usa `--ff-only` para evitar merges inesperados.
+
+Puedes pedirlo en lenguaje natural: «haz un commit de los cambios con el mensaje arregla login», «muéstrame el diff» o «sube la rama actual».
 
 ---
 
@@ -323,6 +339,8 @@ Las peticiones de programación usan un prompt específico de código: JULIA esc
 ejecuta en el sandbox este código:
 print(6 * 7)
 ```
+
+Cada bloque de código de una respuesta muestra **⤓ Descargar script**. Al pulsarlo se guarda el código en `~/Downloads` con el nombre y la extensión sugeridos según el lenguaje (`py`, `sh`, `js`, `rs`, etc.); si ya existe, añade un sufijo. El archivo no se ejecuta. El agente también puede usar `script.save` para guardar un script generado.
 
 `sandbox.run` usa **bubblewrap** con:
 
@@ -470,6 +488,7 @@ En el monorepo de desarrollo de `aten-ia`, `JULIA/` y `memvid-agent-core/` son h
 | `Julia.submit_text()` | Enruta cada mensaje a herramienta, código, agente o chat |
 | `Julia._request_*()` | Confirmaciones y ejecución de abrir, sandbox, pruebas y proyecto |
 | `Julia.copy_conversation()` | Copia el historial completo al portapapeles |
+| `Julia._save_script()` | Guarda un bloque de código en `~/Downloads` |
 | `Julia._show_map()` / `_hide_map()` | Muestra o cierra el panel WebKit |
 | `Julia.toggle_voice()` / `transcribe()` | Captura y transcripción local con Vosk |
 
@@ -491,6 +510,10 @@ En el monorepo de desarrollo de `aten-ia`, `JULIA/` y `memvid-agent-core/` son h
 | `preview()` | Texto de confirmación con diff, ruta, URL o comando |
 | `project_test_command()`, `run_project_tests()` | Detecta y ejecuta pruebas del proyecto |
 | `run_command()` | Ejecuta un argv sin shell, con timeout y límites |
+| `git_status`, `git_diff`, `git_log`, `git_branch` | Consultas Git de solo lectura |
+| `git_add`, `git_commit`, `git_push`, `git_pull` | Acciones Git con confirmación |
+| `save_script()`, `save_script_download()` | Guardar scripts en una ruta o en `~/Downloads` |
+| `script_extension()`, `script_filename()` | Extensión y nombre sugeridos por lenguaje |
 | `sandbox_request()`, `sandbox_supported()`, `sandbox_run()` | Sandbox bubblewrap |
 | `_http_get()`, `fetch_url()`, `download_url()`, `search_web()` | Web con límites |
 | `todo_read()`, `todo_write()` | Lista de tareas persistente |
@@ -764,6 +787,8 @@ Las pruebas que requieren GNOME, micrófono o modelo real se omiten automáticam
 - La búsqueda web depende de DuckDuckGo y puede ser bloqueada.
 - La calidad de la voz depende del micrófono y del modelo Vosk; no se envía audio a la nube.
 - Los mapas se cargan desde OpenStreetMap o Google Maps; ambos requieren Internet y pueden mostrar avisos de cookies o de uso.
+- `git.push` y `git.pull` dependen del remoto y de las credenciales configuradas; JULIA no las solicita ni las guarda.
+- Guardar un script no lo ejecuta; para probarlo hay que usar el sandbox o el proyecto.
 - El paquete está probado en Ubuntu 24.04 amd64; falta una prueba limpia en Ubuntu 26.04.
 
 Siguientes pasos previstos:

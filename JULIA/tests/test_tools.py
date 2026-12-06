@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import threading
@@ -125,6 +126,13 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(tools.todo_write(d, ['uno', 'dos']).ok)
             self.assertIn('2. dos', tools.todo_read(d).text)
 
+    def test_git_and_script_tools_are_offered(self):
+        self.assertIn('git.status', tools.tools_for('git status'))
+        self.assertIn('git.commit', tools.tools_for('haz un commit con los cambios'))
+        self.assertIn('git.push', tools.tools_for('sube los cambios con git push'))
+        self.assertIn('script.save', tools.tools_for('descarga el script que has creado'))
+        self.assertIn('script.save', tools.tools_for('hazme un script de python'))
+
     def test_map_request_extracts_places_and_rejects_tools(self):
         self.assertEqual(tools.map_request('enséñame Madrid'), 'Madrid')
         self.assertEqual(tools.map_request('muéstrame el mapa de París'), 'París')
@@ -216,6 +224,42 @@ class ToolTests(unittest.TestCase):
         self.assertFalse(tools.is_coding_request('¿qué es Python?'))
         self.assertFalse(tools.is_coding_request('¿puedes explicarme Python?'))
         self.assertFalse(tools.is_coding_request('crea un archivo de notas'))
+
+
+    def test_script_save_and_download(self):
+        self.assertEqual(tools.script_extension('python'), 'py')
+        self.assertEqual(tools.script_extension('', '#!/bin/bash\necho hola'), 'sh')
+        with tempfile.TemporaryDirectory() as d:
+            target = Path(d) / 'run.py'
+            result = tools.save_script(target, 'print(1)', 'python')
+            self.assertTrue(result.ok)
+            self.assertEqual(target.read_text(encoding='utf-8'), 'print(1)')
+            self.assertEqual(target.stat().st_mode & 0o777, 0o644)
+            downloaded = tools.save_script_download(
+                '#!/bin/sh\necho hola', language='bash', directory=Path(d) / 'Downloads')
+            self.assertTrue(downloaded.ok)
+            files = list((Path(d) / 'Downloads').glob('julia-script-*.sh'))
+            self.assertEqual(len(files), 1)
+            self.assertIn('echo hola', files[0].read_text(encoding='utf-8'))
+
+    def test_git_tools_in_temporary_repository(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            subprocess.run(['git', 'init', '-q'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.email', 'test@example.com'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.name', 'Test'], cwd=root, check=True)
+            (root / 'a.txt').write_text('hola', encoding='utf-8')
+            status = tools.git_status(root)
+            self.assertTrue(status.ok)
+            self.assertIn('a.txt', status.text)
+            self.assertTrue(tools.git_add(root, 'a.txt').ok)
+            commit = tools.git_commit(root, 'primer commit')
+            self.assertTrue(commit.ok)
+            self.assertIn('primer commit', tools.git_log(root).text)
+            self.assertTrue(tools.git_branch(root).ok)
+            self.assertTrue(tools.git_diff(root).ok)
+            self.assertTrue(tools.execute('git.status', project=root).ok)
+            self.assertFalse(tools.git_add(root, '../fuera.txt').ok)
 
     def test_sandbox_request_extraction(self):
         self.assertEqual(tools.sandbox_request(

@@ -435,7 +435,8 @@ class FlowTests(unittest.TestCase):
         parts = julia.split_code('Hola\n```py\nprint(1)\n```\nAdiós')
         self.assertEqual([part[0] for part in parts], [False, True, False])
         self.assertEqual(parts[1][1], 'print(1)')
-        self.assertEqual(julia.split_code('sin código'), [(False, 'sin código')])
+        self.assertEqual(parts[1][2], 'py')
+        self.assertEqual(julia.split_code('sin código'), [(False, 'sin código', '')])
 
     def test_choose_backend_falls_back_to_cpu_without_nvidia(self):
         with patch('julia.read_backend_mode', return_value='cuda'), \

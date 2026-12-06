@@ -284,6 +284,7 @@ window.julia-window { background: #f6f4f3; color: #242124; }
 .julia-voice { border-radius: 9px; padding: 8px 10px; }
 .julia-map { background: #ffffff; border-left: 1px solid #e8e2e5; }
 .julia-map-header { padding: 8px 10px; background: #f1e9ed; border-bottom: 1px solid #e8e2e5; }
+.julia-save-script { background: #f7f2f4; color: #4b3042; border: 1px solid #eadfe4; border-radius: 10px; padding: 4px 8px; font-size: 10px; }
 '''
 
 DARK_CSS = b'''
@@ -314,6 +315,7 @@ window.julia-window { background: #1f1d1e; color: #f2eef0; }
 .julia-voice { border-radius: 9px; padding: 8px 10px; }
 .julia-map { background: #1f1d1e; border-left: 1px solid #3c3439; }
 .julia-map-header { padding: 8px 10px; background: #2c2529; border-bottom: 1px solid #3c3439; }
+.julia-save-script { background: #332b30; color: #eadfe8; border: 1px solid #4a3d44; border-radius: 10px; padding: 4px 8px; font-size: 10px; }
 '''
 
 
@@ -339,15 +341,16 @@ def split_code(text):
     """Split fenced code blocks from prose so code keeps its own monospace style."""
     parts = []
     position = 0
-    for match in re.finditer(r'```[^\n]*\n(.*?)```', text, re.S):
+    for match in re.finditer(r'```([^\n]*)\n(.*?)```', text, re.S):
         before = text[position:match.start()]
         if before.strip():
-            parts.append((False, before.strip('\n')))
-        parts.append((True, match.group(1).strip('\n')))
+            parts.append((False, before.strip('\n'), ''))
+        language = (match.group(1).strip().split() or [''])[0].lower()
+        parts.append((True, match.group(2).strip('\n'), language))
         position = match.end()
     rest = text[position:]
     if rest.strip() or not parts:
-        parts.append((False, rest.strip('\n')))
+        parts.append((False, rest.strip('\n'), ''))
     return parts
 
 
@@ -1185,7 +1188,7 @@ class Julia:
         bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         bubble.get_style_context().add_class('julia-message')
         bubble.get_style_context().add_class('julia-message-' + (role if role in ('user', 'assistant', 'tool', 'error') else 'assistant'))
-        for is_code, chunk in split_code(message.get('text', '')):
+        for is_code, chunk, language in split_code(message.get('text', '')):
             body = Gtk.Label(label=chunk)
             body.set_selectable(True)
             if is_code:
@@ -1195,6 +1198,12 @@ class Julia:
                 scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
                 scroller.add(body)
                 bubble.pack_start(scroller, False, False, 0)
+                save = Gtk.Button(label='⤓ Descargar script')
+                save.get_style_context().add_class('julia-save-script')
+                save.set_tooltip_text('Guardar este código en un archivo')
+                save.connect('clicked', lambda _button, code=chunk, lang=language:
+                             self._save_script(code, lang))
+                bubble.pack_start(save, False, False, 0)
             else:
                 body.set_line_wrap(True)
                 body.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
@@ -1204,6 +1213,15 @@ class Julia:
         self.messages_box.pack_start(row, False, False, 0)
         row.show_all()
         GLib.idle_add(self._scroll_bottom)
+
+    def _save_script(self, content, language=''):
+        result = system_tools.save_script_download(content, language=language)
+        if result.ok:
+            self.set_status('Script guardado en ~/Downloads')
+            self._speak('Script guardado en Descargas.')
+        else:
+            self.set_status('No se pudo guardar el script: ' + result.text)
+        return False
 
     def _scroll_bottom(self):
         adj = self.scroll.get_vadjustment()
