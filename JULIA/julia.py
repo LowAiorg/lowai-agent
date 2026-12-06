@@ -11,6 +11,7 @@ import signal
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -110,6 +111,105 @@ def write_map_provider(provider):
     temp.write_text(provider + '\n', encoding='utf-8')
     os.chmod(temp, 0o600)
     os.replace(temp, path)
+
+
+def read_config():
+    try:
+        value = json.loads((HOME / 'config.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def write_config(config):
+    if not isinstance(config, dict):
+        raise ValueError('La configuración debe ser un objeto')
+    HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = HOME / 'config.json'
+    fd, temp = tempfile.mkstemp(prefix='.config-', dir=HOME)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            json.dump(config, handle, ensure_ascii=False, indent=2)
+            handle.write('\n')
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temp, 0o600)
+        os.replace(temp, path)
+        directory = os.open(HOME, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
+def load_models_catalog():
+    for path in (ROOT / 'models_catalog.json',
+                 ROOT.parent / 'memvid-agent-core' / 'src' / 'models_catalog.json'):
+        try:
+            values = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(values, list):
+            continue
+        catalog = [value for value in values
+                   if isinstance(value, dict)
+                   and isinstance(value.get('id'), str)
+                   and isinstance(value.get('name'), str)
+                   and isinstance(value.get('url'), str)]
+        if catalog:
+            return catalog
+    return []
+
+
+def current_model_id(models, config=None):
+    config = config if isinstance(config, dict) else read_config()
+    model = config.get('model') if isinstance(config.get('model'), dict) else {}
+    name = model.get('name') if isinstance(model.get('name'), str) else ''
+    path = model.get('path') if isinstance(model.get('path'), str) else ''
+    url = model.get('download_url') if isinstance(model.get('download_url'), str) else ''
+    stem = Path(path).stem if path else ''
+    for entry in models:
+        if (name and entry.get('name') == name) \
+                or (stem and entry.get('id') == stem) \
+                or (url and entry.get('url') == url):
+            return entry.get('id')
+    return None
+
+
+def model_installed(entry, config=None):
+    config = config if isinstance(config, dict) else read_config()
+    model = config.get('model') if isinstance(config.get('model'), dict) else {}
+    if isinstance(model.get('path'), str) and Path(model['path']).is_file() \
+            and model.get('name') == entry.get('name'):
+        return True
+    return (HOME / 'models' / f"{entry.get('id')}.gguf").is_file()
+
+
+def apply_model(model_id, models=None, config=None):
+    models = models if models is not None else load_models_catalog()
+    entry = next((item for item in models if item.get('id') == model_id), None)
+    if entry is None:
+        raise ValueError('Modelo no disponible en el catálogo')
+    config = config if isinstance(config, dict) else read_config()
+    model = config.get('model') if isinstance(config.get('model'), dict) else {}
+    current_path = model.get('path') if isinstance(model.get('path'), str) else ''
+    if model.get('name') == entry.get('name') and current_path and Path(current_path).is_file():
+        return False
+    path = HOME / 'models' / f"{entry['id']}.gguf"
+    model.update({
+        'path': str(path),
+        'name': entry['name'],
+        'n_ctx': int(entry.get('n_ctx_recommended') or model.get('n_ctx') or 4096),
+        'chat_template': entry.get('chat_template') or model.get('chat_template') or 'chatml',
+        'download_url': entry['url'],
+        'sha256': entry.get('sha256'),
+    })
+    config['model'] = model
+    write_config(config)
+    return True
 
 
 def map_url(place, provider='osm'):
@@ -785,6 +885,10 @@ class Julia:
         info = nvidia_info()
         cuda = cuda_backend()
         current = read_backend_mode()
+        config = read_config()
+        models = load_models_catalog()
+        current_model = current_model_id(models, config)
+        current_name = config.get('model', {}).get('name') if isinstance(config.get('model'), dict) else ''
         dialog = Gtk.Dialog(title='Configuración de JULIA', parent=self.window, modal=True)
         dialog.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Guardar', Gtk.ResponseType.OK)
         box = dialog.get_content_area()
@@ -793,6 +897,48 @@ class Julia:
         box.set_margin_bottom(16)
         box.set_margin_start(18)
         box.set_margin_end(18)
+        box.pack_start(label('Modelo de lenguaje', 'julia-empty-title'), False, False, 0)
+        model_combo = None
+        if models:
+            model_combo = Gtk.ComboBoxText()
+            ordered = sorted(models, key=lambda entry: (int(entry.get('size_mb') or 0),
+                                                        str(entry.get('name') or '')))
+            if current_model is None:
+                model_combo.append('', f'Actual: {current_name or "personalizado"} (fuera del catálogo)')
+            for entry in ordered:
+                installed = model_installed(entry, config)
+                status = 'instalado' if installed else f"descarga ~{entry.get('size_mb', 0)} MB"
+                model_combo.append(entry['id'], f"{entry['name']} · {status}")
+            model_combo.set_active_id(current_model or '')
+            box.pack_start(model_combo, False, False, 0)
+            model_detail = label('', 'julia-meta')
+            model_detail.set_line_wrap(True)
+            box.pack_start(model_detail, False, False, 0)
+
+            def update_model_detail(*_):
+                entry = next((item for item in models
+                              if item.get('id') == model_combo.get_active_id()), None)
+                if entry is None:
+                    model_detail.set_text('Modelo actual no incluido en el catálogo.')
+                    return
+                installed = model_installed(entry, config)
+                model_detail.set_text(
+                    f"{entry.get('description', '')}\n"
+                    f"Tamaño: ~{entry.get('size_mb', 0)} MB · "
+                    f"Contexto recomendado: {entry.get('n_ctx_recommended', 4096)} · "
+                    f"{'Instalado' if installed else 'Se descargará al reiniciar el motor'}")
+            model_combo.connect('changed', update_model_detail)
+            update_model_detail()
+            model_note = label(
+                'Cambiar de modelo reinicia el motor. Los modelos grandes pueden no caber '
+                'en la RAM o en la VRAM de la GPU; el tamaño se muestra en la lista.',
+                'julia-meta')
+            model_note.set_line_wrap(True)
+            box.pack_start(model_note, False, False, 0)
+        else:
+            missing = label('No se encontró models_catalog.json; reinstala JULIA.', 'julia-meta')
+            missing.set_line_wrap(True)
+            box.pack_start(missing, False, False, 0)
         box.pack_start(label('Procesamiento', 'julia-empty-title'), False, False, 0)
         detail = label(f'GPU detectada: {info}' if info else 'No se detecta una GPU NVIDIA.', 'julia-meta')
         detail.set_line_wrap(True)
@@ -830,13 +976,25 @@ class Julia:
         response = dialog.run()
         mode = 'cuda' if gpu.get_active() else 'cpu'
         provider_id = provider.get_active_id() or 'osm'
+        selected_model = model_combo.get_active_id() if model_combo is not None else None
         dialog.destroy()
         if response == Gtk.ResponseType.OK:
+            if self.busy:
+                self.set_status('Espera a que termine la tarea actual para cambiar la configuración.')
+                return False
             try:
                 write_map_provider(provider_id)
             except OSError as exc:
                 self.set_status('No se pudo guardar el proveedor de mapas: ' + str(exc))
-            self._apply_backend_mode(mode)
+            model_changed = False
+            if selected_model:
+                try:
+                    model_changed = apply_model(selected_model, models, config)
+                except (OSError, ValueError) as exc:
+                    self.set_status('No se pudo guardar el modelo: ' + str(exc))
+            restarted = self._apply_backend_mode(mode)
+            if model_changed and not restarted:
+                self._restart_engine()
             if self.map_visible and self.map_place:
                 self._show_map(self.map_place)
         return False
@@ -844,15 +1002,15 @@ class Julia:
     def _apply_backend_mode(self, mode):
         if self.busy:
             self.set_status('Espera a que termine la tarea actual para cambiar de procesador.')
-            return
+            return False
         if mode == 'cuda' and not (cuda_backend() and nvidia_info()):
             self.set_status('No se pudo activar GPU: falta NVIDIA o el backend CUDA.')
-            return
+            return False
         try:
             write_backend_mode(mode)
         except OSError as exc:
             self.set_status('No se pudo guardar la configuración: ' + str(exc))
-            return
+            return False
         previous = self.backend
         self.backend = choose_backend()
         if mode == 'cuda' and 'cuda' not in self.backend.name:
@@ -862,11 +1020,12 @@ class Julia:
                 pass
             self.backend = cpu_backend()
             self.set_status('No se pudo activar GPU: falta NVIDIA o el backend CUDA.')
-            return
+            return False
         if self.backend == previous:
             self.set_status('Procesamiento: ' + ('GPU NVIDIA' if mode == 'cuda' else 'CPU'))
-            return
+            return False
         self._restart_engine()
+        return True
 
     def _restart_engine(self):
         if self.process and self.process.poll() is None:

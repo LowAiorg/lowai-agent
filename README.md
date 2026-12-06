@@ -48,6 +48,7 @@ JULIA combina dos rutas de respuesta:
 Capacidades principales:
 
 - Chat GTK en español, con tema claro/oscuro, texto seleccionable y bloques de código monoespaciados.
+- Selector de modelo en Configuración, con catálogo de modelos verificados y descarga al cambiar.
 - Indicador en la barra superior para abrir u ocultar el chat, crear conversaciones, copiar el historial, hablar, abrir proyectos o salir.
 - Conversaciones independientes, guardadas de forma atómica y con título generado por el modelo.
 - Historial de entrada con `↑`/`↓` y copia de la conversación completa.
@@ -121,6 +122,7 @@ Después abre **JULIA** en el menú de aplicaciones o pulsa su icono en la barra
 
 - `/usr/bin/julia-voz` — lanzador que elige AVX2 o genérico según la CPU.
 - `/usr/lib/julia/julia.py`, `system_tools.py`, `agent_loop.py`, `conversation_store.py`, `voz.py`.
+- `/usr/lib/julia/models_catalog.json` — catálogo de modelos del selector.
 - `/usr/lib/julia/julia-backend-generic`, `julia-backend-avx2` y, si se compiló, `julia-backend-cuda`.
 - `/usr/lib/julia/libvosk.so` y `/usr/share/julia/vosk-model-small-es-0.42`.
 - `/usr/share/applications/julia-voz.desktop`.
@@ -149,7 +151,7 @@ El modelo se puede cambiar en `config.json`. El modelo de voz se puede preparar 
 - El icono **JULIA** de la barra abre o cierra el chat.
 - **☰** abre la lista de conversaciones y permite crear otra.
 - **⧉** copia título, roles, fechas y todos los mensajes.
-- **⚙** abre Configuración: CPU o GPU NVIDIA.
+- **⚙** abre Configuración: modelo de lenguaje, CPU/GPU y proveedor de mapas.
 - **?** muestra el catálogo de herramientas.
 - **🛠** activa el modo agente para tareas de varios pasos.
 - **🔊 Voz** activa o desactiva la respuesta hablada.
@@ -173,6 +175,43 @@ Pulsa **🎙 Hablar**, habla y pulsa **■ Terminar de hablar**. Vosk transcribe
 ### Consultas rápidas
 
 Escribe o pulsa los botones de temperatura, memoria, disco, CPU, red u hora. También puedes preguntar «¿qué herramientas tienes?» o «ayuda».
+
+### Modelos
+
+En **⚙ Configuración → Modelo de lenguaje** se elige el GGUF que usa JULIA. El catálogo incluye 21 modelos Q4_K_M revisados, desde SmolLM2 360M hasta Phi-4 14B, con tamaño y contexto recomendado. Al guardar:
+
+- Si el modelo ya está descargado, el motor se reinicia con él.
+- Si no está descargado, el backend lo descarga al arrancar y muestra el progreso en la barra de estado.
+- Los modelos grandes pueden no caber en la RAM disponible o en la VRAM de la GPU; revisa el tamaño antes de elegirlos.
+- El modelo actual se conserva si seleccionas el mismo; los modelos personalizados fuera del catálogo aparecen como «Actual».
+
+La lista se genera desde `models_catalog.json`; cada URL se comprobó contra Hugging Face. El paquete instala el catálogo en `/usr/lib/julia/models_catalog.json`.
+
+### Modelos incluidos
+
+| Modelo | ID | Tamaño | Contexto | Plantilla |
+|---|---|---:|---:|---|
+| SmolLM2-360M-Instruct | `smollm2-360m` | ~258 MB | 4096 | `chatml` |
+| Qwen2.5-Coder-0.5B-Instruct | `qwen2.5-coder-0.5b` | ~379 MB | 8192 | `chatml` |
+| Qwen2.5-Coder-1.5B-Instruct | `qwen2.5-coder-1.5b` | ~940 MB | 8192 | `chatml` |
+| Qwen2.5-0.5B-Instruct | `qwen2.5-0.5b` | ~469 MB | 8192 | `chatml` |
+| Qwen2.5-1.5B-Instruct | `qwen2.5-1.5b` | ~940 MB | 8192 | `chatml` |
+| Qwen2.5-3B-Instruct | `qwen2.5-3b` | ~1840 MB | 8192 | `chatml` |
+| SmolLM3-3B-Instruct | `smollm3-3b` | ~1827 MB | 8192 | `chatml` |
+| Phi-4-mini-Instruct | `phi4-mini` | ~2376 MB | 8192 | `chatml` |
+| Qwen3-4B-Instruct | `qwen3-4b` | ~2382 MB | 8192 | `chatml` |
+| Qwen3.5-4B-Instruct | `qwen3.5-4b` | ~2614 MB | 8192 | `chatml` |
+| Gemma-3-4B-Instruct | `gemma3-4b` | ~2374 MB | 8192 | `chatml` |
+| Llama-3.2-1B-Instruct | `llama-3.2-1b` | ~770 MB | 8192 | `llama3` |
+| Llama-3.2-3B-Instruct | `llama-3.2-3b` | ~1926 MB | 8192 | `llama3` |
+| MiniCPM3-4B | `minicpm3-4b` | ~2355 MB | 8192 | `chatml` |
+| DeepSeek-Coder-6.7B-Instruct | `deepseek-coder-6.7b` | ~3894 MB | 8192 | `chatml` |
+| Qwen2.5-Coder-7B-Instruct | `qwen2.5-coder-7b` | ~4466 MB | 8192 | `chatml` |
+| Qwen3-8B-Instruct | `qwen3-8b` | ~4795 MB | 8192 | `chatml` |
+| Mistral-7B-Instruct-v0.3 | `mistral-7b` | ~4170 MB | 8192 | `mistral` |
+| CodeLlama-7B-Instruct | `codellama-7b` | ~3892 MB | 8192 | `llama3` |
+| Phi-4-14B | `phi4-14b` | ~8634 MB | 8192 | `chatml` |
+| Gemma-2-9B-It | `gemma2-9b` | ~5494 MB | 8192 | `chatml` |
 
 ### Mapas
 
@@ -421,6 +460,8 @@ En el monorepo de desarrollo de `aten-ia`, `JULIA/` y `memvid-agent-core/` son h
 | `process_is_julia()` | Evita señalar un PID reutilizado por otro proceso |
 | `map_url()` / `google_map_html()` | URLs y HTML del proveedor de mapas |
 | `read_map_provider()` / `write_map_provider()` | Preferencia OpenStreetMap o Google Maps |
+| `load_models_catalog()` / `current_model_id()` | Catálogo de modelos y modelo activo |
+| `apply_model()` / `read_config()` / `write_config()` | Cambiar modelo y guardar `config.json` de forma atómica |
 | `webkit_module()` | Carga perezosa de WebKit2GTK 4.1/4.0 |
 | `indicator()` | Crea el AppIndicator de Ayatana |
 | `class Julia` | Ventana, indicador, backend, conversaciones, voz, herramientas y agente |
@@ -660,6 +701,13 @@ Las pruebas que requieren GNOME, micrófono o modelo real se omiten automáticam
 - La barra muestra el progreso; usa **Cancelar tarea** o **Reintentar motor**.
 - Si el modelo está corrupto, borra el `.part` y vuelve a intentarlo.
 - Revisa `~/.local/share/julia/config.json` y la ruta del modelo.
+- Si cambiaste de modelo en Configuración, el motor se reinicia y descarga el nuevo GGUF; el estado aparece en la barra.
+
+### El modelo elegido no cabe
+
+- Los modelos de 7B, 9B y 14B necesitan más RAM/VRAM que los pequeños.
+- En GPU, revisa la VRAM libre con `nvidia-smi`; si no cabe, cambia a CPU o elige un modelo menor.
+- El tamaño aproximado se muestra en el selector.
 
 ### No aparece el icono
 

@@ -1,6 +1,7 @@
 import io
 import json
 from pathlib import Path
+import stat
 import sys
 import tempfile
 import threading
@@ -178,6 +179,33 @@ class FlowTests(unittest.TestCase):
         app._append.assert_any_call('user', 'Analiza el proyecto seleccionado: resume los archivos')
         app._dispatch_chat.assert_called_once_with(
             'Analiza el proyecto seleccionado: resume los archivos', None)
+
+    def test_model_catalog_and_selection(self):
+        models = julia.load_models_catalog()
+        self.assertGreaterEqual(len(models), 20)
+        self.assertIn('qwen2.5-1.5b', [entry['id'] for entry in models])
+        with tempfile.TemporaryDirectory() as d, patch('julia.HOME', Path(d)):
+            models_dir = Path(d) / 'models'
+            models_dir.mkdir()
+            current = next(entry for entry in models if entry['id'] == 'qwen2.5-1.5b')
+            current_path = models_dir / 'actual.gguf'
+            current_path.write_text('modelo', encoding='utf-8')
+            julia.write_config({
+                'model': {'name': current['name'], 'path': str(current_path)},
+                'otra': 'se conserva',
+            })
+            config = julia.read_config()
+            self.assertEqual(julia.current_model_id(models, config), 'qwen2.5-1.5b')
+            self.assertTrue(julia.model_installed(current, config))
+            self.assertFalse(julia.apply_model('qwen2.5-1.5b', models, config))
+            self.assertTrue(julia.apply_model('qwen2.5-0.5b', models, config))
+            updated = julia.read_config()
+            self.assertEqual(updated['model']['name'], 'Qwen2.5-0.5B-Instruct')
+            self.assertEqual(updated['model']['n_ctx'], 8192)
+            self.assertEqual(updated['model']['chat_template'], 'chatml')
+            self.assertTrue(updated['model']['path'].endswith('qwen2.5-0.5b.gguf'))
+            self.assertEqual(updated['otra'], 'se conserva')
+            self.assertEqual(stat.S_IMODE((Path(d) / 'config.json').stat().st_mode), 0o600)
 
     def test_map_urls_and_provider_setting(self):
         osm = julia.map_url('Madrid', 'osm')

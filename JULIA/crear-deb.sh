@@ -30,6 +30,8 @@ install -m755 "$vosk_lib" "$stage/usr/lib/julia/libvosk.so"
 install -m644 "$project_dir/julia.py" "$project_dir/voz.py" \
   "$project_dir/conversation_store.py" "$project_dir/system_tools.py" \
   "$project_dir/agent_loop.py" "$stage/usr/lib/julia/"
+install -m644 "$repo_dir/memvid-agent-core/src/models_catalog.json" \
+  "$stage/usr/lib/julia/models_catalog.json"
 cp -aL "$vosk_model" "$stage/usr/share/julia/vosk-model-small-es-0.42"
 find "$stage/usr/share/julia/vosk-model-small-es-0.42" -type d -exec chmod 755 {} +
 find "$stage/usr/share/julia/vosk-model-small-es-0.42" -type f -exec chmod 644 {} +
