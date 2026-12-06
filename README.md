@@ -1,11 +1,15 @@
 # JULIA
 
-JULIA es un asistente local para Ubuntu/GNOME que combina chat, voz, memoria persistente y herramientas reales del sistema. Se abre desde un icono en la barra superior, funciona sin enviar la conversación a servicios externos y usa un modelo GGUF local mediante [aten-ia](https://github.com/lordpietre/aten-ia), llama.cpp y Memvid.
+JULIA es un asistente local para Ubuntu/GNOME que combina chat, voz, memoria persistente y herramientas reales del sistema. Se abre desde un icono en la barra superior, funciona sin enviar la conversación a servicios externos y usa un modelo GGUF local con un motor propio integrado, llama.cpp y Memvid.
 
 - Repositorio: <https://github.com/lordpietre/julia>
-- Núcleo compartido: <https://github.com/lordpietre/aten-ia>
+- Motor interno: integrado en JULIA (`memvid-agent-core`); no se instala como programa aparte.
 - Licencia: Apache-2.0
 - Plataforma principal: Ubuntu 24.04 amd64, GNOME Shell 46. El paquete está preparado para Ubuntu 24.04 o posterior.
+
+## Un solo producto
+
+JULIA es el único programa que se instala y se ejecuta. El motor que antes se desarrollaba como `aten-ia` está integrado como biblioteca interna (`memvid-agent-core`) dentro del backend de JULIA: no se instala un comando `aten-ia`, no hay un segundo servicio y el usuario solo ve JULIA. La documentación, el paquete, el lanzador, los datos y la interfaz usan el nombre JULIA; la procedencia y la licencia del motor se conservan en la sección de licencias.
 
 ---
 
@@ -115,9 +119,30 @@ La interfaz nunca ejecuta directamente texto generado por el modelo. El agente p
 
 ## Instalación del paquete
 
+> El paquete se llama `julia-voz` para no colisionar con el paquete `julia` del lenguaje de programación. La aplicación, el lanzador visible y toda la interfaz se llaman **JULIA**.
+
 ```bash
 sudo apt install ./julia-voz_0.1.0_amd64.deb
 ```
+
+`apt` resuelve e instala automáticamente las dependencias declaradas por el paquete. No hace falta instalar Python, Vosk, Rust, WebKit ni Git por separado.
+
+### Dependencias que instala el paquete
+
+- `python3`, `python3-gi`, `gir1.2-gtk-3.0`
+- `gir1.2-webkit2-4.1` para el panel de mapas
+- `libayatana-appindicator3-1` y `gnome-shell-extension-appindicator` para el indicador
+- `xdg-utils` para abrir archivos
+- `git` para las herramientas de repositorio
+- `bubblewrap` y `apparmor` para el sandbox
+- `pulseaudio-utils` para el micrófono
+- `speech-dispatcher` y `speech-dispatcher-espeak-ng` para la voz
+- `libnotify-bin` para notificaciones
+- Bibliotecas base: `libc6`, `libgcc-s1`, `libgomp1`, `libstdc++6`
+
+Opcionales (recomendados, no obligatorios): `libcuda1`, `libcublas12` y `libcudart12` para el backend NVIDIA CUDA. En equipos sin NVIDIA el paquete se instala y funciona en CPU.
+
+No son dependencias del paquete: la conexión a Internet, el espacio para el modelo (`~/.local/share/julia`) ni el micrófono físico; se comprueban al usar la función correspondiente.
 
 Después abre **JULIA** en el menú de aplicaciones o pulsa su icono en la barra superior. El paquete incluye:
 
@@ -359,7 +384,7 @@ Ubuntu 24.04 restringe los namespaces de usuario con AppArmor. El paquete instal
 
 ## Aprendizaje de lenguajes
 
-Cuando se detecta un lenguaje en un mensaje, archivo o proyecto, JULIA descarga hasta tres recursos del catálogo de aten-ia, los extrae, los fragmenta y los guarda en Memvid antes de responder.
+Cuando se detecta un lenguaje en un mensaje, archivo o proyecto, JULIA descarga hasta tres recursos del catálogo de documentación integrado en JULIA, los extrae, los fragmenta y los guarda en Memvid antes de responder.
 
 - `aprende python`, `aprende lisp`, `aprende de c++`, `/learn rust`.
 - Se reconocen Lisp, Scheme, Racket, Clojure, Haskell, Ruby, Kotlin, Swift, Scala, Lua, Perl, Elixir, Dart, Bash, SQL, Fortran, Python, Rust, JavaScript, TypeScript, C, C++, Java, Go, PHP y C#.
@@ -395,7 +420,7 @@ La GPU necesita VRAM suficiente para el modelo y el contexto. Si no hay GPU, dri
 
 ```text
 ~/.local/share/julia/
-├── config.json                 configuración de aten-ia
+├── config.json                 configuración del motor de JULIA
 ├── backend                     cpu o cuda
 ├── map_provider                osm o google
 ├── conversations/              un JSON por conversación (0700/0600)
@@ -449,14 +474,14 @@ julia/
 │   ├── bwrap.apparmor            perfil AppArmor para bubblewrap
 │   └── recopilar-licencias.py    avisos de licencias del paquete
 └── memvid-agent-core/
-    ├── Cargo.toml                crate aten-ia / memvid_agent_core
+    ├── Cargo.toml                motor interno de JULIA (`memvid-agent-core`)
     ├── build.rs                  detección de llama.cpp, CUDA y libs precompiladas
     ├── src/                      motor, memoria, catálogo, extracción, API
     ├── tests/                    pruebas del núcleo
     └── llama-cpp-turboquant/     llama.cpp con TurboQuant
 ```
 
-En el monorepo de desarrollo de `aten-ia`, `JULIA/` y `memvid-agent-core/` son hermanos. En este repositorio se publican juntos para que GitHub Actions pueda compilar sin dependencias externas.
+El motor interno vive en `memvid-agent-core/` y se compila dentro del backend de JULIA; no es una aplicación separada. El repositorio lo incluye para que GitHub Actions pueda compilar sin dependencias externas.
 
 ---
 
@@ -807,6 +832,6 @@ Siguientes pasos previstos:
 
 JULIA se distribuye bajo **Apache-2.0**. Consulta `LICENSE` y los avisos de terceros incluidos en el paquete (`/usr/share/doc/julia-voz/`).
 
-- aten-ia, llama.cpp TurboQuant y memvid-core mantienen sus licencias.
+- El motor interno (`memvid-agent-core`, derivado de aten-ia) conserva su licencia Apache-2.0; llama.cpp TurboQuant y memvid-core mantienen sus licencias.
 - Vosk y el modelo `vosk-model-small-es-0.42` son Apache-2.0.
 - El modelo de lenguaje se descarga por separado y conserva su propia licencia.

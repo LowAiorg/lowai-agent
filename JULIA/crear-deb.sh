@@ -70,8 +70,8 @@ cat > "$stage/usr/share/doc/julia-voz/THIRD-PARTY.txt" <<'LICENSES'
 Vosk API 0.3.45, https://github.com/alphacep/vosk-api, Apache-2.0.
 Spanish speech model vosk-model-small-es-0.42, Copyright 2022-2050 AC Technologies LLC,
 https://alphacephei.com/vosk/models, Apache-2.0. Its README is included with the model.
-aten-ia, llama.cpp TurboQuant and memvid-core are distributed under their respective
-licenses; see the included llama.cpp and Rust dependency notices.
+El motor interno de JULIA (memvid-agent-core, derivado de aten-ia), llama.cpp TurboQuant
+y memvid-core se distribuyen bajo sus respectivas licencias; consulte los avisos incluidos.
 The optional GPL-3.0-or-later epub crate is disabled in this JULIA build.
 LICENSES
 install -m644 "$project_dir/bwrap.apparmor" "$stage/etc/apparmor.d/bwrap"
@@ -122,7 +122,7 @@ depends="$shlibs, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libay
   printf 'Priority: optional\n'
   printf 'Homepage: https://github.com/lordpietre/julia\n'
   printf 'Description: Asistente de voz local con memoria para GNOME\n'
-  printf ' JULIA integra voz en español y un modelo local mediante aten-ia.\n'
+  printf ' JULIA integra voz en español y un modelo local con su motor interno.\n'
   printf ' Carga proyectos y aprende documentación en su memoria Memvid.\n'
 } > "$stage/DEBIAN/control"
 (cd "$stage" && find usr -type f -print0 | sort -z | xargs -0 md5sum > DEBIAN/md5sums)
