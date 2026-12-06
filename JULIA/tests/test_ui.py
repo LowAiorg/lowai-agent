@@ -435,11 +435,23 @@ class FlowTests(unittest.TestCase):
         app = self.make_app()
         app.backend = Path('/tmp/cpu')
         with patch('julia.write_backend_mode') as write, \
+                patch('julia.cuda_backend', return_value=Path('/tmp/cuda')), \
+                patch('julia.nvidia_info', return_value='Quadro K2200'), \
                 patch('julia.choose_backend', return_value=Path('/tmp/cuda')):
             app._apply_backend_mode('cuda')
         write.assert_called_once_with('cuda')
         thread.assert_called_once()
         self.assertIsNone(app.in_flight)
+
+    def test_apply_backend_mode_rejects_missing_cuda(self):
+        app = self.make_app()
+        app.backend = Path('/tmp/cpu')
+        with patch('julia.write_backend_mode') as write, \
+                patch('julia.cuda_backend', return_value=None), \
+                patch('julia.nvidia_info', return_value=None):
+            app._apply_backend_mode('cuda')
+        write.assert_not_called()
+        self.assertEqual(app.backend, Path('/tmp/cpu'))
 
     @patch('julia.threading.Thread')
     def test_restart_engine_starts_new_backend(self, thread):
