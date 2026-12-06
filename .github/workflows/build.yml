@@ -81,6 +81,15 @@ jobs:
           sudo apt-get install -y --no-install-recommends nvidia-cuda-toolkit g++-12
           JULIA_CUDA_ARCH=50 JULIA_BUILD_JOBS="$(nproc)" ./JULIA/compilar-gpu.sh
 
+      - name: Liberar espacio de compilación
+        run: |
+          # La build CUDA y los artefactos intermedios llenan el disco del runner.
+          # Los paquetes ya están en JULIA/.build/julia-backend-*.
+          rm -rf JULIA/.build/llama-generic JULIA/.build/llama-avx2 JULIA/.build/llama-cuda
+          rm -rf JULIA/.build/libs-generic JULIA/.build/libs-avx2 JULIA/.build/libs-cuda
+          rm -rf JULIA/.build/target-cuda-* memvid-agent-core/target
+          df -h .
+
       - name: Preparar Vosk y modelo de voz
         run: |
           export JULIA_HOME="$GITHUB_WORKSPACE/.build/julia-home"
