@@ -1,0 +1,117 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      cuda:
+        description: "Compilar también el backend CUDA (opcional)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Ubuntu 24.04 / amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Dependencias del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake libssl-dev clang libclang-dev pkg-config \
+            dpkg-dev fakeroot binutils curl git unzip \
+            python3 python3-pip python3-gi gir1.2-gtk-3.0 \
+            gir1.2-webkit2-4.1 libayatana-appindicator3-1 gir1.2-ayatanaappindicator3-0.1 \
+            libnotify-bin bubblewrap apparmor xdg-utils
+
+      - name: Rust 1.100.0
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.0
+          components: rustfmt, clippy
+
+      - name: Caché de Cargo y backends
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            memvid-agent-core/target
+            JULIA/.build
+          key: ${{ runner.os }}-julia-${{ hashFiles('JULIA/Cargo.lock', 'memvid-agent-core/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-julia-
+
+      - name: Formato
+        run: |
+          cd memvid-agent-core
+          cargo fmt --all -- --check
+          cd ../JULIA
+          cargo fmt -- --check
+
+      - name: Pruebas Python
+        run: cd JULIA && python3 -m unittest discover -s tests
+
+      - name: Compilar backends CPU (generic + AVX2)
+        run: JULIA_BUILD_JOBS="$(nproc)" ./JULIA/compilar-portable.sh
+
+      - name: Pruebas Rust de JULIA
+        run: |
+          cd memvid-agent-core
+          LLAMA_LOCAL_LIBS="$GITHUB_WORKSPACE/JULIA/.build/libs-avx2" \
+            cargo test --locked --manifest-path "$GITHUB_WORKSPACE/JULIA/Cargo.toml"
+
+      - name: Backend CUDA (opcional)
+        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.cuda)
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y --no-install-recommends nvidia-cuda-toolkit g++-12
+          JULIA_CUDA_ARCH=50 JULIA_BUILD_JOBS="$(nproc)" ./JULIA/compilar-gpu.sh
+
+      - name: Preparar Vosk y modelo de voz
+        run: |
+          export JULIA_HOME="$GITHUB_WORKSPACE/.build/julia-home"
+          ./JULIA/preparar-voz.sh
+
+      - name: Empaquetar .deb
+        run: |
+          export JULIA_HOME="$GITHUB_WORKSPACE/.build/julia-home"
+          ./JULIA/crear-deb.sh
+
+      - name: Validar paquete
+        run: |
+          ls -lh JULIA/dist
+          dpkg-deb --info JULIA/dist/julia-voz_*.deb
+          dpkg-deb --contents JULIA/dist/julia-voz_*.deb | head -20
+          cat JULIA/dist/julia-voz_*.sha256
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: julia-voz-deb
+          path: |
+            JULIA/dist/*.deb
+            JULIA/dist/*.sha256
+          if-no-files-found: error
+
+      - name: Publicar release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            JULIA/dist/*.deb
+            JULIA/dist/*.sha256
+          generate_release_notes: true

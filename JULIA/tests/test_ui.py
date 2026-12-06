@@ -1,0 +1,481 @@
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import julia
+
+
+class FlowTests(unittest.TestCase):
+    def make_app(self):
+        app = julia.Julia.__new__(julia.Julia)
+        app.ready = False
+        app.failed = False
+        app.pending = None
+        app.pending_agent = False
+        app.pending_code = False
+        app.context_size = None
+        app.metrics_label = Mock()
+        app.conversation_label = Mock()
+        app.title_pending = set()
+        app.title_requests = {}
+        app.title_deferred = {}
+        app.last_message_id = None
+        app.pending_id = None
+        app.map_visible = False
+        app.map_webview = None
+        app.map_unavailable = False
+        app.map_place = None
+        app.busy = False
+        app.in_flight = None
+        app.followup = None
+        app.project_loaded = False
+        app.project_root = '/tmp/project'
+        app.cancel_event = None
+        app.tool_thread = None
+        app.agent_thread = None
+        app.plan_lock = threading.Lock()
+        app.plan_id = None
+        app.plan_event = None
+        app.plan_result = None
+        app.backend_lock = threading.Lock()
+        app.agent_button = Mock()
+        app.agent_button.get_active.return_value = False
+        app.downloading = False
+        app.download_cancelled = False
+        app.window = Mock()
+        app.open_chat = Mock()
+        app.recording = None
+        app.spoken_input = False
+        app.restart_button = Mock()
+        app.cancel_button = Mock()
+        app.store = Mock()
+        app.store.messages = [{'role': 'user', 'text': 'Hola'}]
+        app.set_status = Mock()
+        app._update_actions = Mock()
+        app._append = Mock(return_value=True)
+        app._speak = Mock()
+        app.process = Mock(stdin=io.StringIO())
+        app.process.poll.return_value = None
+        app.backend = Path('/tmp/julia-backend')
+        return app
+
+    @patch('julia.threading.Thread')
+    def test_maybe_title_sets_provisional_and_requests_model(self, thread):
+        app = self.make_app()
+        app.ready = True
+        app.store.messages = [{'role': 'user', 'text': 'Rust y memoria'},
+                              {'role': 'assistant', 'text': 'Un lenguaje.'}]
+        app.store.conversation_id = 'c1'
+        app.store.title = 'Nueva conversación'
+        app.store.set_title = Mock()
+        app._maybe_title()
+        app.store.set_title.assert_called_with('c1', 'Rust y memoria')
+        thread.assert_called_once()
+
+    @patch('julia.threading.Thread')
+    def test_title_is_deferred_until_model_ready(self, thread):
+        app = self.make_app()
+        app.ready = False
+        app.store.messages = [{'role': 'user', 'text': 'hola'},
+                              {'role': 'tool', 'text': 'resultado'}]
+        app.store.conversation_id = 'c1'
+        app.store.title = 'Nueva conversación'
+        app.store.set_title = Mock()
+        app._maybe_title()
+        self.assertIn('c1', app.title_deferred)
+        thread.assert_not_called()
+        app.handle({'type': 'ready', 'text': 'Lista', 'n_ctx': 4096})
+        self.assertNotIn('c1', app.title_deferred)
+        thread.assert_called_once()
+
+    def test_title_event_updates_conversation(self):
+        app = self.make_app()
+        app.store.conversation_id = 'c1'
+        app.store.set_title = Mock()
+        app.title_requests = {'r1': 'c1'}
+        app.handle({'type': 'title', 'id': 'r1', 'text': '"Rust básico"'})
+        app.store.set_title.assert_called_once_with('c1', 'Rust básico')
+
+    def test_map_request_opens_embedded_map(self):
+        app = self.make_app()
+        app._show_map = Mock()
+        self.assertTrue(app.submit_text('enséñame Madrid'))
+        app._show_map.assert_called_once_with('Madrid')
+
+    def test_open_request_uses_tool(self):
+        app = self.make_app()
+        app._request_open = Mock()
+        self.assertTrue(app.submit_text('abre el archivo a.txt con la aplicación'))
+        app._request_open.assert_called_once_with('a.txt')
+
+    def test_explicit_sandbox_request_uses_tool(self):
+        app = self.make_app()
+        app._request_sandbox = Mock()
+        self.assertTrue(app.submit_text(
+            'ejecuta en el sandbox este código Python: print(5+5)'))
+        app._request_sandbox.assert_called_once_with('print(5+5)')
+
+    @patch('julia.threading.Thread')
+    def test_coding_request_uses_code_mode(self, thread):
+        app = self.make_app()
+        app.ready = True
+        self.assertTrue(app.submit_text(
+            'puedes hacer una funcion en python que me pregunte mi fecha de nacimiento '
+            'y me diga los años que tengo??'))
+        payload = json.loads(app.process.stdin.getvalue())
+        self.assertEqual(payload['action'], 'code')
+        self.assertEqual(app.in_flight, 'chat')
+        thread.assert_not_called()
+
+    @patch('julia.threading.Thread')
+    def test_coding_request_waits_for_model(self, thread):
+        app = self.make_app()
+        app.ready = False
+        self.assertTrue(app.submit_text('escribe un programa en Python'))
+        self.assertTrue(app.pending_code)
+        app.handle({'type': 'ready', 'text': 'Lista', 'n_ctx': 4096})
+        payload = json.loads(app.process.stdin.getvalue())
+        self.assertEqual(payload['action'], 'code')
+        self.assertFalse(app.pending_code)
+        thread.assert_not_called()
+
+    def test_answer_and_ready_update_metrics(self):
+        app = self.make_app()
+        app.handle({'type': 'ready', 'text': 'Lista', 'n_ctx': 4096})
+        self.assertEqual(app.context_size, 4096)
+        app.handle({'type': 'answer', 'text': 'hola',
+                    'usage': {'tokens_per_second': 10.5, 'completion_tokens': 20,
+                              'prompt_tokens': 100, 'n_ctx': 4096}})
+        text = app.metrics_label.set_text.call_args.args[0]
+        self.assertIn('4096', text)
+        self.assertIn('10.5 tok/s', text)
+        self.assertIn('20 tok', text)
+
+    def test_chat_history_excludes_current_message_by_id(self):
+        app = self.make_app()
+        app.store.messages = [
+            {'id': '1', 'role': 'user', 'text': 'antes'},
+            {'id': '2', 'role': 'tool', 'text': 'resultado'},
+            {'id': '3', 'role': 'user', 'text': 'actual'},
+        ]
+        history = app._chat_history(exclude_id='3')
+        self.assertEqual([item['text'] for item in history], ['antes', 'resultado'])
+
+    def test_project_followup_is_persisted_as_user_message(self):
+        app = self.make_app()
+        app.in_flight = 'project'
+        app.followup = 'resume los archivos'
+        app._append = Mock(return_value=True)
+        app._dispatch_chat = Mock()
+        app.handle({'type': 'done', 'text': 'Proyecto indexado'})
+        app._append.assert_any_call('tool', 'Proyecto indexado', tool='project')
+        app._append.assert_any_call('user', 'Analiza el proyecto seleccionado: resume los archivos')
+        app._dispatch_chat.assert_called_once_with(
+            'Analiza el proyecto seleccionado: resume los archivos', None)
+
+    def test_map_urls_and_provider_setting(self):
+        osm = julia.map_url('Madrid', 'osm')
+        google = julia.map_url('Madrid', 'google')
+        self.assertIn('openstreetmap.org', osm)
+        self.assertIn('Madrid', osm)
+        self.assertIn('google.com', google)
+        self.assertIn('Madrid', google)
+        self.assertIn('<iframe', julia.google_map_html('Madrid'))
+        self.assertIn('Madrid', julia.google_map_html('Madrid'))
+        with tempfile.TemporaryDirectory() as d, patch('julia.HOME', Path(d)):
+            self.assertEqual(julia.read_map_provider(), 'osm')
+            julia.write_map_provider('google')
+            self.assertEqual(julia.read_map_provider(), 'google')
+            julia.write_map_provider('osm')
+            self.assertEqual(julia.read_map_provider(), 'osm')
+
+    def test_input_history_navigation_preserves_draft(self):
+        history = ['uno', 'dos']
+        text, index, draft = julia.navigate_history(history, None, '', 'up', 'borrador')
+        self.assertEqual((text, index, draft), ('dos', 1, 'borrador'))
+        text, index, draft = julia.navigate_history(history, index, draft, 'up', 'borrador')
+        self.assertEqual((text, index, draft), ('uno', 0, 'borrador'))
+        text, index, draft = julia.navigate_history(history, index, draft, 'up', 'borrador')
+        self.assertEqual((text, index), ('uno', 0))
+        text, index, draft = julia.navigate_history(history, index, draft, 'down', 'borrador')
+        self.assertEqual((text, index), ('dos', 1))
+        text, index, draft = julia.navigate_history(history, index, draft, 'down', 'borrador')
+        self.assertEqual((text, index, draft), ('borrador', None, 'borrador'))
+
+    def test_conversation_text_includes_every_message(self):
+        text = julia.conversation_text([
+            {'role': 'user', 'text': 'pregunta', 'timestamp': '2026-01-01T10:00:00+00:00'},
+            {'role': 'assistant', 'text': 'respuesta', 'timestamp': '2026-01-01T10:00:01+00:00'},
+            {'role': 'tool', 'text': 'resultado', 'timestamp': '2026-01-01T10:00:02+00:00'},
+        ], 'Título de prueba')
+        self.assertIn('Título de prueba', text)
+        self.assertIn('pregunta', text)
+        self.assertIn('respuesta', text)
+        self.assertIn('resultado', text)
+        self.assertIn('Herramienta', text)
+
+    def test_chat_history_is_bounded(self):
+        app = self.make_app()
+        app.ready = True
+        app.store.messages = [
+            {'role': 'user', 'text': 'x' * 5000},
+            {'role': 'assistant', 'text': 'y' * 5000},
+            {'role': 'tool', 'text': 'z' * 5000},
+            {'role': 'user', 'text': 'nuevo'},
+        ]
+        app._dispatch_chat('nuevo')
+        payload = json.loads(app.process.stdin.getvalue())
+        self.assertLessEqual(sum(len(message['text']) for message in payload['history']), 8000)
+        self.assertEqual(payload['text'], 'nuevo')
+
+    def test_request_waits_for_model_and_then_is_sent_with_history(self):
+        app = self.make_app()
+        app._dispatch_chat('Hola')
+        self.assertEqual(app.pending, 'Hola')
+        self.assertTrue(app.busy)
+        self.assertIn('Cargando modelo', app.set_status.call_args.args[0])
+        self.assertEqual(app.process.stdin.getvalue(), '')
+        app.handle({'type': 'ready', 'text': 'Lista'})
+        self.assertIsNone(app.pending)
+        self.assertTrue(app.busy)
+        self.assertIn('"history": []', app.process.stdin.getvalue())
+
+    @patch('julia.threading.Thread')
+    def test_temperature_uses_tool_even_when_model_is_not_ready(self, thread):
+        app = self.make_app()
+        self.assertTrue(app.submit_text('¿Qué temperatura tiene mi ordenador?'))
+        self.assertEqual(app.in_flight, 'tool')
+        thread.assert_called_once()
+        self.assertEqual(thread.call_args.kwargs['args'], ('temperature',))
+        self.assertEqual(app.process.stdin.getvalue(), '')
+
+    @patch('julia.threading.Thread')
+    def test_local_tools_work_if_model_failed(self, thread):
+        app = self.make_app()
+        app.failed = True
+        self.assertTrue(app.submit_text('¿Cuánta memoria RAM tengo?'))
+        self.assertEqual(app.in_flight, 'tool')
+        thread.assert_called_once()
+
+    def test_stale_backend_stop_is_ignored(self):
+        app = self.make_app()
+        app.process = Mock()
+        app.backend_stopped(Mock())
+        self.assertFalse(app.failed)
+
+    def test_backend_exit_clears_pending_without_losing_message(self):
+        app = self.make_app()
+        app.pending = 'Hola'
+        app.busy = True
+        app.in_flight = 'chat'
+        app.backend_stopped()
+        app._append.assert_called_once()
+        self.assertFalse(app.busy)
+        self.assertTrue(app.failed)
+
+    @patch('julia.threading.Thread')
+    @patch('julia.system_tools.project_test_command', return_value=['/usr/bin/python3', '-m', 'unittest', 'discover'])
+    @patch('julia.Gtk.MessageDialog')
+    def test_project_execution_requires_explicit_confirmation(self, dialog_class, _command, thread):
+        app = self.make_app()
+        dialog = dialog_class.return_value
+        dialog.run.return_value = julia.Gtk.ResponseType.CANCEL
+        app._request_project_tests('ejecuta las pruebas')
+        thread.assert_not_called()
+        self.assertFalse(app.busy)
+        dialog.run.return_value = julia.Gtk.ResponseType.OK
+        app._request_project_tests('ejecuta las pruebas')
+        thread.assert_called_once()
+        self.assertEqual(app.in_flight, 'project_tests')
+        self.assertTrue(app.busy)
+
+    @patch('julia.threading.Thread')
+    def test_local_tool_runs_while_chat_waits_for_model(self, thread):
+        app = self.make_app()
+        app.busy = True
+        app.in_flight = 'chat'
+        app.pending = 'Hola'
+        self.assertTrue(app.submit_text('¿Cuánta memoria RAM tengo?'))
+        self.assertEqual(app.in_flight, 'tool')
+        self.assertEqual(app.pending, 'Hola')
+        thread.assert_called_once()
+        app.ready = True
+        app._finish_tool(julia.system_tools.ToolResult('memory', 'Memoria RAM', 'Total: 1 GiB'))
+        self.assertIsNone(app.pending)
+        self.assertIn('"text": "Hola"', app.process.stdin.getvalue())
+
+    @patch('julia.threading.Thread')
+    def test_agent_task_waits_for_model_and_starts_after_ready(self, thread):
+        app = self.make_app()
+        app.ready = False
+        self.assertTrue(app.submit_text('crea un archivo nuevo.txt'))
+        self.assertTrue(app.pending_agent)
+        self.assertEqual(app.in_flight, 'chat')
+        app.handle({'type': 'ready', 'text': 'Lista'})
+        self.assertEqual(app.in_flight, 'agent')
+        self.assertFalse(app.pending_agent)
+        thread.assert_called()
+
+    @patch('julia.threading.Thread')
+    def test_multi_host_query_runs_all_tools(self, thread):
+        app = self.make_app()
+        self.assertTrue(app.submit_text('consulta la temperatura y la memoria del equipo'))
+        self.assertEqual(app.in_flight, 'tool')
+        self.assertEqual(thread.call_args.kwargs['args'], (['temperature', 'memory'],))
+
+    @patch('julia.threading.Thread')
+    def test_agent_mode_forces_planner_even_for_fast_queries(self, thread):
+        app = self.make_app()
+        app.ready = True
+        app.agent_button.get_active.return_value = True
+        self.assertTrue(app.submit_text('¿Qué temperatura tiene mi ordenador?'))
+        self.assertEqual(app.in_flight, 'agent')
+        thread.assert_called_once()
+
+    def test_plan_response_is_correlated_by_id(self):
+        app = self.make_app()
+        app.plan_id = 'abc'
+        app.plan_event = threading.Event()
+        app.handle({'type': 'plan', 'id': 'abc', 'text': '{"final":"ok"}'})
+        self.assertEqual(app.plan_result, '{"final":"ok"}')
+        self.assertTrue(app.plan_event.is_set())
+
+    @patch('julia.threading.Thread')
+    def test_help_and_network_route_to_local_tools(self, thread):
+        app = self.make_app()
+        self.assertTrue(app.submit_text('¿Qué herramientas tienes?'))
+        self.assertEqual(thread.call_args.kwargs['args'], ('help',))
+        app.busy = False
+        app.in_flight = None
+        thread.reset_mock()
+        self.assertTrue(app.submit_text('¿Cuál es mi IP local?'))
+        self.assertEqual(thread.call_args.kwargs['args'], ('network',))
+
+    @patch('julia.threading.Thread')
+    def test_file_request_reads_only_selected_project(self, thread):
+        app = self.make_app()
+        with patch('julia.system_tools.project_file_request', return_value='src/main.py'):
+            self.assertTrue(app.submit_text('lee el archivo src/main.py'))
+        self.assertEqual(app.in_flight, 'tool')
+        thread.assert_called_once()
+        self.assertEqual(thread.call_args.kwargs['args'], ('/tmp/project', 'src/main.py'))
+
+    @patch('julia.threading.Thread')
+    def test_explicit_file_read_wins_over_tool_keywords(self, thread):
+        app = self.make_app()
+        with patch('julia.system_tools.project_file_request', return_value='cpu.txt'), \
+                patch('julia.system_tools.identify', return_value='cpu') as identify:
+            self.assertTrue(app.submit_text('lee el archivo cpu.txt'))
+        self.assertEqual(thread.call_args.kwargs['args'], ('/tmp/project', 'cpu.txt'))
+        identify.assert_not_called()
+
+    def test_download_progress_and_cancel(self):
+        app = self.make_app()
+        app.process.poll.return_value = None
+        app.handle({'type': 'download', 'downloaded': 50 * 1024 * 1024, 'total': 100 * 1024 * 1024})
+        self.assertTrue(app.downloading)
+        self.assertIn('50 %', app.set_status.call_args.args[0])
+        app.pending = 'Hola'
+        app.handle({'type': 'download', 'downloaded': 50, 'total': 100})
+        self.assertIn('mensaje en cola', app.set_status.call_args.args[0])
+        app.pending = None
+        app._cancel_tool(None)
+        self.assertTrue(app.download_cancelled)
+        app.process.terminate.assert_called_once()
+        app.handle({'type': 'error', 'text': 'Descarga cancelada por el usuario'})
+        app._append.assert_not_called()
+        app.backend_stopped()
+        app._append.assert_called_once()
+        self.assertFalse(app.downloading)
+
+    @patch('julia.threading.Thread')
+    def test_restart_starts_backend_after_failure(self, thread):
+        app = self.make_app()
+        app.process.poll.return_value = 1
+        app.failed = True
+        app._restart_backend()
+        self.assertFalse(app.failed)
+        thread.assert_called_once()
+
+    def test_split_code_separates_fenced_blocks(self):
+        parts = julia.split_code('Hola\n```py\nprint(1)\n```\nAdiós')
+        self.assertEqual([part[0] for part in parts], [False, True, False])
+        self.assertEqual(parts[1][1], 'print(1)')
+        self.assertEqual(julia.split_code('sin código'), [(False, 'sin código')])
+
+    def test_choose_backend_falls_back_to_cpu_without_nvidia(self):
+        with patch('julia.read_backend_mode', return_value='cuda'), \
+                patch('julia.cuda_backend', return_value=Path('/tmp/cuda')), \
+                patch('julia.cpu_backend', return_value=Path('/tmp/cpu')), \
+                patch('julia.nvidia_info', return_value=None):
+            self.assertEqual(julia.choose_backend(), Path('/tmp/cpu'))
+
+    def test_choose_backend_uses_cuda_when_available(self):
+        with patch('julia.read_backend_mode', return_value='cuda'), \
+                patch('julia.cuda_backend', return_value=Path('/tmp/cuda')), \
+                patch('julia.cpu_backend', return_value=Path('/tmp/cpu')), \
+                patch('julia.nvidia_info', return_value='Quadro K2200'):
+            self.assertEqual(julia.choose_backend(), Path('/tmp/cuda'))
+
+    def test_backend_mode_roundtrip(self):
+        with tempfile.TemporaryDirectory() as d, patch('julia.HOME', Path(d)):
+            julia.write_backend_mode('cuda')
+            self.assertEqual(julia.read_backend_mode(), 'cuda')
+            julia.write_backend_mode('cpu')
+            self.assertEqual(julia.read_backend_mode(), 'cpu')
+
+    @patch('julia.threading.Thread')
+    def test_apply_backend_mode_restarts_with_cuda(self, thread):
+        app = self.make_app()
+        app.backend = Path('/tmp/cpu')
+        with patch('julia.write_backend_mode') as write, \
+                patch('julia.choose_backend', return_value=Path('/tmp/cuda')):
+            app._apply_backend_mode('cuda')
+        write.assert_called_once_with('cuda')
+        thread.assert_called_once()
+        self.assertIsNone(app.in_flight)
+
+    @patch('julia.threading.Thread')
+    def test_restart_engine_starts_new_backend(self, thread):
+        app = self.make_app()
+        app.backend = Path('/tmp/julia-backend-cuda')
+        app._restart_engine()
+        thread.assert_called_once()
+        self.assertFalse(app.ready)
+        self.assertFalse(app.failed)
+
+    def test_theme_switches_for_dark_gnome(self):
+        self.assertNotEqual(julia.theme_css(False), julia.theme_css(True))
+        settings = Mock()
+        settings.get_property.side_effect = lambda name: {
+            'gtk-application-prefer-dark-theme': False, 'gtk-theme-name': 'Yaru-dark'}[name]
+        self.assertTrue(julia.is_dark_theme(settings))
+        settings.get_property.side_effect = lambda name: {
+            'gtk-application-prefer-dark-theme': False, 'gtk-theme-name': 'Yaru'}[name]
+        self.assertFalse(julia.is_dark_theme(settings))
+
+    @patch('julia.GLib.idle_add')
+    def test_indicator_primary_open_reveals_chat(self, idle_add):
+        app = self.make_app()
+        app.open_chat = Mock()
+        message = Mock()
+        message.get_interface.return_value = 'com.canonical.dbusmenu'
+        message.get_member.return_value = 'Event'
+        message.get_path.return_value = '/org/ayatana/NotificationItem/julia_voice/Menu'
+        message.get_body.return_value.unpack.return_value = (0, 'opened', '', 0)
+        self.assertIs(app._panel_message(None, message, True, None), message)
+        idle_add.assert_called_once_with(app.open_chat)
+        idle_add.reset_mock()
+        message.get_body.return_value.unpack.return_value = (0, 'closed', '', 0)
+        app._panel_message(None, message, True, None)
+        idle_add.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main()

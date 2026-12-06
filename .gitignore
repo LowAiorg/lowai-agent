@@ -1,0 +1,22 @@
+# Rust / Cargo
+target/
+/memvid-agent-core/target/
+/memvid-agent-core/memvid_data/
+/memvid-agent-core/config.json
+
+# JULIA
+/JULIA/target/
+/JULIA/.build/
+/JULIA/dist/
+/JULIA/.test-extract/
+__pycache__/
+*.pyc
+
+# Modelos, paquetes y temporales
+*.gguf
+*.deb
+*.part
+*.tmp
+*.swp
+*.swo
+.DS_Store
