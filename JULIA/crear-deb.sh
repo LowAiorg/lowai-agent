@@ -98,18 +98,20 @@ chmod 755 "$stage/DEBIAN/postinst" "$stage/DEBIAN/postrm"
 mkdir -p "$work/debian"
 printf 'Source: julia-voz\nSection: utils\nPriority: optional\nMaintainer: Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>\n\nPackage: julia-voz\nArchitecture: any\nDescription: JULIA\n' > "$work/debian/control"
 shlibdeps_args=(-e"$stage/usr/lib/julia/julia-backend-generic" -e"$stage/usr/lib/julia/julia-backend-avx2" -e"$stage/usr/lib/julia/libvosk.so")
-recommends=""
+recommendations=("gnome-shell-extension-appindicator")
 if [[ -f "$stage/usr/lib/julia/julia-backend-cuda" ]]; then
   # CUDA is optional: keep it out of Depends so the CPU package installs on
   # machines without an NVIDIA driver. The app only starts this backend when
   # nvidia-smi is present and the user selected GPU mode.
   shlibdeps_args+=(-e"$stage/usr/lib/julia/julia-backend-cuda" \
     -xlibnvidia-compute-580 -xlibcuda1 -xlibcublas12 -xlibcudart12)
-  recommends="Recommends: libcuda1, libcublas12, libcudart12"
+  recommendations+=("libcuda1" "libcublas12" "libcudart12")
 fi
+joined="$(printf '%s, ' "${recommendations[@]}")"
+recommends="Recommends: ${joined%, }"
 shlibs="$(cd "$work" && dpkg-shlibdeps -O "${shlibdeps_args[@]}" | sed 's/^shlibs:Depends=//')"
 size="$(du -sk "$stage/usr" | cut -f1)"
-depends="$shlibs, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libayatana-appindicator3-1, gnome-shell-extension-appindicator, xdg-utils, git, bubblewrap, apparmor, pulseaudio-utils, speech-dispatcher, speech-dispatcher-espeak-ng, libnotify-bin"
+depends="$shlibs, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libayatana-appindicator3-1, xdg-utils, git, bubblewrap, apparmor, pulseaudio-utils, speech-dispatcher, speech-dispatcher-espeak-ng, libnotify-bin"
 {
   printf 'Package: julia-voz\n'
   printf 'Version: %s\n' "$version"

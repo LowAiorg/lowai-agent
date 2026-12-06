@@ -131,7 +131,7 @@ sudo apt install ./julia-voz_0.1.0_amd64.deb
 
 - `python3`, `python3-gi`, `gir1.2-gtk-3.0`
 - `gir1.2-webkit2-4.1` para el panel de mapas
-- `libayatana-appindicator3-1` y `gnome-shell-extension-appindicator` para el indicador
+- `libayatana-appindicator3-1` para el indicador
 - `xdg-utils` para abrir archivos
 - `git` para las herramientas de repositorio
 - `bubblewrap` y `apparmor` para el sandbox
@@ -140,7 +140,12 @@ sudo apt install ./julia-voz_0.1.0_amd64.deb
 - `libnotify-bin` para notificaciones
 - Bibliotecas base: `libc6`, `libgcc-s1`, `libgomp1`, `libstdc++6`
 
-Opcionales (recomendados, no obligatorios): `libcuda1`, `libcublas12` y `libcudart12` para el backend NVIDIA CUDA. En equipos sin NVIDIA el paquete se instala y funciona en CPU.
+Recomendados (apt los instala por defecto; `--no-install-recommends` los omite):
+
+- `gnome-shell-extension-appindicator` para mostrar el indicador en GNOME.
+- `libcuda1`, `libcublas12` y `libcudart12` para el backend NVIDIA CUDA.
+
+En equipos sin NVIDIA o sin la extensión, JULIA se instala y funciona en CPU y en la ventana normal.
 
 No son dependencias del paquete: la conexión a Internet, el espacio para el modelo (`~/.local/share/julia`) ni el micrófono físico; se comprueban al usar la función correspondiente.
 
@@ -173,6 +178,8 @@ Dentro del contenedor:
 apt-get update
 apt-get install -y /tmp/julia.deb
 ```
+
+Para una imagen mínima sin GNOME ni CUDA, usa `apt-get install --no-install-recommends /tmp/julia.deb`; la ventana y el chat siguen funcionando, pero el indicador de GNOME y el backend CUDA no estarán disponibles.
 
 Comprobaciones realizadas en `ubuntu:24.04`:
 
