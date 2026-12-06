@@ -408,6 +408,22 @@ MAP_NOISE = ('archivo', 'archivos', 'fichero', 'ficheros', 'carpeta', 'carpetas'
              'vuelo', 'tren', 'autobus')
 
 
+def git_request(text):
+    """Deterministic read-only Git requests; writes go through the agent."""
+    value = _fold(text)
+    if not _has(value, ('git', 'repositorio', 'repo')):
+        return None
+    if _has(value, ('status', 'estado', 'staged', 'staging')):
+        return 'git.status'
+    if _has(value, ('diff', 'diferencia', 'diferencias', 'cambios')):
+        return 'git.diff'
+    if _has(value, ('log', 'historial', 'commits')):
+        return 'git.log'
+    if _has(value, ('rama', 'ramas', 'branch')):
+        return 'git.branch'
+    return None
+
+
 def map_request(text):
     """Extract a place from an explicit request to show a map."""
     value = str(text or '').strip()

@@ -103,6 +103,12 @@ class FlowTests(unittest.TestCase):
         app.handle({'type': 'title', 'id': 'r1', 'text': '"Rust básico"'})
         app.store.set_title.assert_called_once_with('c1', 'Rust básico')
 
+    def test_git_read_request_uses_tool(self):
+        app = self.make_app()
+        app._request_git = Mock()
+        self.assertTrue(app.submit_text('git status'))
+        app._request_git.assert_called_once_with('git.status')
+
     def test_map_request_opens_embedded_map(self):
         app = self.make_app()
         app._show_map = Mock()

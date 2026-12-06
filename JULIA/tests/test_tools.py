@@ -126,6 +126,15 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(tools.todo_write(d, ['uno', 'dos']).ok)
             self.assertIn('2. dos', tools.todo_read(d).text)
 
+    def test_git_read_requests_are_deterministic(self):
+        self.assertEqual(tools.git_request('git status'), 'git.status')
+        self.assertEqual(tools.git_request('muéstrame el estado del repositorio'), 'git.status')
+        self.assertEqual(tools.git_request('git diff'), 'git.diff')
+        self.assertEqual(tools.git_request('git log'), 'git.log')
+        self.assertEqual(tools.git_request('qué rama de git tengo'), 'git.branch')
+        self.assertIsNone(tools.git_request('haz un commit'))
+        self.assertIsNone(tools.git_request('estado del sistema'))
+
     def test_git_and_script_tools_are_offered(self):
         self.assertIn('git.status', tools.tools_for('git status'))
         self.assertIn('git.commit', tools.tools_for('haz un commit con los cambios'))

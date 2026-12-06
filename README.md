@@ -511,6 +511,7 @@ En el monorepo de desarrollo de `aten-ia`, `JULIA/` y `memvid-agent-core/` son h
 | `project_test_command()`, `run_project_tests()` | Detecta y ejecuta pruebas del proyecto |
 | `run_command()` | Ejecuta un argv sin shell, con timeout y límites |
 | `git_status`, `git_diff`, `git_log`, `git_branch` | Consultas Git de solo lectura |
+| `git_request()` | Enruta «git status/diff/log/rama» sin pasar por el modelo |
 | `git_add`, `git_commit`, `git_push`, `git_pull` | Acciones Git con confirmación |
 | `save_script()`, `save_script_download()` | Guardar scripts en una ruta o en `~/Downloads` |
 | `script_extension()`, `script_filename()` | Extensión y nombre sugeridos por lenguaje |

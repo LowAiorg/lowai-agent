@@ -1223,6 +1223,30 @@ class Julia:
             self.set_status('No se pudo guardar el script: ' + result.text)
         return False
 
+    def _request_git(self, tool):
+        if not self.project_root:
+            self.project_root = self._select_project()
+        if not self.project_root:
+            self._append('error', 'No se seleccionó ningún proyecto para consultar Git.')
+            self.set_status('Consulta Git cancelada')
+            self._flush_pending()
+            return
+        self.busy = True
+        self.in_flight = 'tool'
+        self.cancel_event = None
+        self._update_actions()
+        self.set_status('Consultando Git…')
+        self.tool_thread = threading.Thread(
+            target=self._run_git_tool, args=(tool, self.project_root), daemon=True)
+        self.tool_thread.start()
+
+    def _run_git_tool(self, tool, project):
+        try:
+            result = system_tools.execute(tool, project=project)
+        except Exception as exc:
+            result = system_tools.ToolResult(tool, 'Git', str(exc), False)
+        GLib.idle_add(self._finish_tool, result)
+
     def _scroll_bottom(self):
         adj = self.scroll.get_vadjustment()
         adj.set_value(max(0, adj.get_upper() - adj.get_page_size()))
@@ -1261,8 +1285,10 @@ class Julia:
         sandbox_code = system_tools.sandbox_request(text)
         open_file = system_tools.open_request(text)
         map_place = system_tools.map_request(text)
+        git_tool = system_tools.git_request(text)
         code_request = (not agent_mode and not host_multi and not file_request
                         and not sandbox_code and not open_file and not map_place
+                        and not git_tool
                         and system_tools.is_coding_request(text))
         if open_file:
             host_multi = []
@@ -1294,7 +1320,8 @@ class Julia:
         else:
             tool = None if file_request else system_tools.identify(text)
             agent = not (tool or file_request) and system_tools.needs_agent(text)
-        local = bool(tool or file_request or host_multi or sandbox_code or open_file or map_place)
+        local = bool(tool or file_request or host_multi or sandbox_code or open_file
+                     or map_place or git_tool)
         # Local tools can answer while the model is still downloading/loading.
         # A second chat request must wait so the pending message is not replaced.
         if self.busy and not (local and self.in_flight == 'chat' and not self.ready):
@@ -1305,6 +1332,9 @@ class Julia:
             return False
         message_id = getattr(self, 'last_message_id', None)
         self.spoken_input = spoken
+        if git_tool:
+            self._request_git(git_tool)
+            return True
         if map_place:
             self._show_map(map_place)
             return True
@@ -1379,6 +1409,8 @@ class Julia:
             self._speak('He leído el archivo del proyecto.' if result.ok else 'No he podido leer el archivo del proyecto.')
         elif result.name == 'fs.open':
             self._speak('Archivo abierto.' if result.ok else 'No se pudo abrir el archivo.')
+        elif result.name.startswith('git.'):
+            self._speak('Consulta de Git completada.' if result.ok else 'Git ha devuelto un error.')
         elif result.name == 'sandbox.run':
             self._speak('Sandbox completado.' if result.ok else 'El sandbox ha fallado.')
         else:
