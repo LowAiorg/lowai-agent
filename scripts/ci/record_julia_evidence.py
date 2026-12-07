@@ -40,6 +40,7 @@ SOURCES = [
     "agent_loop.py",
     "benchmark_models.py",
     "tests/test_file_project_workflow.py",
+    "tests/test_cuda.py",
     "tests/test_ui.py",
     "tests/test_benchmark.py",
     "crear-deb.sh",

@@ -122,7 +122,7 @@ La interfaz nunca ejecuta directamente texto generado por el modelo. El agente p
 > El paquete se llama `julia-voz` para no colisionar con el paquete `julia` del lenguaje de programación. La aplicación, el lanzador visible y toda la interfaz se llaman **JULIA**.
 
 ```bash
-sudo apt install ./julia-voz_0.1.1_amd64.deb
+sudo apt install ./julia-voz_0.1.2_amd64.deb
 ```
 
 `apt` resuelve e instala automáticamente las dependencias declaradas por el paquete. No hace falta instalar Python, Vosk, Rust, WebKit ni Git por separado.
@@ -143,7 +143,10 @@ sudo apt install ./julia-voz_0.1.1_amd64.deb
 Recomendados (apt los instala por defecto; `--no-install-recommends` los omite):
 
 - `gnome-shell-extension-appindicator` para mostrar el indicador en GNOME.
-- `libcuda1`, `libcublas12` y `libcudart12` para el backend NVIDIA CUDA.
+
+Sugeridos (apt **no** los instala por defecto; JULIA los ofrece al detectar NVIDIA):
+
+- `libcudart12` y `libcublas12` para el backend NVIDIA CUDA.
 
 En equipos sin NVIDIA o sin la extensión, JULIA se instala y funciona en CPU y en la ventana normal.
 
@@ -167,7 +170,7 @@ El `.deb` se puede instalar en una imagen `ubuntu:24.04`:
 
 ```bash
 docker run --rm -it \
-  -v "$PWD/julia-voz_0.1.1_amd64.deb:/tmp/julia.deb:ro" \
+  -v "$PWD/julia-voz_0.1.2_amd64.deb:/tmp/julia.deb:ro" \
   -v julia-data:/root/.local/share/julia \
   ubuntu:24.04
 ```
@@ -179,7 +182,7 @@ apt-get update
 apt-get install -y /tmp/julia.deb
 ```
 
-Para una imagen mínima sin GNOME ni CUDA, usa `apt-get install --no-install-recommends /tmp/julia.deb`; la ventana y el chat siguen funcionando, pero el indicador de GNOME y el backend CUDA no estarán disponibles.
+Para una imagen mínima sin GNOME, usa `apt-get install --no-install-recommends /tmp/julia.deb`; la ventana y el chat siguen funcionando, pero el indicador de GNOME no estará disponible. Las bibliotecas CUDA son `Suggests`, así que no se instalan automáticamente en ningún caso.
 
 Comprobaciones realizadas en `ubuntu:24.04`:
 
@@ -456,6 +459,8 @@ El backend se elige al arrancar:
 - **GPU NVIDIA CUDA:** usa `julia-backend-cuda` y solicita por defecto todas las capas; se pueden limitar con `JULIA_N_GPU_LAYERS`.
 
 En **⚙ Configuración** se detecta NVIDIA con `nvidia-smi` y se permite elegir CPU o GPU. El modo se guarda en `~/.local/share/julia/backend` y el motor se reinicia al cambiarlo.
+
+Si hay GPU NVIDIA y el paquete incluye `julia-backend-cuda` pero faltan las bibliotecas `libcudart12` o `libcublas12`, JULIA lo detecta al abrir el chat y en Configuración, y pregunta si quiere instalarlas. La instalación usa `pkexec apt-get install` (pedirá la contraseña de administrador); si se cancela, no vuelve a preguntar y el botón **Instalar CUDA** sigue disponible en Configuración. JULIA no instala ni actualiza el driver NVIDIA.
 
 El backend CUDA se compila por defecto para `sm_50` (Quadro K2200/Maxwell). Para otra GPU:
 
@@ -740,7 +745,7 @@ Compila el backend debug si hace falta y ejecuta la interfaz con el backend loca
    el informe de integración, `julia-benchmark`, `julia-smoke` y `julia.py`.
 7. Escribe el SHA-256 junto al paquete.
 
-El paquete es `julia-voz_<versión>_amd64.deb`. Las dependencias CUDA (`libcuda1`, `libcublas12`, `libcudart12`) son **recommends**, no dependencias obligatorias: el paquete se puede instalar en equipos sin NVIDIA y usar CPU.
+El paquete es `julia-voz_<versión>_amd64.deb`. Las bibliotecas CUDA (`libcudart12`, `libcublas12`) son **Suggests**, no dependencias ni recommends: no se instalan automáticamente. Si JULIA detecta una GPU NVIDIA y faltan, ofrece instalarlas desde la app.
 
 Verificación sin `sudo`:
 
@@ -767,7 +772,8 @@ activan en esa tarea. El workflow de verificación (`verify.yml`) ejecuta
 `scripts/ci/verify.sh`, que valida la integridad de las evidencias, la matriz de
 modelos, la trazabilidad RF-01…RF-11 y los enlaces del SDD con
 `check_sdd.py --strict-sources`. El workflow de empaquetado (`package.yml`)
-compila los backends CPU generic y AVX2, prepara Vosk, genera el `.deb`, lo
+compila los backends CPU generic y AVX2 y, por defecto, el backend CUDA
+(`build_cuda`; en tags `v*` siempre), prepara Vosk, genera el `.deb`, lo
 valida con `check_deb_sdd.py` y lo sube como artefacto; en GitHub también lo
 adjunta a la release cuando se empuja un tag `v*`. La matriz real de 21 modelos,
 CUDA y la instalación limpia del `.deb` siguen pendientes de automatización. El
@@ -884,7 +890,8 @@ programa como `julia-smoke`; usa como `--backend` el binario instalado.
 ### El backend CUDA falla
 
 - Comprueba `nvidia-smi` y el driver.
-- Verifica que `julia-backend-cuda` existe y que las bibliotecas CUDA están instaladas.
+- Verifica que `/usr/lib/julia/julia-backend-cuda` existe.
+- Abre **⚙ Configuración → Instalar CUDA** para instalar `libcudart12` y `libcublas12`, o ejecuta `sudo apt install libcudart12 libcublas12`.
 - Cambia a CPU en **⚙ Configuración**.
 - Recompila con la arquitectura correcta: `JULIA_CUDA_ARCH=75 ./compilar-gpu.sh`.
 
@@ -897,7 +904,7 @@ programa como `julia-smoke`; usa como `--backend` el binario instalado.
 
 ### El paquete no instala en un equipo sin NVIDIA
 
-- La versión actual declara CUDA como recommends, no como dependencia.
+- CUDA es `Suggests` y el backend CUDA es opcional; el paquete instala y funciona en CPU.
 - Si una versión antigua exigía `libcuda1`, instala la nueva o usa `apt install --no-install-recommends`.
 
 ### El historial no aparece

@@ -38,6 +38,7 @@ for line in sys.stdin:
             mute.write_text('#!/bin/sh\nexit 0\n')
             mute.chmod(0o755)
             env = dict(os.environ, JULIA_HOME=str(base / 'data'), JULIA_BACKEND=str(fake),
+                       JULIA_CUDA_PROMPT='0',
                        PATH=str(base) + os.pathsep + os.environ.get('PATH', ''))
             log = tempfile.TemporaryFile(mode='w+')
             self.addCleanup(log.close)

@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-07T00:59:40.281321+00:00",
+  "created_at": "2026-12-07T01:15:01.947220+00:00",
   "platform": "Linux-7.3.7-x64v3-xanmod1-x86_64-with-glibc2.39",
-  "base_commit": "cf42feac0ea2a8be04efa2ca6532fbc5961899d8",
+  "base_commit": "edf05d7cb42d33d7f42b3d061113f48f0c13e8b8",
   "environment": {
     "LLAMA_LOCAL_LIBS": "/home/x/JULIA/.build/libs-avx2"
   },
@@ -17,9 +17,9 @@
         "--test-threads=1"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 191.491,
+      "elapsed_seconds": 191.271,
       "log": "continuacion-sdd/motor-tests.log",
-      "log_sha256": "063a8fb75154dc6e13e02f4805c7350da9062c7931d887ef6c13e9f845ad79a7",
+      "log_sha256": "d5a14cd37559dacb6eafdfa2e415f09c6cfb199192a8d6e175f4c6c9a6b2c64a",
       "test_results": [
         {
           "status": "ok",
@@ -88,9 +88,9 @@
         "--test-threads=1"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 2.904,
+      "elapsed_seconds": 0.834,
       "log": "continuacion-sdd/julia-tests.log",
-      "log_sha256": "cf63b0b484ac7b696f92ec68ecff9ad399f9ca4bc78acc5f05a1c8943484b8b7",
+      "log_sha256": "a73ac753e272c77d7aa0bd023f7bbead7dba413229bebd211439f2e00f07660b",
       "test_results": [
         {
           "status": "ok",
@@ -113,10 +113,10 @@
         "-v"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 1.902,
+      "elapsed_seconds": 2.309,
       "log": "continuacion-sdd/python-tests.log",
-      "log_sha256": "14ece831b54d0bcb110a489850a8c557eed526580725c66f95c4097313682836",
-      "tests_run": 118,
+      "log_sha256": "8944380a6027bfbe61324382e69fd4efc8422674db3a2c234d36cac72ea24f51",
+      "tests_run": 123,
       "skipped": 2
     },
     {
@@ -130,7 +130,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.283,
+      "elapsed_seconds": 0.253,
       "log": "continuacion-sdd/motor-fmt.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -146,7 +146,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.344,
+      "elapsed_seconds": 0.301,
       "log": "continuacion-sdd/julia-fmt.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -161,9 +161,9 @@
         "--lib"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.301,
+      "elapsed_seconds": 0.263,
       "log": "continuacion-sdd/motor-clippy.log",
-      "log_sha256": "3882be674d9cf5d394bfa052aa70d158bf574e5b7e2eb7926f79b789d60e74f4",
+      "log_sha256": "e7ef2f17ecdfecc8b28d9582ebc11c67ec0b70fba47f5e0d09b99ad28548c397",
       "test_results": []
     },
     {
@@ -175,7 +175,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.015,
+      "elapsed_seconds": 0.016,
       "log": "continuacion-sdd/diff-check.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -191,18 +191,19 @@
     "memvid-agent-core/src/models_catalog.json": "e51a23002dfa17d58139a84a9986907ece9dc2084869fcad0fb662ee60181556",
     "memvid-agent-core/src/prompt.rs": "31737003ce7a03e1d178b7a3653edb55a29a1516a2292cdf5f8b13037fc6ce1b",
     "src/main.rs": "24bd53d44e6aa97df06d8dca94db6876170d4a1316cec69bad3334765fa03cfa",
-    "julia.py": "efd90b80356254382f6fdac6613eea48e58a348431b647829908d3b355965ec7",
+    "julia.py": "a26be27678c80c9fe6ae8f723d24ed09594051202026d6e7aa8cc4148d5b06be",
     "system_tools.py": "6b33e2d2300265d9941d20899dec36d662a71d674a42029e7648fb44a491b5c0",
     "agent_loop.py": "2db5c1add9eb1ade6e5ad948f3c99499801025c017fd985967eab275fac904ec",
     "benchmark_models.py": "235f5cb1054dc970bce7c4857a035ce63a37142de9470ea2d77ccfa6d2551d6b",
     "tests/test_file_project_workflow.py": "8db3541aaf390de1272721e1305dfe2e4caf3ee53c5b433e2478f9eca2ca8b62",
+    "tests/test_cuda.py": "69dbe7fe4bf7f269667884fa6eb8bd7c1d4cadf83ba4c9469390fb101bb08d37",
     "tests/test_ui.py": "65c40c124dea3f9ea09ccadc99fe713fcc020b4d4267511c3152684bd1b3df44",
     "tests/test_benchmark.py": "b2fb20f9ac7a3ec9f0085058d6c03bf669c01cead5cc72fd371d8af4dafd4f54",
-    "crear-deb.sh": "12932fa8bf18a5782a765e302b6ca30a2a5db9709d1d5cb277c09bdcdb6c24c8",
+    "crear-deb.sh": "826a20fc3b32369c309f17d801c5b3261c572c486a06d364bb1065e0abf1a76a",
     "rust-toolchain.toml": "225350bd2d520f72e572834fd2615b1237ffe6eaf7b0f1fe59097444ae91f1cc",
     "scripts/ci/check_sdd.py": "5ed876727f64aa83945ca3ec6e179b3ec7bc99215390e016d5cd53909e8bc5ae",
-    "scripts/ci/check_docs.py": "5803796c59a0ce91884b20bdd3cda53ce895b7bfb57f2f892b9b107f576d3063",
-    "scripts/ci/check_deb_sdd.py": "b811c77fb4408266329962445040ecbbf8c1c9e8f7bc2bcceb3830242325cd04",
+    "scripts/ci/check_docs.py": "b30197a3a8973ebbcfa9280c3e2acd9802711b486fce1871caf3049cce82e286",
+    "scripts/ci/check_deb_sdd.py": "3df2e4eb243d17957c3494cb4b95d0fe8cee15267a9705ab408018e4cd69b767",
     "scripts/ci/check_catalog_hf.py": "57a6be8437ea79e1f0428a2425ef939f8df7f3a0802572865067230e892347b9",
     "scripts/ci/check_local_models.py": "6acaf89aef4c6e23812fce735d8ba0c9bb5d3bd37bf2d65fe573224cedf1e823",
     "scripts/ci/storage_failures.py": "db332e4c93f1a414b34769b858b64bb18573f9fae5c25bf5315662441aa615fd",
@@ -214,8 +215,8 @@
     ".gitea/workflows/ci.yml": "6229af8d4c71e98b1e52bfe28d62edee599c96b3d22567df8a44e9d84bce07aa",
     ".github/workflows/verify.yml": "fa415efea84a275e9b1e891c276e0792493ea5fa107c08551092e1cab89c8333",
     ".gitea/workflows/verify.yml": "6e957cc97a4e6ef9559374b2d8d302c17a48f0b8143ef26b455bb0846c81f449",
-    ".github/workflows/package.yml": "37d2958fbc1764a4ff0e776a189c01e6c8abc006952f8f9ae941045c95213ca8",
-    ".gitea/workflows/package.yml": "47b50b90d7006db3e3ed345dba3384c5948fb5fca00650f820f283b951e8950f"
+    ".github/workflows/package.yml": "bd3f928c267aba9c839ad6563407f08c9dc3fd9e4adbad577d2f700fb8346005",
+    ".gitea/workflows/package.yml": "575b43d11ed048f5c099fa2d631b30c57cd8c588094aae21a8358abc2979790f"
   },
   "passed": true
 }

@@ -17,6 +17,11 @@ test_malformed_json_shapes_do_not_break_startup (test_conversation_store.Convers
 test_migrates_legacy_chat_history (test_conversation_store.ConversationStoreTests.test_migrates_legacy_chat_history) ... ok
 test_multiple_conversations_are_listed_and_selectable (test_conversation_store.ConversationStoreTests.test_multiple_conversations_are_listed_and_selectable) ... ok
 test_one_file_per_conversation_with_title_and_restore (test_conversation_store.ConversationStoreTests.test_one_file_per_conversation_with_title_and_restore) ... ok
+test_install_argv_requires_pkexec (test_cuda.CudaTests.test_install_argv_requires_pkexec) ... ok
+test_install_argv_skips_driver_and_sorts_packages (test_cuda.CudaTests.test_install_argv_skips_driver_and_sorts_packages) ... ok
+test_install_argv_without_installable_packages (test_cuda.CudaTests.test_install_argv_without_installable_packages) ... ok
+test_missing_libraries_classifies_driver_and_runtime (test_cuda.CudaTests.test_missing_libraries_classifies_driver_and_runtime) ... ok
+test_prompt_decline_flag_roundtrip (test_cuda.CudaTests.test_prompt_decline_flag_roundtrip) ... ok
 test_chat_tools_and_history_restore (test_desktop.DesktopTests.test_chat_tools_and_history_restore) ... skipped 'Set JULIA_UI_TEST=1 with an active GNOME session'
 test_agent_loop_lists_creates_reads_and_opens (test_file_project_workflow.FileProjectWorkflowTests.test_agent_loop_lists_creates_reads_and_opens) ... ok
 test_asks_for_a_project_when_none_is_selected (test_file_project_workflow.FileProjectWorkflowTests.test_asks_for_a_project_when_none_is_selected) ... ok
@@ -118,6 +123,6 @@ test_save_preserves_identity_and_unrelated_settings (test_ui.InferenceSettingsTe
 test_saved_settings_reach_backend_with_environment_precedence (test_ui.InferenceSettingsTests.test_saved_settings_reach_backend_with_environment_precedence) ... ok
 
 ----------------------------------------------------------------------
-Ran 118 tests in 1.572s
+Ran 123 tests in 2.041s
 
 OK (skipped=2)

@@ -2,6 +2,11 @@ name: Package .deb
 
 on:
   workflow_dispatch:
+    inputs:
+      build_cuda:
+        description: "Compilar también el backend CUDA"
+        type: boolean
+        default: true
   push:
     tags: ["v*"]
 
@@ -40,6 +45,16 @@ jobs:
 
       - name: Build portable backends (generic + AVX2)
         run: ./compilar-portable.sh
+
+      - name: Install CUDA toolkit
+        if: ${{ github.event.inputs.build_cuda == 'true' || startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            nvidia-cuda-toolkit g++-12
+
+      - name: Build CUDA backend
+        if: ${{ github.event.inputs.build_cuda == 'true' || startsWith(github.ref, 'refs/tags/') }}
+        run: ./compilar-gpu.sh
 
       - name: Prepare Vosk and the Spanish model
         run: ./preparar-voz.sh

@@ -27,7 +27,7 @@ flowchart LR
   T[Benchmark aislado] -->|mismo protocolo| B
 ```
 
-- [julia.py](../julia.py) selecciona el backend, guarda configuración y muestra eventos. En CPU fuerza cero capas GPU; en CUDA solicita 999 por defecto o respeta `JULIA_N_GPU_LAYERS`.
+- [julia.py](../julia.py) selecciona el backend, guarda configuración y muestra eventos. En CPU fuerza cero capas GPU; en CUDA solicita 999 por defecto o respeta `JULIA_N_GPU_LAYERS`. Si detecta NVIDIA pero faltan `libcudart12`/`libcublas12`, ofrece instalarlas con `pkexec` y no activa GPU hasta que estén presentes.
 - [src/main.rs](../src/main.rs) carga configuración, comprueba el archivo, inicializa el agente y atiende `chat`, `code`, `title`, `plan`, ingesta y cierre. Emite `ready`, `error` y métricas JSON.
 - [context.rs](../memvid-agent-core/src/llama/context.rs) enlaza llama.cpp, crea contexto/KV, tokeniza y genera; [prompt.rs](../memvid-agent-core/src/prompt.rs) prepara mensajes; [generation.rs](../memvid-agent-core/src/generation.rs) aplica presupuesto de contexto y RAG.
 - [models_catalog.json](../memvid-agent-core/src/models_catalog.json) contiene 21 referencias. Los pesos se descargan por separado y las conversaciones y el conocimiento permanecen en la carpeta de datos del usuario.
@@ -304,7 +304,9 @@ El `.deb` de `dist/sdd-modelos-final/` se reconstruyó en esta sesión con los
 backends genérico, AVX2 y CUDA y se reinstaló en este equipo. Incluye el SDD, el
 plan, el manifiesto y el informe de integración con hashes coincidentes; su smoke
 con el ejecutable del sistema y Gemma 3 está en §7. El SHA-256 vigente figura en
-`julia-voz_0.1.1_amd64.deb.sha256` junto al paquete. Esto no certifica los 21
+`julia-voz_0.1.2_amd64.deb.sha256` junto al paquete. Las bibliotecas CUDA se
+declaran como `Suggests`; si JULIA detecta NVIDIA y faltan, ofrece instalarlas
+con `pkexec` desde la interfaz. Esto no certifica los 21
 modelos ni sustituye las pruebas en otras instalaciones. Los nuevos pasos de CI
 no se han ejecutado en GitHub ni Gitea desde esta sesión.
 

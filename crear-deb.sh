@@ -106,13 +106,14 @@ mkdir -p "$work/debian"
 printf 'Source: julia-voz\nSection: utils\nPriority: optional\nMaintainer: Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>\n\nPackage: julia-voz\nArchitecture: any\nDescription: JULIA\n' > "$work/debian/control"
 shlibdeps_args=(-e"$stage/usr/lib/julia/julia-backend-generic" -e"$stage/usr/lib/julia/julia-backend-avx2" -e"$stage/usr/lib/julia/libvosk.so")
 recommendations=("gnome-shell-extension-appindicator")
+suggests=""
 if [[ -f "$stage/usr/lib/julia/julia-backend-cuda" ]]; then
-  # CUDA is optional: keep it out of Depends so the CPU package installs on
-  # machines without an NVIDIA driver. The app only starts this backend when
-  # nvidia-smi is present and the user selected GPU mode.
+  # CUDA is optional: keep runtime libs as Suggests so apt never installs
+  # hundreds of MB on machines without an NVIDIA GPU. JULIA detects the GPU
+  # and offers to install them from its settings dialog.
   shlibdeps_args+=(-e"$stage/usr/lib/julia/julia-backend-cuda" \
     -xlibnvidia-compute-580 -xlibcuda1 -xlibcublas12 -xlibcudart12)
-  recommendations+=("libcuda1" "libcublas12" "libcudart12")
+  suggests="Suggests: libcudart12, libcublas12"
 fi
 joined="$(printf '%s, ' "${recommendations[@]}")"
 recommends="Recommends: ${joined%, }"
@@ -127,6 +128,7 @@ depends="$shlibs, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libay
   printf 'Installed-Size: %s\n' "$size"
   printf 'Depends: %s\n' "$depends"
   [[ -n "$recommends" ]] && printf '%s\n' "$recommends"
+  [[ -n "$suggests" ]] && printf '%s\n' "$suggests"
   printf 'Section: utils\n'
   printf 'Priority: optional\n'
   printf 'Homepage: https://github.com/lordpietre/julia\n'

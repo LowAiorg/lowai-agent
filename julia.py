@@ -72,6 +72,54 @@ def nvidia_info():
     return lines[0] if result.returncode == 0 and lines else None
 
 
+CUDA_LIBRARIES = (
+    ('libcuda.so.1', 'libcuda1', False),
+    ('libcudart.so.12', 'libcudart12', True),
+    ('libcublas.so.12', 'libcublas12', True),
+)
+CUDA_PROMPT = 'cuda_prompt'
+
+
+def cuda_library_available(soname):
+    try:
+        ctypes.CDLL(soname)
+    except OSError:
+        return False
+    return True
+
+
+def missing_cuda_libraries():
+    return [(soname, package, installable)
+            for soname, package, installable in CUDA_LIBRARIES
+            if not cuda_library_available(soname)]
+
+
+def cuda_install_argv(missing=None):
+    if shutil.which('pkexec') is None:
+        return None
+    entries = missing_cuda_libraries() if missing is None else missing
+    packages = sorted({package for _, package, installable in entries if installable})
+    if not packages:
+        return None
+    return ['pkexec', 'apt-get', 'install', '-y', *packages]
+
+
+def cuda_prompt_declined():
+    try:
+        return (HOME / CUDA_PROMPT).read_text(encoding='utf-8').strip() == 'declined'
+    except OSError:
+        return False
+
+
+def write_cuda_prompt(value):
+    HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = HOME / CUDA_PROMPT
+    temp = path.with_name('.cuda_prompt.tmp')
+    temp.write_text(value + '\n', encoding='utf-8')
+    os.chmod(temp, 0o600)
+    os.replace(temp, path)
+
+
 def read_backend_mode():
     try:
         value = (HOME / 'backend').read_text(encoding='utf-8').strip().lower()
@@ -298,7 +346,7 @@ def choose_backend():
         return Path(override)
     if read_backend_mode() == 'cuda':
         cuda = cuda_backend()
-        if cuda and nvidia_info():
+        if cuda and nvidia_info() and not missing_cuda_libraries():
             return cuda
     return cpu_backend()
 VOSK_MODEL = Path(os.environ.get('JULIA_VOSK_MODEL', '/usr/share/julia/vosk-model-small-es-0.42' if Path('/usr/share/julia/vosk-model-small-es-0.42').is_dir() else HOME / 'models/vosk-model-small-es-0.42'))
@@ -520,6 +568,7 @@ class Julia:
         self.map_webview = None
         self.map_unavailable = False
         self.map_place = None
+        self.cuda_offered = False
         self.store_error = None
         try:
             self.store = ConversationStore(HOME / 'conversations')
@@ -545,6 +594,7 @@ class Julia:
             self.set_status('Preparando el modelo local… Las herramientas del equipo ya están disponibles.')
         self._update_actions()
         threading.Thread(target=self.start_backend, daemon=True).start()
+        GLib.timeout_add(2000, self._maybe_offer_cuda)
 
     def apply_theme(self, *_):
         self.css_provider.load_from_data(theme_css(is_dark_theme()))
@@ -779,6 +829,8 @@ class Julia:
             self.empty_box.hide()
         self.window.present()
         self.input.grab_focus()
+        if not getattr(self, 'cuda_offered', False):
+            GLib.idle_add(self._maybe_offer_cuda)
         return False
 
     def _ensure_map_widget(self):
@@ -931,6 +983,103 @@ class Julia:
             self._reload_messages()
             self.set_status('Nueva conversación')
 
+    def _maybe_offer_cuda(self):
+        if getattr(self, 'cuda_offered', False):
+            return False
+        if os.environ.get('JULIA_CUDA_PROMPT') == '0':
+            self.cuda_offered = True
+            return False
+        if cuda_prompt_declined():
+            self.cuda_offered = True
+            return False
+        if Gtk.grab_get_current() is not None:
+            return False
+        if not nvidia_info() or not cuda_backend():
+            self.cuda_offered = True
+            return False
+        missing = missing_cuda_libraries()
+        if not missing:
+            self.cuda_offered = True
+            return False
+        if not self.window.get_visible():
+            return False
+        self.cuda_offered = True
+        self._offer_cuda_install(missing)
+        return False
+
+    def _offer_cuda_install(self, missing):
+        self.cuda_offered = True
+        argv = cuda_install_argv(missing)
+        info = nvidia_info()
+        lines = [f'GPU: {info}' if info else 'GPU NVIDIA detectada',
+                 'Bibliotecas CUDA que faltan: ' + ', '.join(
+                     f'{soname} ({package})' for soname, package, _ in missing)]
+        if argv is None:
+            packages = sorted({package for _, package, installable in missing if installable})
+            lines.append('No se puede instalar automáticamente. ' +
+                         (f'Ejecuta: sudo apt install {" ".join(packages)}'
+                          if packages else
+                          'Instala las bibliotecas CUDA con tu gestor de paquetes.'))
+        else:
+            lines.append('Se ejecutará:\n' + shlex.join(argv))
+        self.open_chat()
+        dialog = Gtk.MessageDialog(parent=self.window, message_type=Gtk.MessageType.QUESTION,
+                                   buttons=Gtk.ButtonsType.NONE,
+                                   text='Se ha detectado una GPU NVIDIA')
+        dialog.format_secondary_text(
+            '\n\n'.join(lines) + '\n\n¿Quieres instalar las bibliotecas CUDA ahora?')
+        dialog.add_buttons('Ahora no', Gtk.ResponseType.CANCEL,
+                           'Instalar CUDA', Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        response = dialog.run()
+        dialog.destroy()
+        if response != Gtk.ResponseType.OK or argv is None:
+            try:
+                write_cuda_prompt('declined')
+            except OSError:
+                pass
+            return False
+        self.set_status('Instalando bibliotecas CUDA… Se pedirá la contraseña de administrador.')
+        threading.Thread(target=self._install_cuda, args=(argv,), daemon=True).start()
+        return False
+
+    def _install_cuda(self, argv):
+        try:
+            result = subprocess.run(argv, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, timeout=900)
+            missing = missing_cuda_libraries()
+            ok = result.returncode == 0 and not missing
+            output = (result.stdout or '').strip()
+            message = ('Bibliotecas CUDA instaladas correctamente.' if ok else
+                       'No se pudieron instalar todas las bibliotecas CUDA.')
+            if not ok and output:
+                message += '\n\n' + output[-1500:]
+        except (OSError, subprocess.SubprocessError) as exc:
+            ok = False
+            message = f'No se pudo ejecutar la instalación: {exc}'
+        GLib.idle_add(self._finish_cuda_install, ok, message)
+
+    def _finish_cuda_install(self, ok, message):
+        try:
+            write_cuda_prompt('installed' if ok else 'failed')
+        except OSError:
+            pass
+        dialog = Gtk.MessageDialog(parent=self.window,
+                                   message_type=Gtk.MessageType.INFO
+                                   if ok else Gtk.MessageType.WARNING,
+                                   buttons=Gtk.ButtonsType.OK,
+                                   text='CUDA instalado' if ok else 'Instalación de CUDA')
+        dialog.format_secondary_text(message)
+        dialog.run()
+        dialog.destroy()
+        if ok:
+            self.set_status('Bibliotecas CUDA instaladas. Activando GPU…')
+            self._apply_backend_mode('cuda')
+        else:
+            self.set_status('No se pudieron instalar las bibliotecas CUDA.')
+        return False
+
     def settings(self, *_):
         self.open_chat()
         info = nvidia_info()
@@ -998,13 +1147,29 @@ class Julia:
         gpu = Gtk.RadioButton.new_with_label_from_widget(cpu, 'GPU NVIDIA (CUDA)')
         box.pack_start(cpu, False, False, 0)
         box.pack_start(gpu, False, False, 0)
-        available = bool(info and cuda)
+        missing = missing_cuda_libraries() if info else []
+        available = bool(info and cuda and not missing)
         if not available:
             gpu.set_sensitive(False)
-            reason = 'Falta el backend CUDA en este paquete.' if info else 'No hay GPU NVIDIA disponible.'
+            if info and missing:
+                names = ', '.join(package for _, package, _ in missing)
+                reason = f'Faltan bibliotecas CUDA: {names}. Usa «Instalar CUDA».'
+            elif info:
+                reason = 'Falta el backend CUDA en este paquete.'
+            else:
+                reason = 'No hay GPU NVIDIA disponible.'
             note = label(reason, 'julia-meta')
             note.set_line_wrap(True)
             box.pack_start(note, False, False, 0)
+            if info and cuda and cuda_install_argv(missing):
+                dialog.add_button('Instalar CUDA', Gtk.ResponseType.APPLY)
+            elif info and missing:
+                packages = sorted({package for _, package, installable in missing
+                                   if installable})
+                if packages:
+                    command = label('sudo apt install ' + ' '.join(packages), 'julia-meta')
+                    command.set_selectable(True)
+                    box.pack_start(command, False, False, 0)
         else:
             box.pack_start(label(f'Backend GPU: {cuda.name}', 'julia-meta'), False, False, 0)
         if current == 'cuda' and available:
@@ -1046,6 +1211,10 @@ class Julia:
         box.pack_start(provider, False, False, 0)
         dialog.show_all()
         response = dialog.run()
+        if response == Gtk.ResponseType.APPLY:
+            dialog.destroy()
+            self._offer_cuda_install(missing)
+            return False
         mode = 'cuda' if gpu.get_active() else 'cpu'
         provider_id = provider.get_active_id() or 'osm'
         selected_model = model_combo.get_active_id() if model_combo is not None else None
@@ -1087,8 +1256,9 @@ class Julia:
         if self.busy:
             self.set_status('Espera a que termine la tarea actual para cambiar de procesador.')
             return False
-        if mode == 'cuda' and not (cuda_backend() and nvidia_info()):
-            self.set_status('No se pudo activar GPU: falta NVIDIA o el backend CUDA.')
+        if mode == 'cuda' and (not cuda_backend() or not nvidia_info()
+                               or missing_cuda_libraries()):
+            self.set_status('No se pudo activar GPU: falta NVIDIA, el backend o las bibliotecas CUDA.')
             return False
         try:
             write_backend_mode(mode)
@@ -1097,13 +1267,13 @@ class Julia:
             return False
         previous = self.backend
         self.backend = choose_backend()
-        if mode == 'cuda' and 'cuda' not in self.backend.name:
+        if mode == 'cuda' and ('cuda' not in self.backend.name or missing_cuda_libraries()):
             try:
                 write_backend_mode('cpu')
             except OSError:
                 pass
             self.backend = cpu_backend()
-            self.set_status('No se pudo activar GPU: falta NVIDIA o el backend CUDA.')
+            self.set_status('No se pudo activar GPU: falta NVIDIA, el backend o las bibliotecas CUDA.')
             return False
         if self.backend == previous:
             self.set_status('Procesamiento: ' + ('GPU NVIDIA' if mode == 'cuda' else 'CPU'))
