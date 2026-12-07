@@ -1,0 +1,65 @@
+{
+  "checks": [
+    {
+      "case": "evidencia válida",
+      "kind": "valid",
+      "passed": true,
+      "detail": "El validador acepta el estado actual"
+    },
+    {
+      "case": "log alterado rechazado",
+      "kind": "injected",
+      "passed": true,
+      "detail": "Log modificado: diff-check"
+    },
+    {
+      "case": "matriz obsoleta rechazada",
+      "kind": "injected",
+      "passed": true,
+      "detail": "Matriz SDD desactualizada: gemma3-4b"
+    },
+    {
+      "case": "licencia obsoleta rechazada",
+      "kind": "injected",
+      "passed": true,
+      "detail": "Licencia SDD desactualizada: smollm2-360m"
+    },
+    {
+      "case": "T3 fallido rechazado",
+      "kind": "injected",
+      "passed": true,
+      "detail": "Evidencia T3 no aprobada: t3-mistral-7b-cpu-2026-12-06.json"
+    },
+    {
+      "case": "URL sin revisión rechazada",
+      "kind": "injected",
+      "passed": true,
+      "detail": "URL sin revisión fija en smollm2-360m"
+    },
+    {
+      "case": "ID duplicado rechazado",
+      "kind": "injected",
+      "passed": true,
+      "detail": "IDs duplicados en el catálogo"
+    },
+    {
+      "case": "requisito ausente rechazado",
+      "kind": "injected",
+      "passed": true,
+      "detail": "Falta trazabilidad de RF-11"
+    },
+    {
+      "case": "manifiesto incompleto rechazado",
+      "kind": "injected",
+      "passed": true,
+      "detail": "Manifiesto SDD sin platform"
+    },
+    {
+      "case": "evidencia huérfana rechazada",
+      "kind": "injected",
+      "passed": true,
+      "detail": "Evidencia no referenciada: evidencia-huerfana.json"
+    }
+  ],
+  "scope": "Validador SDD y fallos inyectados en una copia temporal; no repite la suite completa ni ejecuta CI remota"
+}

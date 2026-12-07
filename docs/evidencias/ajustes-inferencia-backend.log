@@ -1,0 +1,19 @@
+warning: aten-ia@0.3.12: copied libggml-base.a (1312656 bytes)
+warning: aten-ia@0.3.12: copied libllama-common.a (12652314 bytes)
+warning: aten-ia@0.3.12: copied libllama.a (8634200 bytes)
+warning: aten-ia@0.3.12: copied libggml-cpu.a (1453468 bytes)
+warning: aten-ia@0.3.12: copied libggml.a (61948 bytes)
+warning: aten-ia@0.3.12: using local prebuilt llama libs from /home/x/proyectos/aten-ia/JULIA/.build/libs-avx2
+   Compiling aten-ia v0.3.12 (/home/x/proyectos/aten-ia/memvid-agent-core)
+   Compiling julia-backend v0.1.0 (/home/x/proyectos/aten-ia/JULIA)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.32s
+     Running unittests src/main.rs (target/debug/build/julia-backend/e34df731295824aa/out/julia_backend-e34df731295824aa)
+
+running 4 tests
+test tests::detects_explicit_learning_requests ... ok
+test tests::detects_text_and_files_without_matching_common_c ... ok
+test tests::migrates_old_catalog_defaults_but_respects_manual_and_custom_models ... ok
+test tests::project_skips_hidden_build_trees_and_symlinks ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+

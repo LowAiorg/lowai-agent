@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T18:58:24.163063+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "smollm2-360m.gguf",
+  "model_sha256": "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · smollm2-360m.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo es azul porque es un color de azul, que es un color de azul.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 24,
+          "elapsed_ms": 859,
+          "n_ctx": 2048,
+          "prompt_tokens": 60,
+          "tokens_per_second": 27.939464493597207
+        }
+      },
+      "text": "El cielo es azul porque es un color de azul, que es un color de azul.",
+      "elapsed_ms": 872,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo es azul porque es un color de azul, que es un color de azul.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 24,
+          "elapsed_ms": 1115,
+          "n_ctx": 2048,
+          "prompt_tokens": 105,
+          "tokens_per_second": 21.524663677130047
+        }
+      },
+      "text": "El cielo es azul porque es un color de azul, que es un color de azul.",
+      "elapsed_ms": 1125,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Pongüino, ñandú, 日本語.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 18,
+          "elapsed_ms": 722,
+          "n_ctx": 2048,
+          "prompt_tokens": 61,
+          "tokens_per_second": 24.930747922437675
+        }
+      },
+      "text": "Pongüino, ñandú, 日本語.",
+      "elapsed_ms": 732,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 423,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul por la dispersión de Rayleigh. La luz azul se dispersa más que la luz roja.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 35,
+          "elapsed_ms": 1438,
+          "n_ctx": 2048,
+          "prompt_tokens": 116,
+          "tokens_per_second": 24.339360222531294
+        }
+      },
+      "text": "El cielo parece azul por la dispersión de Rayleigh. La luz azul se dispersa más que la luz roja.",
+      "elapsed_ms": 1458,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "def sum_numbers(a, b):\n    return a + b",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 14,
+          "elapsed_ms": 2172,
+          "n_ctx": 2048,
+          "prompt_tokens": 275,
+          "tokens_per_second": 6.445672191528545
+        }
+      },
+      "text": "def sum_numbers(a, b):\n    return a + b",
+      "elapsed_ms": 2174,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Conversación sobre el color del cielo y la dispersión de la luz:\n\nCon",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 24,
+          "elapsed_ms": 1290,
+          "n_ctx": 2048,
+          "prompt_tokens": 132,
+          "tokens_per_second": 18.6046511627907
+        }
+      },
+      "text": "Conversación sobre el color del cielo y la dispersión de la luz:\n\nCon",
+      "elapsed_ms": 1292,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "1. **Preparación de la lectura**: Se prepara la lectura del archivo de texto en una cadena de caracteres. Se crea una cadena de caracteres que contenga todos los elementos de la lectura.\n\n2. **Analisis",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 1484,
+          "n_ctx": 2048,
+          "prompt_tokens": 57,
+          "tokens_per_second": 43.1266846361186
+        }
+      },
+      "text": "1. **Preparación de la lectura**: Se prepara la lectura del archivo de texto en una cadena de caracteres. Se crea una cadena de caracteres que contenga todos los elementos de la lectura.\n\n2. **Analisis",
+      "elapsed_ms": 1486,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 443944,
+  "status": "ok"
+}

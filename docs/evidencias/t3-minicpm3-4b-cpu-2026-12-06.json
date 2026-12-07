@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T19:43:49.814093+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "minicpm3-4b.gguf",
+  "model_sha256": "64913247e927414ecf47fd3e9ea8e3f0c9acae293f583dfa7e24b8872e20fa4c",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · minicpm3-4b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul porque el aire y las nubes en la atmósfera dispersan más la luz roja de los objetos sobre el cielo que no la luz azul. Esto se deja más desplazado debido a",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 10773,
+          "n_ctx": 2048,
+          "prompt_tokens": 60,
+          "tokens_per_second": 5.940777870602433
+        }
+      },
+      "text": "El cielo parece azul porque el aire y las nubes en la atmósfera dispersan más la luz roja de los objetos sobre el cielo que no la luz azul. Esto se deja más desplazado debido a",
+      "elapsed_ms": 10792,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "La luz roja se absorbía más por las partículas en la atmósfera mientras que la luz azul se reflejaba alrededor del planeta hacia el ojo humano.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 51,
+          "elapsed_ms": 13172,
+          "n_ctx": 2048,
+          "prompt_tokens": 143,
+          "tokens_per_second": 3.871849377467355
+        }
+      },
+      "text": "La luz roja se absorbía más por las partículas en la atmósfera mientras que la luz azul se reflejaba alrededor del planeta hacia el ojo humano.",
+      "elapsed_ms": 13182,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Pinguino, ñandú, japonés.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 13,
+          "elapsed_ms": 4218,
+          "n_ctx": 2048,
+          "prompt_tokens": 57,
+          "tokens_per_second": 3.0820293978188715
+        }
+      },
+      "text": "Pinguino, ñandú, japonés.",
+      "elapsed_ms": 4227,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "markers_ok": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 424,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Según la guía, el cielo parece azul debido a la dispersión de Rayleigh. Esta disminución de la luz roja y la increencia de la luz azul es debido a que la sustancia en la atmósfera escind",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 13185,
+          "n_ctx": 2048,
+          "prompt_tokens": 113,
+          "tokens_per_second": 4.854000758437619
+        }
+      },
+      "text": "Según la guía, el cielo parece azul debido a la dispersión de Rayleigh. Esta disminución de la luz roja y la increencia de la luz azul es debido a que la sustancia en la atmósfera escind",
+      "elapsed_ms": 13206,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "markers_ok": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "Sure! Here's a simple Python function that takes two parameters and returns their sum:\n\n```python\n\ndef sum_numbers(num1, num2):\n\n    \"\"\"\n\n    This function takes two parameters, num1 and num2, and returns their sum.\n\n    \"\"\"",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 22326,
+          "n_ctx": 2048,
+          "prompt_tokens": 266,
+          "tokens_per_second": 2.8666129176744604
+        }
+      },
+      "text": "Sure! Here's a simple Python function that takes two parameters and returns their sum:\n\n```python\n\ndef sum_numbers(num1, num2):\n\n    \"\"\"\n\n    This function takes two parameters, num1 and num2, and returns their sum.\n\n    \"\"\"",
+      "elapsed_ms": 22328,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false,
+      "format_markers": [],
+      "markers_ok": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Color del cielo y dispersión de la luz",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 12,
+          "elapsed_ms": 7550,
+          "n_ctx": 2048,
+          "prompt_tokens": 135,
+          "tokens_per_second": 1.589403973509934
+        }
+      },
+      "text": "Color del cielo y dispersión de la luz",
+      "elapsed_ms": 7552,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "markers_ok": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "Paso 1: Abra el archivo de texto en un editor de texto.\nPaso 2: Revise el contenido del archivo para asegurarse de que sea correcto y completo.\nPaso 3: Use herramientas",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 10511,
+          "n_ctx": 2048,
+          "prompt_tokens": 58,
+          "tokens_per_second": 6.088859290267339
+        }
+      },
+      "text": "Paso 1: Abra el archivo de texto en un editor de texto.\nPaso 2: Revise el contenido del archivo para asegurarse de que sea correcto y completo.\nPaso 3: Use herramientas",
+      "elapsed_ms": 10512,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false,
+      "format_markers": [],
+      "markers_ok": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 5966392,
+  "status": "ok"
+}

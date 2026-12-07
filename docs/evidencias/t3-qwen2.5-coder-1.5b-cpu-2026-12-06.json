@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T19:14:46.685426+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "qwen2.5-coder-1.5b.gguf",
+  "model_sha256": "f530705d447660a4336c329981af164b471b60b974b1d808d57e8ec9fe23b239",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · qwen2.5-coder-1.5b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Porque el cielo es azul debido a la luz solar.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 14,
+          "elapsed_ms": 1403,
+          "n_ctx": 2048,
+          "prompt_tokens": 49,
+          "tokens_per_second": 9.978617248752673
+        }
+      },
+      "text": "Porque el cielo es azul debido a la luz solar.",
+      "elapsed_ms": 1422,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "La luz solar refleja el azul, lo que lo hace visible.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 16,
+          "elapsed_ms": 1855,
+          "n_ctx": 2048,
+          "prompt_tokens": 80,
+          "tokens_per_second": 8.625336927223719
+        }
+      },
+      "text": "La luz solar refleja el azul, lo que lo hace visible.",
+      "elapsed_ms": 1865,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Pingüino, ñandú, 日本語.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 13,
+          "elapsed_ms": 1333,
+          "n_ctx": 2048,
+          "prompt_tokens": 51,
+          "tokens_per_second": 9.752438109527382
+        }
+      },
+      "text": "Pingüino, ñandú, 日本語.",
+      "elapsed_ms": 1342,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 442,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Porque la luz azul se dispersa más que la luz roja.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 16,
+          "elapsed_ms": 2069,
+          "n_ctx": 2048,
+          "prompt_tokens": 90,
+          "tokens_per_second": 7.733204446592557
+        }
+      },
+      "text": "Porque la luz azul se dispersa más que la luz roja.",
+      "elapsed_ms": 2089,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "```python\ndef sumar(a, b):\n    return a + b\n\n# Ejemplo de uso:\nprint(sumar(3, 5))  # Output: 8\n```\n\nExplicación:\n- La función `sumar` toma dos argumentos, `a` y `b`.\n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 5808,
+          "n_ctx": 2048,
+          "prompt_tokens": 198,
+          "tokens_per_second": 11.019283746556475
+        }
+      },
+      "text": "```python\ndef sumar(a, b):\n    return a + b\n\n# Ejemplo de uso:\nprint(sumar(3, 5))  # Output: 8\n```\n\nExplicación:\n- La función `sumar` toma dos argumentos, `a` y `b`.\n",
+      "elapsed_ms": 5810,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Color del cielo y dispersión de luz",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 9,
+          "elapsed_ms": 1854,
+          "n_ctx": 2048,
+          "prompt_tokens": 100,
+          "tokens_per_second": 4.854368932038835
+        }
+      },
+      "text": "Color del cielo y dispersión de luz",
+      "elapsed_ms": 1855,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "1. Primero, abre el archivo de texto en un editor de texto.\n2. Luego, utiliza las herramientas de búsqueda del editor para buscar palabras clave o texto específico que estés buscando.",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 42,
+          "elapsed_ms": 2631,
+          "n_ctx": 2048,
+          "prompt_tokens": 47,
+          "tokens_per_second": 15.963511972633981
+        }
+      },
+      "text": "1. Primero, abre el archivo de texto en un editor de texto.\n2. Luego, utiliza las herramientas de búsqueda del editor para buscar palabras clave o texto específico que estés buscando.",
+      "elapsed_ms": 2633,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 1755256,
+  "status": "ok"
+}

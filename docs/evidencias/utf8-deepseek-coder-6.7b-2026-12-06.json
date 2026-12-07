@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T21:19:06.899316+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos, texto no vacío, UTF-8 y marcadores; registra EOG heurístico, pero no evalúa calidad ni confirma el final de generación.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "81aa09b5afecb4867ca404c3c545f07c7bbf9ac16033b2ae446d192b613c7b88",
+  "model": "deepseek-coder-6.7b.gguf",
+  "model_sha256": "92da6238854f2fa902d8b2ad79d548536af1d3ab06821f323bd5bbcea2013276",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 128,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "manual:deepseek",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · deepseek-coder-6.7b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Lo siento, pero como asistente de lenguaje natural, no estoy equipado para responder preguntas sobre la ciencia o la física. Mi función principal es ayudar con preguntas relacionadas con la programación y la tecnología.\n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 58,
+          "elapsed_ms": 14160,
+          "n_ctx": 2048,
+          "prompt_tokens": 56,
+          "tokens_per_second": 4.096045197740113
+        }
+      },
+      "text": "Lo siento, pero como asistente de lenguaje natural, no estoy equipado para responder preguntas sobre la ciencia o la física. Mi función principal es ayudar con preguntas relacionadas con la programación y la tecnología.\n",
+      "elapsed_ms": 14181,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 128,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Lo siento, pero no estoy seguro de cómo continuar. ¿Podrías proporcionar más contexto o hacer una pregunta específica?\n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 31,
+          "elapsed_ms": 14680,
+          "n_ctx": 2048,
+          "prompt_tokens": 136,
+          "tokens_per_second": 2.111716621253406
+        }
+      },
+      "text": "Lo siento, pero no estoy seguro de cómo continuar. ¿Podrías proporcionar más contexto o hacer una pregunta específica?\n",
+      "elapsed_ms": 14690,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 128,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Lo siento, pero no puedo responder a las preguntas en inglés, español, chino y coreano. Como asistente local, estoy diseñado para responder preguntas en inglés.\n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 53,
+          "elapsed_ms": 12800,
+          "n_ctx": 2048,
+          "prompt_tokens": 54,
+          "tokens_per_second": 4.140625
+        }
+      },
+      "text": "Lo siento, pero no puedo responder a las preguntas en inglés, español, chino y coreano. Como asistente local, estoy diseñado para responder preguntas en inglés.\n",
+      "elapsed_ms": 12810,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 128,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 451,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": null,
+      "eog_suspected": null,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Lo siento, pero parece que hay un error en tu pregunta. No estoy seguro de cómo estás relacionando \"la guía\" con el texto proporcionado. ¿Podrías proporcionar más contexto o aclaraciones?\n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 53,
+          "elapsed_ms": 16675,
+          "n_ctx": 2048,
+          "prompt_tokens": 107,
+          "tokens_per_second": 3.1784107946026987
+        }
+      },
+      "text": "Lo siento, pero parece que hay un error en tu pregunta. No estoy seguro de cómo estás relacionando \"la guía\" con el texto proporcionado. ¿Podrías proporcionar más contexto o aclaraciones?\n",
+      "elapsed_ms": 16696,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 128,
+      "eog_suspected": true,
+      "markers_ok": true
+    }
+  ],
+  "errors": [
+    "U+FFFD en la respuesta de code: 'turn a + b\\nend\\n```\\n\\nPara usar esta función, simplemente llámela con dos n�meros como argumentos. Por ejemplo:\\n\\n```julia\\n'"
+  ],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 8175076,
+  "status": "failed"
+}

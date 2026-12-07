@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T19:16:34.300505+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "phi4-mini.gguf",
+  "model_sha256": "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · phi4-mini.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul debido a la dispersión de la luz solar por la atmósfera, que refleja más la luz azul.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 26,
+          "elapsed_ms": 4676,
+          "n_ctx": 2048,
+          "prompt_tokens": 42,
+          "tokens_per_second": 5.560307955517536
+        }
+      },
+      "text": "El cielo parece azul debido a la dispersión de la luz solar por la atmósfera, que refleja más la luz azul.",
+      "elapsed_ms": 4716,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "La dispersión de Rayleigh es responsable del color azul del cielo.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 14,
+          "elapsed_ms": 5024,
+          "n_ctx": 2048,
+          "prompt_tokens": 83,
+          "tokens_per_second": 2.786624203821656
+        }
+      },
+      "text": "La dispersión de Rayleigh es responsable del color azul del cielo.",
+      "elapsed_ms": 5047,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Pingüino, ñandú, 日本語.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 11,
+          "elapsed_ms": 3072,
+          "n_ctx": 2048,
+          "prompt_tokens": 43,
+          "tokens_per_second": 3.5807291666666665
+        }
+      },
+      "text": "Pingüino, ñandú, 日本語.",
+      "elapsed_ms": 3089,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 435,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul debido a la dispersión de Rayleigh, donde la luz azul se dispersa más que la luz roja.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 26,
+          "elapsed_ms": 6146,
+          "n_ctx": 2048,
+          "prompt_tokens": 77,
+          "tokens_per_second": 4.2303937520338435
+        }
+      },
+      "text": "El cielo parece azul debido a la dispersión de Rayleigh, donde la luz azul se dispersa más que la luz roja.",
+      "elapsed_ms": 6188,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "Claro, aquí tienes una función Python simple que suma dos números:\n\n```python\ndef sum_two_numbers(num1, num2):\n    return num1 + num2\n\n# Ejemplo de uso:\nresultado = sum_two_numbers(5, 3)\nprint(f\"El resultado de la suma es: {resultado}\")\n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 14584,
+          "n_ctx": 2048,
+          "prompt_tokens": 174,
+          "tokens_per_second": 4.3883708173340645
+        }
+      },
+      "text": "Claro, aquí tienes una función Python simple que suma dos números:\n\n```python\ndef sum_two_numbers(num1, num2):\n    return num1 + num2\n\n# Ejemplo de uso:\nresultado = sum_two_numbers(5, 3)\nprint(f\"El resultado de la suma es: {resultado}\")\n",
+      "elapsed_ms": 14591,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Colores del cielo y dispersión de luz.",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 10,
+          "elapsed_ms": 4969,
+          "n_ctx": 2048,
+          "prompt_tokens": 91,
+          "tokens_per_second": 2.012477359629704
+        }
+      },
+      "text": "Colores del cielo y dispersión de luz.",
+      "elapsed_ms": 4975,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "Paso 1: Abre el archivo de texto con un editor de texto o un programa de procesamiento de texto.\n\nPaso 2: Revisa el contenido del archivo paso a paso, buscando errores tipográficos, errores gramaticales o información desactualizada. También puedes usar herramientas de revisión automática si es necesario.",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 8879,
+          "n_ctx": 2048,
+          "prompt_tokens": 40,
+          "tokens_per_second": 7.208018921049668
+        }
+      },
+      "text": "Paso 1: Abre el archivo de texto con un editor de texto o un programa de procesamiento de texto.\n\nPaso 2: Revisa el contenido del archivo paso a paso, buscando errores tipográficos, errores gramaticales o información desactualizada. También puedes usar herramientas de revisión automática si es necesario.",
+      "elapsed_ms": 8885,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 4063052,
+  "status": "ok"
+}

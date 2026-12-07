@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T17:08:43.345228+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "llama-3.2-3b.gguf",
+  "model_sha256": "6c99cc00ae910f6a532a80022cb4bc1939094527a089c29294b841c0bd87f74d",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · llama-3.2-3b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul porque la luz blanca se dispersa en todas las direcciones cuando entra en la atmósfera y las longitudes de onda azules se dispersan más que las demás, lo que permite que nuestro ojo perciba el cielo como azul.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 61,
+          "elapsed_ms": 6935,
+          "n_ctx": 2048,
+          "prompt_tokens": 51,
+          "tokens_per_second": 8.795962509012258
+        }
+      },
+      "text": "El cielo parece azul porque la luz blanca se dispersa en todas las direcciones cuando entra en la atmósfera y las longitudes de onda azules se dispersan más que las demás, lo que permite que nuestro ojo perciba el cielo como azul.",
+      "elapsed_ms": 6953,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Esto se debe a que la luz blanca se compone de diferentes colores, y la luz azul tiene una longitud de onda más corta que la luz roja, lo que la hace dispersarse más en la atmósfera.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 52,
+          "elapsed_ms": 8419,
+          "n_ctx": 2048,
+          "prompt_tokens": 129,
+          "tokens_per_second": 6.176505523221285
+        }
+      },
+      "text": "Esto se debe a que la luz blanca se compone de diferentes colores, y la luz azul tiene una longitud de onda más corta que la luz roja, lo que la hace dispersarse más en la atmósfera.",
+      "elapsed_ms": 8428,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Pingüino, ñandú, japonés.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 12,
+          "elapsed_ms": 2589,
+          "n_ctx": 2048,
+          "prompt_tokens": 52,
+          "tokens_per_second": 4.634994206257242
+        }
+      },
+      "text": "Pingüino, ñandú, japonés.",
+      "elapsed_ms": 2598,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 446,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Según la guía, el cielo parece azul debido a la dispersión de Rayleigh, que es el fenómeno por el cual la luz se dispersa en diferentes longitudes de onda en función de su tamaño. La luz azul se dispersa más que la luz roja, por lo",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 8400,
+          "n_ctx": 2048,
+          "prompt_tokens": 92,
+          "tokens_per_second": 7.619047619047619
+        }
+      },
+      "text": "Según la guía, el cielo parece azul debido a la dispersión de Rayleigh, que es el fenómeno por el cual la luz se dispersa en diferentes longitudes de onda en función de su tamaño. La luz azul se dispersa más que la luz roja, por lo",
+      "elapsed_ms": 8419,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "```python\ndef suma_numeros(num1, num2):\n    \"\"\"\n    Suma dos números.\n\n    Args:\n        num1 (float): El primer número.\n        num2 (float): El segundo número.\n\n    Returns:\n        float: La suma de los dos números.\n    \"\"\"\n    return num1 +",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 11971,
+          "n_ctx": 2048,
+          "prompt_tokens": 203,
+          "tokens_per_second": 5.346253445827416
+        }
+      },
+      "text": "```python\ndef suma_numeros(num1, num2):\n    \"\"\"\n    Suma dos números.\n\n    Args:\n        num1 (float): El primer número.\n        num2 (float): El segundo número.\n\n    Returns:\n        float: La suma de los dos números.\n    \"\"\"\n    return num1 +",
+      "elapsed_ms": 11973,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "El cielo azul y la luz dispersa.",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 11,
+          "elapsed_ms": 3990,
+          "n_ctx": 2048,
+          "prompt_tokens": 102,
+          "tokens_per_second": 2.756892230576441
+        }
+      },
+      "text": "El cielo azul y la luz dispersa.",
+      "elapsed_ms": 3992,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "Claro, aquí te presento un plan de acción en dos pasos para revisar un archivo de texto:\n\n**Paso 1: Leer y analizar el contenido**\n\n* Abre el archivo de texto y lee su contenido cuidadosamente.\n* Identifica los puntos clave y las ideas principales que se des",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 7033,
+          "n_ctx": 2048,
+          "prompt_tokens": 49,
+          "tokens_per_second": 9.09995734394995
+        }
+      },
+      "text": "Claro, aquí te presento un plan de acción en dos pasos para revisar un archivo de texto:\n\n**Paso 1: Leer y analizar el contenido**\n\n* Abre el archivo de texto y lee su contenido cuidadosamente.\n* Identifica los puntos clave y las ideas principales que se des",
+      "elapsed_ms": 7034,
+      "ok": true,
+      "utf8_ok": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "status": "ok"
+}

@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T19:15:34.712551+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "qwen2.5-3b.gguf",
+  "model_sha256": "9c9f56a391a3abbd5b89d0245bf6106081bcc3173119d4229235dd9d23253f94",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · qwen2.5-3b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Parece azul porque la atmósfera terrestre refleja la luz azul del sol más que otras tonalidades.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 30,
+          "elapsed_ms": 4002,
+          "n_ctx": 2048,
+          "prompt_tokens": 49,
+          "tokens_per_second": 7.496251874062969
+        }
+      },
+      "text": "Parece azul porque la atmósfera terrestre refleja la luz azul del sol más que otras tonalidades.",
+      "elapsed_ms": 4022,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Porque la atmósfera absorbe y dispersa otros colores antes de que lleguen a nuestros ojos.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 25,
+          "elapsed_ms": 4880,
+          "n_ctx": 2048,
+          "prompt_tokens": 96,
+          "tokens_per_second": 5.122950819672131
+        }
+      },
+      "text": "Porque la atmósfera absorbe y dispersa otros colores antes de que lleguen a nuestros ojos.",
+      "elapsed_ms": 4890,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "pingüino, ñandú, 日本語.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 13,
+          "elapsed_ms": 2611,
+          "n_ctx": 2048,
+          "prompt_tokens": 51,
+          "tokens_per_second": 4.97893527384144
+        }
+      },
+      "text": "pingüino, ñandú, 日本語.",
+      "elapsed_ms": 2620,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 438,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Según la guía, el cielo parece azul debido a la dispersión de Rayleigh, donde la luz azul se dispersa más que la luz roja.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 36,
+          "elapsed_ms": 5720,
+          "n_ctx": 2048,
+          "prompt_tokens": 90,
+          "tokens_per_second": 6.293706293706294
+        }
+      },
+      "text": "Según la guía, el cielo parece azul debido a la dispersión de Rayleigh, donde la luz azul se dispersa más que la luz roja.",
+      "elapsed_ms": 5743,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "Claro, aquí tienes una función en Python que suma dos números. Además, incluyo un ejemplo de cómo usar esta función.\n\n```python\n# Definimos la función suma que toma dos parámetros y devuelve su suma\ndef suma(a, b):\n    return a + b\n\n# Ejemplo de",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 11293,
+          "n_ctx": 2048,
+          "prompt_tokens": 198,
+          "tokens_per_second": 5.667227486053307
+        }
+      },
+      "text": "Claro, aquí tienes una función en Python que suma dos números. Además, incluyo un ejemplo de cómo usar esta función.\n\n```python\n# Definimos la función suma que toma dos parámetros y devuelve su suma\ndef suma(a, b):\n    return a + b\n\n# Ejemplo de",
+      "elapsed_ms": 11296,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Color del cielo y luz dispersa",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 8,
+          "elapsed_ms": 3603,
+          "n_ctx": 2048,
+          "prompt_tokens": 100,
+          "tokens_per_second": 2.220371912295309
+        }
+      },
+      "text": "Color del cielo y luz dispersa",
+      "elapsed_ms": 3605,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "Claro, aquí tienes un plan de dos pasos para revisar un archivo de texto:\n\n1. **Preparación del archivo:**\n   - Abre el archivo de texto en un editor de texto.\n   - Guarda una copia del archivo original antes de comenzar cualquier modificación.\n   - Mar",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 7009,
+          "n_ctx": 2048,
+          "prompt_tokens": 47,
+          "tokens_per_second": 9.131117135111998
+        }
+      },
+      "text": "Claro, aquí tienes un plan de dos pasos para revisar un archivo de texto:\n\n1. **Preparación del archivo:**\n   - Abre el archivo de texto en un editor de texto.\n   - Guarda una copia del archivo original antes de comenzar cualquier modificación.\n   - Mar",
+      "elapsed_ms": 7010,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 3381364,
+  "status": "ok"
+}

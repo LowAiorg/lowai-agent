@@ -1,0 +1,13 @@
+
+running 4 tests
+test tests::detects_explicit_learning_requests ... ok
+test tests::detects_text_and_files_without_matching_common_c ... ok
+test tests::migrates_old_catalog_defaults_but_respects_manual_and_custom_models ... ok
+test tests::project_skips_hidden_build_trees_and_symlinks ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+
+   Compiling aten-ia v0.3.12 (/home/x/proyectos/aten-ia/memvid-agent-core)
+   Compiling julia-backend v0.1.0 (/home/x/proyectos/aten-ia/JULIA)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.45s
+     Running unittests src/main.rs (target/debug/build/julia-backend/e34df731295824aa/out/julia_backend-e34df731295824aa)

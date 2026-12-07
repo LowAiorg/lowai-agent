@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+target/
+.build/
+dist/
+.test-extract/
+*.gguf
+memvid_data/

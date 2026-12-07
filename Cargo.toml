@@ -1,0 +1,12 @@
+[package]
+name = "julia-backend"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+memvid-agent-core = { package = "aten-ia", path = "memvid-agent-core", default-features = false }
+anyhow = "1"
+serde_json = "1"
+regex = "1"
+chrono = "0.4"
+libc = "0.2"

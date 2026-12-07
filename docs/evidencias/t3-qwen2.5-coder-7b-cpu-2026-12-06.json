@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T20:09:48.703700+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos, texto no vacío, UTF-8 y marcadores; registra EOG heurístico, pero no evalúa calidad ni confirma el final de generación.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "qwen2.5-coder-7b.gguf",
+  "model_sha256": "1664fccab734674a50763490a8c6931b70e3f2f8ec10031b54806d30e5f956b6",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · qwen2.5-coder-7b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul debido a la dispersión de Rayleigh de la luz solar por las partículas de aire.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 26,
+          "elapsed_ms": 8135,
+          "n_ctx": 2048,
+          "prompt_tokens": 49,
+          "tokens_per_second": 3.1960663798401967
+        }
+      },
+      "text": "El cielo parece azul debido a la dispersión de Rayleigh de la luz solar por las partículas de aire.",
+      "elapsed_ms": 8147,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo aparece azul porque la luz solar se disipa en todas direcciones y las longitudes de onda azules se dispersan más que las de otros colores.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 38,
+          "elapsed_ms": 13262,
+          "n_ctx": 2048,
+          "prompt_tokens": 92,
+          "tokens_per_second": 2.865329512893983
+        }
+      },
+      "text": "El cielo aparece azul porque la luz solar se disipa en todas direcciones y las longitudes de onda azules se dispersan más que las de otros colores.",
+      "elapsed_ms": 13271,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "pingüino, ñandú, 日本語",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 12,
+          "elapsed_ms": 5717,
+          "n_ctx": 2048,
+          "prompt_tokens": 51,
+          "tokens_per_second": 2.099002973587546
+        }
+      },
+      "text": "pingüino, ñandú, 日本語",
+      "elapsed_ms": 5726,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 435,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": null,
+      "eog_suspected": null,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul debido a la dispersión de Rayleigh, que hace que la luz azul se distribuya más en todas direcciones en el aire, haciendo que aparezca azul.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 42,
+          "elapsed_ms": 14147,
+          "n_ctx": 2048,
+          "prompt_tokens": 90,
+          "tokens_per_second": 2.9688273132112815
+        }
+      },
+      "text": "El cielo parece azul debido a la dispersión de Rayleigh, que hace que la luz azul se distribuya más en todas direcciones en el aire, haciendo que aparezca azul.",
+      "elapsed_ms": 14169,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "Claro, aquí tienes una función en Python que suma dos números:\n\n```python\ndef sumar_numeros(a, b):\n    \"\"\"\n    Esta función toma dos números como argumentos y devuelve su suma.\n    \n    :param a: El primer número\n    :param b: El segundo número\n    :",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 25796,
+          "n_ctx": 2048,
+          "prompt_tokens": 198,
+          "tokens_per_second": 2.4810048069468134
+        }
+      },
+      "text": "Claro, aquí tienes una función en Python que suma dos números:\n\n```python\ndef sumar_numeros(a, b):\n    \"\"\"\n    Esta función toma dos números como argumentos y devuelve su suma.\n    \n    :param a: El primer número\n    :param b: El segundo número\n    :",
+      "elapsed_ms": 25798,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": false,
+      "markers_ok": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Color del cielo y dispersión de la luz",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 10,
+          "elapsed_ms": 8727,
+          "n_ctx": 2048,
+          "prompt_tokens": 100,
+          "tokens_per_second": 1.1458691417440128
+        }
+      },
+      "text": "Color del cielo y dispersión de la luz",
+      "elapsed_ms": 8728,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 24,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "1. Abre el archivo de texto con un editor de texto o procesador de texto.\n2. Realiza una revisión detallada, buscando errores ortográficos, gramaticales, de estilo y coherencia.",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 48,
+          "elapsed_ms": 12412,
+          "n_ctx": 2048,
+          "prompt_tokens": 47,
+          "tokens_per_second": 3.867225265871737
+        }
+      },
+      "text": "1. Abre el archivo de texto con un editor de texto o procesador de texto.\n2. Realiza una revisión detallada, buscando errores ortográficos, gramaticales, de estilo y coherencia.",
+      "elapsed_ms": 12414,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": true,
+      "markers_ok": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 7912368,
+  "status": "ok"
+}

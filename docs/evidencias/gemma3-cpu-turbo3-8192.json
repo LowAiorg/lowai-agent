@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T04:35:32.083732+00:00",
+  "git_commit": "d0d35cb721d49a92aa57b9fccfcc59c8e0396a6d",
+  "git_dirty": true,
+  "hardware": {
+    "platform": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "Intel(R) Xeon(R) CPU E5-2650 v4 @ 2.20GHz",
+    "memory_total_kib": 16268520,
+    "nvidia_smi": "Quadro K2200, 4096, 3351, 580.196.07"
+  },
+  "backend": "julia-backend",
+  "backend_sha256": "fbfc541d6bcad20a26f5ebea628925758eff97acbfa91a8128108fb7ae2f1a85",
+  "parameters": {
+    "prompt": "Explica brevemente por qué el cielo parece azul.",
+    "system": "Eres una asistente local. Responde en español de forma clara y concisa.",
+    "context": 8192,
+    "max_tokens": 12,
+    "threads": 4,
+    "batch_requested": 128,
+    "gpu_layers_requested": 0,
+    "temperature": 0.0,
+    "kv_type_k": "f16",
+    "kv_type_v": "turbo3",
+    "top_k": 40,
+    "top_p": 0.95,
+    "warmup": 0,
+    "runs": 1
+  },
+  "metric_note": "tokens_per_second = tokens de salida / tiempo de prompt y generación; no es velocidad de decodificación pura",
+  "results": [
+    {
+      "status": "ok",
+      "errors": [],
+      "ready": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 128,
+        "n_ctx": 8192,
+        "text": "Lista · gemma3-4b.gguf",
+        "type": "ready"
+      },
+      "samples": [
+        {
+          "response": "El cielo parece azul debido a un fenómeno llamado **dispersión",
+          "usage": {
+            "completion_tokens": 12,
+            "elapsed_ms": 3004,
+            "n_ctx": 8192,
+            "prompt_tokens": 37,
+            "tokens_per_second": 3.9946737683089215
+          }
+        }
+      ],
+      "median_tokens_per_second": 3.9946737683089215,
+      "stderr_tail": "",
+      "process_wall_seconds": 8.384,
+      "model": "gemma3-4b.gguf",
+      "model_bytes": 2489758112,
+      "model_sha256": "4996030242583a40aa151ff93f49ed787ac8c25e4120c3ae4588b2e2a7d1ae94"
+    }
+  ]
+}

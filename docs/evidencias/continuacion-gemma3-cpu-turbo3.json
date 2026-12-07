@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T05:01:30.834843+00:00",
+  "git_commit": "d0d35cb721d49a92aa57b9fccfcc59c8e0396a6d",
+  "git_dirty": true,
+  "hardware": {
+    "platform": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "Intel(R) Xeon(R) CPU E5-2650 v4 @ 2.20GHz",
+    "memory_total_kib": 16268520,
+    "nvidia_smi": "Quadro K2200, 4096, 871, 580.196.07"
+  },
+  "backend": "julia-backend",
+  "backend_sha256": "7efba17c7a8bcaf0caf7af04b79edb0c2c9f47ba0a5df25af2d78c8080a1c95f",
+  "parameters": {
+    "prompt": "Responde únicamente con la palabra listo.",
+    "system": "Eres una asistente local. Responde en español de forma clara y concisa.",
+    "context": 8192,
+    "max_tokens": 16,
+    "threads": 4,
+    "batch_requested": 128,
+    "gpu_layers_requested": 0,
+    "temperature": 0.0,
+    "kv_type_k": "f16",
+    "kv_type_v": "turbo3",
+    "top_k": 40,
+    "top_p": 0.95,
+    "warmup": 0,
+    "runs": 1
+  },
+  "metric_note": "tokens_per_second = tokens de salida / tiempo de prompt y generación; no es velocidad de decodificación pura",
+  "results": [
+    {
+      "status": "ok",
+      "errors": [],
+      "ready": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 128,
+        "n_ctx": 8192,
+        "text": "Lista · gemma3-4b.gguf",
+        "type": "ready"
+      },
+      "samples": [
+        {
+          "response": "Listo.\n",
+          "usage": {
+            "completion_tokens": 3,
+            "elapsed_ms": 1915,
+            "n_ctx": 8192,
+            "prompt_tokens": 34,
+            "tokens_per_second": 1.566579634464752
+          }
+        }
+      ],
+      "median_tokens_per_second": 1.566579634464752,
+      "stderr_tail": "",
+      "process_wall_seconds": 7.956,
+      "model": "gemma3-4b.gguf",
+      "model_bytes": 2489758112,
+      "model_sha256": "4996030242583a40aa151ff93f49ed787ac8c25e4120c3ae4588b2e2a7d1ae94"
+    }
+  ]
+}

@@ -1,0 +1,717 @@
+
+running 449 tests
+test agent::tests::batch_result_construction ... ok
+test agent::tests::debug_state_toggles_independently_of_rag_results ... ok
+test agent::tests::ingest_file_nonexistent ... ok
+test agent::tests::ingest_file_txt ... ok
+test agent::tests::ingest_knowledge_adds_to_session_and_index ... ok
+test agent::tests::ingest_raw_appends_system_message ... ok
+test agent::tests::interaction_count_starts_at_zero ... ok
+test agent::tests::knowledge_count_after_chunked_store ... ok
+test agent::tests::knowledge_count_initially_zero ... ok
+test agent::tests::memory_summary_after_chunked_store ... ok
+test agent::tests::memory_summary_after_knowledge_store ... ok
+test agent::tests::memory_summary_empty ... ok
+test agent::tests::search_knowledge_empty_after_store_delegates_to_index ... ok
+test agent::tests::search_knowledge_empty_query ... ok
+test agent::tests::search_knowledge_no_match ... ok
+test agent::tests::search_knowledge_special_chars ... ok
+test agent::tests::search_knowledge_unicode ... ok
+test agent::tests::search_knowledge_with_limit ... ok
+test agent::tests::store_knowledge_chunked_empty_content ... ok
+test agent::tests::store_knowledge_chunked_is_idempotent ... ok
+test agent::tests::store_knowledge_chunked_large_content ... ok
+test agent::tests::store_knowledge_chunked_returns_ids ... ok
+test agent::tests::store_knowledge_dedup_skips_repeat_ingestion ... ok
+test agent::tests::store_knowledge_direct_adds_to_both_stores ... ok
+test agent::tests::store_knowledge_direct_multiple ... ok
+test agent::tests::unlearn_language_removes_docs_and_books ... ok
+test api::tests::check_auth_invalid_token ... ok
+test api::tests::check_auth_malformed_header ... ok
+test api::tests::check_auth_no_token ... ok
+test api::tests::check_auth_valid_token ... ok
+test api::tests::constant_time_eq_matches_only_on_equal ... ok
+test api::tests::generation_options_parse_valid_values ... ok
+test api::tests::generation_options_reject_invalid_values ... ok
+test api::tests::json_response_format ... ok
+test api::tests::parse_http_authorization_header ... ok
+test api::tests::parse_http_get_request ... ok
+test api::tests::parse_http_post_with_body ... ok
+test api::tests::route_health_returns_200 ... ok
+test api::tests::route_models_authorized ... ok
+test api::tests::route_models_unauthorized ... ok
+test api::tests::route_post_token_works ... ok
+test api::tests::route_token_returns_token_when_configured ... ok
+test api::tests::route_unknown_returns_404 ... ok
+test api::tests::unauthorized_response ... ok
+test api::tests::within_body_limit_enforces_cap ... ok
+test books_catalog::tests::test_parse_markdown_empty ... ok
+test books_catalog::tests::test_parse_markdown_filtered_headers ... ok
+test books_catalog::tests::test_parse_markdown_no_headers ... ok
+test books_catalog::tests::test_parse_resource_line_empty_title ... ok
+test books_catalog::tests::test_parse_resource_line_html ... ok
+test books_catalog::tests::test_parse_resource_line_html_anchor ... ok
+test books_catalog::tests::test_parse_resource_line_malformed ... ok
+test books_catalog::tests::test_parse_resource_line_no_format ... ok
+test books_catalog::tests::test_parse_resource_line_no_format_fallback ... ok
+test books_catalog::tests::test_parse_resource_line_pdf ... ok
+test books_catalog::tests::test_prepare_knowledge ... ok
+test books_catalog::tests::test_prepare_knowledge_empty ... ok
+test books_catalog::tests::test_prepare_knowledge_with_limit ... ok
+test chunker::tests::chunk_and_deduplicate_all_unique ... ok
+test chunker::tests::chunk_and_deduplicate_empty_input ... ok
+test chunker::tests::chunk_and_deduplicate_removes_duplicates ... ok
+test chunker::tests::chunk_by_headings_splits_sections ... ok
+test chunker::tests::chunk_empty_text ... ok
+test chunker::tests::chunk_fixed_exact_size ... ok
+test chunker::tests::chunk_fixed_exact_size_plus_one ... ok
+test chunker::tests::chunk_fixed_multibyte_safe ... ok
+test chunker::tests::chunk_fixed_overlap_advances_correctly ... ok
+test chunker::tests::chunk_fixed_overlap_equals_max_size ... ok
+test chunker::tests::chunk_fixed_overlap_zero ... ok
+test chunker::tests::chunk_fixed_splits_evenly ... ok
+test chunker::tests::chunk_heading_at_end ... ok
+test chunker::tests::chunk_heading_consecutive_headings ... ok
+test chunker::tests::chunk_heading_mixed_levels ... ok
+test chunker::tests::chunk_heading_no_headings ... ok
+test chunker::tests::chunk_heading_preserves_order ... ok
+test chunker::tests::chunk_paragraph_multiple_paragraphs_exceed_max ... ok
+test chunker::tests::chunk_paragraph_overlap_large ... ok
+test chunker::tests::chunk_paragraph_overlap_works ... ok
+test chunker::tests::chunk_paragraphs_splits_at_boundary ... ok
+test chunker::tests::chunk_small_text ... ok
+test chunker::tests::chunk_unicode_text ... ok
+test chunker::tests::chunk_whitespace_only ... ok
+test config::tests::config_defaults ... ok
+test config::tests::config_roundtrip ... ok
+test config::tests::config_save_and_load ... ok
+test config::tests::config_without_finetune_section_loads_with_defaults ... ok
+test config::tests::desktop_inference_survives_engine_config_save ... ok
+test config::tests::env_var_model_ctx_non_numeric_ignored ... ok
+test config::tests::env_var_override_model_ctx ... ok
+test config::tests::env_var_override_model_name ... ok
+test config::tests::env_var_override_model_path ... ok
+test config::tests::env_var_override_model_url ... ok
+test config::tests::env_var_unset_does_not_override ... ok
+test config::tests::kv_cache_types_default_to_f16_when_absent ... ok
+test config::tests::kv_cache_types_roundtrip ... ok
+test config::tests::load_creates_owner_only_data_dir ... ok
+test config::tests::load_or_create_creates_default_when_missing ... ok
+test config::tests::load_or_create_with_corrupted_json ... ok
+test config::tests::mark_installed_adds_key ... ok
+test config::tests::mark_installed_empty_key ... ok
+test config::tests::mark_installed_idempotent ... ok
+test config::tests::save_method_works ... ok
+test config::tests::validate_accepts_valid_kv_types ... ok
+test config::tests::validate_accepts_zero_temp ... ok
+test config::tests::validate_rejects_invalid_kv_type_k ... ok
+test config::tests::validate_rejects_invalid_kv_type_v ... ok
+test config::tests::validate_rejects_max_tokens_not_smaller_than_n_ctx ... ok
+test config::tests::validate_rejects_negative_temp ... ok
+test config::tests::validate_rejects_negative_top_k ... ok
+test config::tests::validate_rejects_top_p_out_of_range ... ok
+test config::tests::validate_rejects_zero_api_port ... ok
+test config::tests::validate_rejects_zero_max_tokens ... ok
+test config::tests::validate_rejects_zero_n_ctx ... ok
+test context_policy::tests::budget_calculation ... ok
+test context_policy::tests::keeps_system_messages ... ok
+test context_policy::tests::max_tokens_getter ... ok
+test context_policy::tests::n_ctx_getter ... ok
+test context_policy::tests::no_truncation_needed ... ok
+test context_policy::tests::prefers_newest_messages ... ok
+test context_policy::tests::prompt_budget_low_n_ctx ... ok
+test context_policy::tests::returns_empty_when_system_exceeds_budget ... ok
+test context_policy::tests::trim_messages_empty_slice ... ok
+test context_policy::tests::trim_messages_exact_budget ... ok
+test context_policy::tests::trim_messages_only_system ... ok
+test context_policy::tests::trim_messages_preserves_system_order ... ok
+test context_policy::tests::zero_budget_returns_empty ... ok
+test extractor::tests::extract_epub_invalid_file ... ok
+test extractor::tests::extract_epub_nonexistent_file ... ok
+test extractor::tests::extract_file_empty_txt ... ok
+test extractor::tests::extract_file_epub_nonexistent ... ok
+test extractor::tests::extract_file_html_happy_path ... ok
+test extractor::tests::extract_file_md_happy_path ... ok
+test extractor::tests::extract_file_md_with_no_title ... ok
+test extractor::tests::extract_file_no_extension ... ok
+test extractor::tests::extract_file_nonexistent_file ... ok
+test extractor::tests::extract_file_pdf_nonexistent ... ok
+test extractor::tests::extract_file_txt_happy_path ... ok
+test extractor::tests::extract_html_lang_attr ... ok
+test extractor::tests::extract_meta_description ... ok
+test extractor::tests::extract_meta_og_description ... ok
+test extractor::tests::extract_meta_tag_content_before_name ... ok
+test extractor::tests::extract_metadata_combines ... ok
+test extractor::tests::extract_metadata_language_with_region ... ok
+test extractor::tests::extract_metadata_missing_description ... ok
+test extractor::tests::extract_metadata_missing_language ... ok
+test extractor::tests::extract_metadata_missing_title ... ok
+test extractor::tests::extract_metadata_og_description_fallback ... ok
+test extractor::tests::extract_pdf_invalid_file ... ok
+test extractor::tests::extract_pdf_nonexistent_file ... ok
+test extractor::tests::extract_text_delegates_html ... ok
+test extractor::tests::extract_text_empty ... ok
+test extractor::tests::extract_text_passes_plain ... ok
+test extractor::tests::extract_text_unknown_content_type ... ok
+test extractor::tests::extract_text_with_markdown_content_type ... ok
+test extractor::tests::extract_text_with_md_content_type ... ok
+test extractor::tests::extract_title_basic ... ok
+test extractor::tests::extract_title_no_title ... ok
+test extractor::tests::html_to_markdown_anchor_with_empty_href ... ok
+test extractor::tests::html_to_markdown_anchor_without_href ... ok
+test extractor::tests::html_to_markdown_basic ... ok
+test extractor::tests::html_to_markdown_blockquotes ... ok
+test extractor::tests::html_to_markdown_consecutive_breaks ... ok
+test extractor::tests::html_to_markdown_empty_input ... ok
+test extractor::tests::html_to_markdown_headings_h4_h5_h6 ... ok
+test extractor::tests::html_to_markdown_hr ... ok
+test extractor::tests::html_to_markdown_hr_multiple ... ok
+test extractor::tests::html_to_markdown_image_without_src ... ok
+test extractor::tests::html_to_markdown_images ... ok
+test extractor::tests::html_to_markdown_inline_code ... ok
+test extractor::tests::html_to_markdown_links ... ok
+test extractor::tests::html_to_markdown_lists ... ok
+test extractor::tests::html_to_markdown_pre_tags ... ok
+test extractor::tests::html_to_markdown_removes_scripts ... ok
+test extractor::tests::html_to_markdown_strong_and_emphasis_nested ... ok
+test extractor::tests::html_to_text_ampersand_not_entity ... ok
+test extractor::tests::html_to_text_block_tags_add_spaces ... ok
+test extractor::tests::html_to_text_empty ... ok
+test extractor::tests::html_to_text_entities ... ok
+test extractor::tests::html_to_text_malformed_html ... ok
+test extractor::tests::html_to_text_no_html ... ok
+test extractor::tests::html_to_text_no_text_content ... ok
+test extractor::tests::html_to_text_nonstandard_entity ... ok
+test extractor::tests::html_to_text_partial_entity ... ok
+test extractor::tests::html_to_text_simple ... ok
+test extractor::tests::html_to_text_strips_scripts ... ok
+test extractor::tests::html_to_text_strips_styles ... ok
+test extractor::tests::html_to_text_very_long ... ok
+test extractor::tests::parse_numeric_html_entities ... ok
+test feeds::tests::parse_atom_simple ... ok
+test feeds::tests::parse_empty_feed ... ok
+test feeds::tests::parse_entry_no_link_skipped ... ok
+test feeds::tests::parse_invalid_xml ... ok
+test feeds::tests::parse_rss_simple ... ok
+test finetune::tests::command_args_have_expected_flags ... ok
+test finetune::tests::corpus_empty_for_unknown_language ... ok
+test finetune::tests::corpus_filters_by_language_prefix ... ok
+test finetune::tests::deferred_run_writes_corpus_and_script ... ok
+test finetune::tests::human_time_formats_ranges ... ok
+test finetune::tests::locate_binary_finds_configured_path ... ok
+test finetune::tests::locate_binary_none_when_missing ... ok
+test finetune::tests::params_from_size_is_in_the_right_ballpark ... ok
+test finetune::tests::ram_grows_with_params ... ok
+test finetune::tests::ram_preflight_rejects_oversized_run ... ok
+test finetune::tests::render_command_quotes_whitespace ... ok
+test finetune::tests::time_scales_with_tokens_and_epochs ... ok
+test finetune::tests::token_count_rounds_up ... ok
+test generation::tests::generate_chat_no_model_returns_error ... ok
+test generation::tests::generation_result_construction ... ok
+test languages_catalog::tests::catalog_is_empty_reflects_len ... ok
+test languages_catalog::tests::find_by_key ... ok
+test languages_catalog::tests::find_by_name ... ok
+test languages_catalog::tests::find_case_sensitivity ... ok
+test languages_catalog::tests::find_partial_no_match ... ok
+test languages_catalog::tests::find_unknown ... ok
+test languages_catalog::tests::handles_empty_input ... ok
+test languages_catalog::tests::key_format ... ok
+test languages_catalog::tests::languages_with_diacritics ... ok
+test languages_catalog::tests::list_returns_entries ... ok
+test languages_catalog::tests::parse_basic_markdown ... ok
+test languages_catalog::tests::parse_with_html_anchor_headers ... ok
+test languages_catalog::tests::skip_empty_sections ... ok
+test languages_catalog::tests::strip_html_ampersand_followed_by_space ... ok
+test languages_catalog::tests::strip_html_collapses_whitespace ... ok
+test languages_catalog::tests::strip_html_entities ... ok
+test languages_catalog::tests::strip_html_lone_ampersand ... ok
+test languages_catalog::tests::strip_html_lone_ampersand_at_eof ... ok
+test languages_catalog::tests::strip_html_lone_then_valid_entity ... ok
+test languages_catalog::tests::strip_html_malformed_entity ... ok
+test languages_catalog::tests::strip_html_no_tags ... ok
+test languages_catalog::tests::strip_html_numeric_entity_invalid ... ok
+test languages_catalog::tests::strip_html_script_style ... ok
+test languages_catalog::tests::strip_html_simple ... ok
+test languages_catalog::tests::strip_html_two_lone_ampersands ... ok
+test languages_catalog::tests::strip_html_unclosed_tag ... ok
+test llama::context::tests::batch_override_only_reduces_the_default_and_respects_context ... ok
+test llama::context::tests::decode_piece_bytes_joins_split_utf8 ... ok
+test llama::context::tests::gemma_template_merges_system_and_formats_turns ... ok
+test llama::context::tests::is_valid_kv_cache_type_accepts_known_rejects_unknown ... ok
+test llama::context::tests::kv_cache_type_known_names ... ok
+test llama::context::tests::kv_cache_type_unknown_falls_back_to_f16 ... ok
+test llama::context::tests::kv_fidelity_rank_orders_k_above_v_for_recommended_config ... ok
+test llama::context::tests::kv_is_quantized_classifies_floats_and_codecs ... ok
+test llama::context::tests::null_test_context_does_not_change_backend_refcount ... ok
+test llama::context::tests::piece_len_or_needed_classifies_return_values ... ok
+test llama::context::tests::reasoning_markers_are_removed_from_answers ... ok
+test llama::context::tests::unknown_template_fails_instead_of_guessing ... ok
+test memvid::manifest::tests::append_conversation_adds_entry ... ok
+test memvid::manifest::tests::append_conversation_appends_not_replaces ... ok
+test memvid::manifest::tests::append_knowledge_adds_entry ... ok
+test memvid::manifest::tests::append_knowledge_multiple_entries ... ok
+test memvid::manifest::tests::create_initial_manifest_has_version ... ok
+test memvid::manifest::tests::create_initial_manifest_no_segments ... ok
+test memvid::manifest::tests::load_manifest_nonexistent ... ok
+test memvid::manifest::tests::save_and_load_roundtrip ... ok
+test memvid::manifest::tests::save_uses_atomic_write ... ok
+test memvid::playlist::tests::add_knowledge_segment_adds_entry ... ok
+test memvid::playlist::tests::add_knowledge_segment_persists_to_disk ... ok
+test memvid::playlist::tests::add_segment_updates_manifest ... ok
+test memvid::playlist::tests::init_creates_backup_on_add_segment ... ok
+test memvid::playlist::tests::init_creates_core_mv2 ... ok
+test memvid::playlist::tests::init_creates_directories ... ok
+test memvid::playlist::tests::init_creates_manifest_json ... ok
+test memvid::playlist::tests::init_loads_existing_manifest ... ok
+test memvid::playlist::tests::next_knowledge_path_format ... ok
+test memvid::playlist::tests::next_knowledge_path_increments_count ... ok
+test memvid::playlist::tests::next_segment_path_format ... ok
+test memvid::playlist::tests::should_roll_segment_false_below_threshold ... ok
+test memvid::playlist::tests::should_roll_segment_returns_true_at_threshold ... ok
+test memvid::playlist::tests::should_roll_segment_true_at_exact_threshold ... ok
+test memvid::reader::tests::enumerate_multiple_frames ... ok
+test memvid::reader::tests::enumerate_single_frame ... ok
+test memvid::reader::tests::open_empty_mv2 ... ok
+test memvid::reader::tests::open_nonexistent_file ... ok
+test memvid::reader::tests::read_raw_payload ... ok
+test memvid::reader::tests::read_text_content ... ok
+test memvid::reader::tests::roundtrip_write_then_read_conversation ... ok
+test memvid::reader::tests::roundtrip_write_then_read_knowledge ... ok
+test memvid::reader::tests::tags_are_preserved ... ok
+test memvid::writer::tests::append_accumulates_batches ... ok
+test memvid::writer::tests::append_knowledge_accumulates ... ok
+test memvid::writer::tests::append_knowledge_auto_flush_at_batch_size ... ok
+test memvid::writer::tests::auto_flush_at_batch_size ... ok
+test memvid::writer::tests::consecutive_flushes_preserve_each_conversation_segment ... ok
+test memvid::writer::tests::drop_flushes_pending_batches ... ok
+test memvid::writer::tests::flush_empty_noop ... ok
+test memvid::writer::tests::flush_knowledge_empty_noop ... ok
+test memvid::writer::tests::flush_knowledge_updates_manifest ... ok
+test memvid::writer::tests::flush_knowledge_writes_mv2 ... ok
+test memvid::writer::tests::flush_updates_manifest ... ok
+test memvid::writer::tests::flush_writes_mv2 ... ok
+test memvid::writer::tests::init_creates_writer ... ok
+test memvid::writer::tests::segment_rolls_at_threshold ... ok
+test models::tests::cancellation_after_transfer_prevents_publication ... ok
+test models::tests::cancelled_download_cleans_temporary_and_preserves_other_attempts ... ok
+test models::tests::concurrent_different_model_is_preserved_and_reported ... ok
+test models::tests::concurrent_downloads_do_not_overwrite_or_delete_each_other ... ok
+test models::tests::download_without_content_length_is_verified_and_reports_final_progress ... ok
+test models::tests::ensure_model_accepts_existing_file_with_matching_checksum ... ok
+test models::tests::ensure_model_discards_download_on_checksum_mismatch ... ok
+test models::tests::ensure_model_downloads_atomically ... ok
+test models::tests::ensure_model_rejects_existing_file_with_wrong_checksum ... ok
+test models::tests::ensure_model_rejects_existing_non_gguf_file ... ok
+test models::tests::ensure_model_rejects_truncated_download ... ok
+test models::tests::ensure_model_reports_download_progress ... ok
+test models::tests::invalid_download_cleans_unique_temporary_file ... ok
+test models::tests::is_gguf_file_checks_magic ... ok
+test models::tests::matching_checksum_does_not_bypass_gguf_signature ... ok
+test models::tests::publication_failure_cleans_temporary_and_preserves_destination ... ok
+test models::tests::transfer_propagates_disk_full_and_cleans_owned_temporary ... ok
+test models_catalog::tests::all_entries_have_required_fields ... ok
+test models_catalog::tests::apply_model_to_config_updates_fields ... ok
+test models_catalog::tests::catalog_contains_smollm2 ... ok
+test models_catalog::tests::catalog_download_rejects_existing_invalid_file_without_removing_it ... ok
+test models_catalog::tests::catalog_download_uses_verified_atomic_transfer ... ok
+test models_catalog::tests::catalog_find_unknown ... ok
+test models_catalog::tests::catalog_loads ... ok
+test models_catalog::tests::model_path_preserves_dots_in_id ... ok
+test prompt::tests::chatml_basic ... ok
+test prompt::tests::chatml_with_history ... ok
+test prompt::tests::chatml_with_rag_context ... ok
+test prompt::tests::chatml_with_system_in_history ... ok
+test prompt::tests::custom_developer_prompt ... ok
+test prompt::tests::deepseek_template ... ok
+test prompt::tests::llama2_template ... ok
+test prompt::tests::llama3_template ... ok
+test prompt::tests::mistral_template ... ok
+test prompt::tests::mistral_template_with_messages ... ok
+test prompt::tests::mistral_template_with_system_message ... ok
+test prompt::tests::raw_template ... ok
+test prompt::tests::template_from_str ... ok
+test prompt::tests::tokenizer_bos_only_for_auto_and_deepseek ... ok
+test prompt::tests::with_template_preserves_developer_prompt ... ok
+test prompt::tests::with_template_preserves_empty_developer_prompt ... ok
+test purge::tests::data_dir_defaults_to_home_dot_aten_ia ... ok
+test purge::tests::resolve_relative_and_absolute ... ok
+test queue::tests::add_and_list ... ok
+test queue::tests::mark_failed_increments_retries ... ok
+test queue::tests::mark_states ... ok
+test queue::tests::new_queue_empty ... ok
+test queue::tests::pending_filter ... ok
+test queue::tests::persist_and_reload ... ok
+test queue::tests::reload_after_persist_preserves_states ... ok
+test queue::tests::remove_done ... ok
+test queue::tests::reset_stale_processing_returns_entries_to_pending ... ok
+test queue::tests::stats ... ok
+test retrieval::tests::add_and_search ... ok
+test retrieval::tests::add_entries_empty_list ... ok
+test retrieval::tests::add_entries_multiple ... ok
+test retrieval::tests::add_entries_persists_incrementally_to_jsonl ... ok
+test retrieval::tests::add_entries_single ... ok
+test retrieval::tests::add_entry_dedup_keeps_distinct_content_and_sources ... ok
+test retrieval::tests::add_entry_dedup_skips_same_source_and_checksum ... ok
+test retrieval::tests::chunk_text_empty ... ok
+test retrieval::tests::chunk_text_large ... ok
+test retrieval::tests::chunk_text_overlap ... ok
+test retrieval::tests::chunk_text_single_char ... ok
+test retrieval::tests::chunk_text_small ... ok
+test retrieval::tests::empty_index ... ok
+test retrieval::tests::entries_iterator ... ok
+test retrieval::tests::load_jsonl_with_empty_file ... ok
+test retrieval::tests::load_jsonl_with_malformed_lines_skips_them ... ok
+test retrieval::tests::no_match_returns_empty ... ok
+test retrieval::tests::persist_and_reload ... ok
+test retrieval::tests::rebuild_from_jsonl_no_file ... ok
+test retrieval::tests::rebuild_from_jsonl_recovers_data ... ok
+test retrieval::tests::search_empty_query ... ok
+test retrieval::tests::search_ranks_by_match_count_not_corrupted_by_index_overflow ... ok
+test retrieval::tests::search_returns_multiple ... ok
+test retrieval::tests::search_scoring_by_match_count ... ok
+test retrieval::tests::search_special_chars ... ok
+test retrieval::tests::search_unicode ... ok
+test retrieval::tests::search_whitespace_query ... ok
+test retrieval::tests::search_with_limit ... ok
+test retrieval::tests::tombstone_filters_entries_on_reload ... ok
+test retrieval::tests::tombstone_prevents_reindex_resurrection ... ok
+test selfcheck::tests::selfcheck_passes ... ok
+test session::tests::default_session ... ok
+test session::tests::estimate_tokens_accuracy ... ok
+test session::tests::estimate_tokens_unicode ... ok
+test session::tests::estimate_tokens_whitespace ... ok
+test session::tests::flush_empty_is_noop ... ok
+test session::tests::increment_interactions_multiple ... ok
+test session::tests::interaction_counting ... ok
+test session::tests::messages_immutable_after_push ... ok
+test session::tests::new_session_empty ... ok
+test session::tests::push_and_messages ... ok
+test session::tests::push_message_special_chars ... ok
+test session::tests::push_message_very_long ... ok
+test session::tests::take_batch_all_messages ... ok
+test session::tests::take_batch_clears ... ok
+test session::tests::take_batch_empty ... ok
+test types::tests::chunk_construction ... ok
+test types::tests::chunk_options_defaults ... ok
+test types::tests::chunk_without_heading ... ok
+test types::tests::conversation_batch_roundtrip ... ok
+test types::tests::fetched_content_construction ... ok
+test types::tests::fetched_content_without_title_description ... ok
+test types::tests::format_debug_and_clone ... ok
+test types::tests::format_display ... ok
+test types::tests::format_from_extension_epub ... ok
+test types::tests::format_from_extension_html ... ok
+test types::tests::format_from_extension_markdown ... ok
+test types::tests::format_from_extension_mixed_case ... ok
+test types::tests::format_from_extension_multi_dot ... ok
+test types::tests::format_from_extension_no_extension ... ok
+test types::tests::format_from_extension_pdf ... ok
+test types::tests::format_from_extension_special_chars ... ok
+test types::tests::format_from_extension_text_default ... ok
+test types::tests::format_from_extension_trailing_dot ... ok
+test types::tests::format_from_extension_uppercase ... ok
+test types::tests::ingestion_config_defaults ... ok
+test types::tests::knowledge_entry_serde ... ok
+test types::tests::manifest_roundtrip ... ok
+test types::tests::message_role_serde ... ok
+test types::tests::message_with_zero_tokens ... ok
+test types::tests::segment_entry_serde ... ok
+test types::tests::writer_config_defaults ... ok
+test utils::tests::atomic_write_cleans_temp ... ok
+test utils::tests::atomic_write_creates_file ... ok
+test utils::tests::atomic_write_empty_content ... ok
+test utils::tests::atomic_write_large_content ... ok
+test utils::tests::atomic_write_sets_owner_only_permissions ... ok
+test utils::tests::file_checksum_empty_file ... ok
+test utils::tests::file_checksum_matches_digest ... ok
+test utils::tests::file_checksum_nonexistent_file ... ok
+test utils::tests::file_lock_acquire_and_release ... ok
+test utils::tests::file_lock_contains_pid ... ok
+test utils::tests::file_lock_prevents_second_instance ... ok
+test utils::tests::file_lock_reclaims_lock_from_unrelated_live_process ... ok
+test utils::tests::file_lock_reclaims_malformed_lock ... ok
+test utils::tests::file_lock_reclaims_own_pid_with_stale_start_time ... ok
+test utils::tests::file_lock_reclaims_pid_when_start_time_differs ... ok
+test utils::tests::file_lock_records_process_start_time ... ok
+test utils::tests::sha256_digest_binary ... ok
+test utils::tests::sha256_digest_empty ... ok
+test utils::tests::sha256_digest_known ... ok
+test utils::tests::truncate_chars_handles_emoji_and_cjk ... ok
+test utils::tests::truncate_chars_is_utf8_safe_at_multibyte_boundary ... ok
+test utils::tests::truncate_chars_over_limit_adds_suffix ... ok
+test utils::tests::truncate_chars_under_limit_unchanged ... ok
+test web_fetcher::tests::global_throttle_does_not_panic ... ok
+test web_fetcher::tests::global_throttle_zero ... ok
+test web_fetcher::tests::web_fetcher_fetch_nonexistent ... ok
+test web_fetcher::tests::web_fetcher_new ... ok
+test web_fetcher::tests::web_fetcher_new_high_rate_limit ... ok
+test web_fetcher::tests::web_fetcher_new_zero_rate_limit ... ok
+test web_fetcher::tests::web_fetcher_rejects_too_large ... ok
+test web_fetcher::tests::web_fetcher_retry_eventually_fails ... ok
+test web_fetcher::tests::web_fetcher_timeout_short ... ok
+
+test result: ok. 449 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 289.41s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test api_covers_health_models_auth_and_404 ... ok
+test api_returns_400_on_invalid_json ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.68s
+
+
+running 4 tests
+test purge_data_removes_config_data_model_and_empty_models_dir ... ok
+test self_test_flag_runs_full_smoke_suite ... ok
+test verify_alias_behaves_like_self_test ... ok
+test version_flag_prints_version_and_exits ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.13s
+
+
+running 128 tests
+test agent_batch_result_construction ... ok
+test agent_ingest_knowledge_increments_count ... ok
+test agent_ingest_raw_appends_system_message ... ok
+test agent_interaction_count_starts_zero ... ok
+test agent_memory_summary_tracks_counts ... ok
+test agent_search_knowledge_empty_query ... ok
+test agent_search_knowledge_honors_limit ... ok
+test agent_search_knowledge_no_match ... ok
+test agent_search_knowledge_special_chars ... ok
+test agent_store_and_search_roundtrip ... ok
+test agent_store_knowledge_chunked ... ok
+test agent_store_knowledge_chunked_empty ... ok
+test atomic_write_empty_and_large ... ok
+test atomic_write_roundtrip ... ok
+test books_catalog_prepare_knowledge ... ok
+test chunk_options_defaults_correct ... ok
+test chunker_emoji_compound ... ok
+test chunker_max_size_zero_heading_strategy ... ok
+test chunker_max_size_zero_paragraph_strategy ... ok
+test chunker_max_size_zero_returns_empty ... ok
+test chunker_overlap_greater_than_max_size ... ok
+test chunker_unicode_cjk ... ok
+test chunking_all_strategies_produce_correct_chunks ... ok
+test chunking_deduplicate ... ok
+test chunking_deduplicate_all_unique ... ok
+test chunking_deduplicate_empty ... ok
+test chunking_empty_and_whitespace ... ok
+test chunking_fixed_exact_size ... ok
+test chunking_fixed_various_overlaps ... ok
+test chunking_heading_consecutive_and_trailing ... ok
+test chunking_heading_mixed_levels ... ok
+test chunking_heading_no_headings ... ok
+test chunking_unicode_text ... ok
+test config_creates_default_when_missing ... ok
+test config_env_overrides_model_path ... ok
+test config_json_corrupt_returns_error ... ok
+test config_json_wrong_types_returns_error ... ok
+test config_languages_mark_installed ... ok
+test config_save_and_reload_preserves_all_fields ... ok
+test config_validate_rejects_invalid ... ok
+test context_policy_budget_calculation ... ok
+test context_policy_prompt_budget_low_n_ctx ... ok
+test context_policy_trim_messages_empty ... ok
+test context_policy_trim_messages_only_system ... ok
+test context_policy_trim_messages_preserves_system_order ... ok
+test context_policy_zero_budget_returns_empty ... ok
+test extract_file_empty_txt ... ok
+test extract_file_html_roundtrip ... ok
+test extract_file_md_roundtrip ... ok
+test extract_file_no_extension_defaults_to_text ... ok
+test extract_file_nonexistent_returns_error ... ok
+test extract_file_txt_roundtrip ... ok
+test extract_metadata_basic ... ok
+test extract_metadata_language_with_region ... ok
+test extract_metadata_missing_fields ... ok
+test extract_metadata_missing_title ... ok
+test extract_metadata_og_fallback ... ok
+test extract_text_delegates_correctly ... ok
+test file_checksum_matches_direct_digest ... ok
+test file_checksum_nonexistent_returns_error ... ok
+test file_lock_acquire_release ... ok
+test file_lock_contains_pid ... ok
+test file_lock_prevents_second_instance ... ok
+test format_display ... ok
+test format_from_extension_detection ... ok
+test generation_prompt_assembles_correct_template ... ok
+test generation_result_construction ... ok
+test global_throttle_does_not_panic ... ok
+test html_to_markdown_anchor_without_href ... ok
+test html_to_markdown_basic_constructs ... ok
+test html_to_markdown_code_and_blockquotes ... ok
+test html_to_markdown_empty_input ... ok
+test html_to_markdown_headings_h4_h5_h6 ... ok
+test html_to_markdown_image_without_src ... ok
+test html_to_markdown_links_and_images ... ok
+test html_to_markdown_lists_and_hr ... ok
+test html_to_markdown_nested_formatting ... ok
+test html_to_markdown_pre_tags ... ok
+test html_to_markdown_removes_scripts ... ok
+test html_to_text_empty_and_no_html ... ok
+test html_to_text_handles_entities ... ok
+test html_to_text_malformed_handling ... ok
+test html_to_text_removes_scripts_and_styles ... ok
+test html_to_text_strips_all_tags ... ok
+test ingestion_config_defaults_correct ... ok
+test knowledge_index_add_entries_batch ... ok
+test knowledge_index_chunk_text_sizes ... ok
+test knowledge_index_entries_iterator ... ok
+test knowledge_index_full_lifecycle ... ok
+test knowledge_index_load_skips_malformed_lines ... ok
+test knowledge_index_no_match_returns_empty ... ok
+test knowledge_index_rebuild_from_jsonl_preserves_data ... ok
+test knowledge_index_search_empty_and_whitespace ... ok
+test knowledge_index_search_scored_by_relevance ... ok
+test knowledge_index_search_special_chars ... ok
+test knowledge_index_search_unicode ... ok
+test prompt_chatml_includes_system_and_history ... ok
+test prompt_chatml_with_rag_context ... ok
+test prompt_chatml_with_system_in_history ... ok
+test prompt_custom_developer_prompt ... ok
+test prompt_llama3_template ... ok
+test prompt_mistral_template ... ok
+test prompt_raw_template_returns_input_only ... ok
+test prompt_template_from_str ... ok
+test retrieval_remove_by_empty_prefix_removes_all ... ok
+test session_estimate_tokens_accuracy ... ok
+test session_estimate_tokens_does_not_panic_on_large ... ok
+test session_increment_interactions ... ok
+test session_push_and_take_batch ... ok
+test session_push_message_special_chars ... ok
+test session_push_very_long_message ... ok
+test session_take_batch_all_roles ... ok
+test session_take_batch_empty ... ok
+test sha256_digest_binary_data ... ok
+test sha256_digest_known_values ... ok
+test shutdown_flag_default_is_not_requested ... ok
+test shutdown_request_sets_flag ... ok
+test types_conversation_batch_roundtrip ... ok
+test types_fetched_content_optional_fields ... ok
+test types_knowledge_entry_roundtrip ... ok
+test types_manifest_roundtrip ... ok
+test types_segment_entry_roundtrip ... ok
+test utils_file_lock_identifies_as_aten_ia ... ok
+test utils_file_lock_stale_detection ... ok
+test web_fetcher_config_defaults ... ok
+test web_fetcher_high_rate_limit ... ok
+test web_fetcher_zero_rate_limit ... ok
+test writer_config_defaults_correct ... ok
+
+test result: ok. 128 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 65.72s
+
+
+running 6 tests
+test asymmetric_kv_config_persists ... ok
+test kv_cache_defaults_are_f16 ... ok
+test kv_cache_type_resolver_covers_documented_names ... ok
+test legacy_config_without_kv_fields_loads ... ok
+test read_conversation_history_does_not_panic_on_multibyte ... ok
+test read_conversation_history_keeps_short_messages_whole ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.76s
+
+
+running 4 tests
+test batch_processes_multiple_urls ... ok
+test feed_ingests_entries_from_local_server ... ok
+test fetch_ingests_html_from_local_server ... ok
+test fetch_rejects_oversized_response ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.14s
+
+
+running 2 tests
+test full_writer_cycle ... ok
+test memvid_core_version_is_compatible ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.46s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+warning: aten-ia@0.3.12: copied libggml-base.a (1312656 bytes)
+warning: aten-ia@0.3.12: copied libllama-common.a (12652314 bytes)
+warning: aten-ia@0.3.12: copied libllama.a (8634200 bytes)
+warning: aten-ia@0.3.12: copied libggml-cpu.a (1453468 bytes)
+warning: aten-ia@0.3.12: copied libggml.a (61948 bytes)
+warning: aten-ia@0.3.12: using local prebuilt llama libs from /home/x/proyectos/aten-ia/JULIA/.build/libs-avx2
+warning: unused variable: `index`
+   --> src/generation.rs:198:13
+    |
+198 |         let index = KnowledgeIndex::load(dir.path()).unwrap();
+    |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_index`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `mv`
+   --> src/memvid/reader.rs:111:17
+    |
+111 |             let mv = Memvid::create(&path).expect("create empty");
+    |                 ^^ help: if this is intentional, prefix it with an underscore: `_mv`
+
+warning: variable does not need to be mutable
+   --> src/session.rs:143:13
+    |
+143 |         let mut s = Session::new();
+    |             ----^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> src/session.rs:149:13
+    |
+149 |         let mut writer = crate::memvid::writer::MemvidWriter::init(config).unwrap();
+    |             ----^^^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: unused variable: `writer`
+   --> src/session.rs:149:13
+    |
+149 |         let mut writer = crate::memvid::writer::MemvidWriter::init(config).unwrap();
+    |             ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_writer`
+
+warning: `aten-ia` (lib test) generated 5 warnings (run `cargo fix --lib -p aten-ia --tests` to apply 5 suggestions)
+warning: unused variable: `index`
+    --> tests/functional.rs:1530:9
+     |
+1530 |     let index = KnowledgeIndex::load(dir.path()).unwrap();
+     |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_index`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `batch_size` and `segment_max_bytes` are never read
+  --> tests/writer_integration.rs:9:5
+   |
+ 8 | struct WriterConfig {
+   |        ------------ fields in this struct
+ 9 |     batch_size: usize,
+   |     ^^^^^^^^^^
+10 |     segment_max_bytes: u64,
+   |     ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aten-ia` (test "functional") generated 1 warning (run `cargo fix --test "functional" -p aten-ia` to apply 1 suggestion)
+warning: `aten-ia` (test "writer_integration") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.90s
+     Running unittests src/lib.rs (target/debug/build/aten-ia/cb55604d4679de25/out/memvid_agent_core-cb55604d4679de25)
+     Running unittests src/main.rs (target/debug/build/aten-ia/80a764cc878d0680/out/aten_ia-80a764cc878d0680)
+     Running tests/api_server.rs (target/debug/build/aten-ia/aadf98603bd0ff60/out/api_server-aadf98603bd0ff60)
+     Running tests/cli.rs (target/debug/build/aten-ia/0cffbf81e164c2a2/out/cli-0cffbf81e164c2a2)
+     Running tests/functional.rs (target/debug/build/aten-ia/c2e7f9557c1f2d27/out/functional-c2e7f9557c1f2d27)
+     Running tests/kv_cache_and_history.rs (target/debug/build/aten-ia/b125487a46b673b0/out/kv_cache_and_history-b125487a46b673b0)
+     Running tests/network_ingest.rs (target/debug/build/aten-ia/edfe210e91e735db/out/network_ingest-edfe210e91e735db)
+     Running tests/writer_integration.rs (target/debug/build/aten-ia/622978739c02bed6/out/writer_integration-622978739c02bed6)
+   Doc-tests memvid_agent_core

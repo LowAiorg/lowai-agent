@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T18:58:51.375446+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "qwen2.5-0.5b.gguf",
+  "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · qwen2.5-0.5b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul porque el sol se ilumina de manera especial en el horizonte, lo que hace que la luz se refleje en el azul de la atmósfera.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 43,
+          "elapsed_ms": 1408,
+          "n_ctx": 2048,
+          "prompt_tokens": 49,
+          "tokens_per_second": 30.53977272727273
+        }
+      },
+      "text": "El cielo parece azul porque el sol se ilumina de manera especial en el horizonte, lo que hace que la luz se refleje en el azul de la atmósfera.",
+      "elapsed_ms": 1427,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo azul es una señal de que el sol está en el horizonte, lo que hace que la luz se refleje en el azul de la atmósfera.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 40,
+          "elapsed_ms": 1705,
+          "n_ctx": 2048,
+          "prompt_tokens": 109,
+          "tokens_per_second": 23.46041055718475
+        }
+      },
+      "text": "El cielo azul es una señal de que el sol está en el horizonte, lo que hace que la luz se refleje en el azul de la atmósfera.",
+      "elapsed_ms": 1715,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Pinguino, ñandú y japonés.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 12,
+          "elapsed_ms": 657,
+          "n_ctx": 2048,
+          "prompt_tokens": 51,
+          "tokens_per_second": 18.264840182648403
+        }
+      },
+      "text": "Pinguino, ñandú y japonés.",
+      "elapsed_ms": 666,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 398,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "La dispersión de Rayleigh es la razón por la cual el cielo parece azul.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 19,
+          "elapsed_ms": 1131,
+          "n_ctx": 2048,
+          "prompt_tokens": 90,
+          "tokens_per_second": 16.799292661361626
+        }
+      },
+      "text": "La dispersión de Rayleigh es la razón por la cual el cielo parece azul.",
+      "elapsed_ms": 1151,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "Aquí tienes una función en Python que suma dos números:\n\n```python\ndef suma(a, b):\n    return a + b\n```\n\nEsta función recibe dos parámetros, `a` y `b`, y devuelve su suma. Por ejemplo:\n\n```python\nprint(suma(5, 7",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 2960,
+          "n_ctx": 2048,
+          "prompt_tokens": 198,
+          "tokens_per_second": 21.62162162162162
+        }
+      },
+      "text": "Aquí tienes una función en Python que suma dos números:\n\n```python\ndef suma(a, b):\n    return a + b\n```\n\nEsta función recibe dos parámetros, `a` y `b`, y devuelve su suma. Por ejemplo:\n\n```python\nprint(suma(5, 7",
+      "elapsed_ms": 2961,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Color del cielo y dispersión de la luz.",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 11,
+          "elapsed_ms": 957,
+          "n_ctx": 2048,
+          "prompt_tokens": 100,
+          "tokens_per_second": 11.49425287356322
+        }
+      },
+      "text": "Color del cielo y dispersión de la luz.",
+      "elapsed_ms": 958,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "1. Identifica los puntos clave: Primero, identifica los puntos clave en el texto. Esto puede ser útil para entender el significado de las palabras y el contexto de las frases.\n\n2. Revisa el orden de palabras: Luego, revisa el orden de las palabras en el texto. Esto",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 1825,
+          "n_ctx": 2048,
+          "prompt_tokens": 47,
+          "tokens_per_second": 35.06849315068493
+        }
+      },
+      "text": "1. Identifica los puntos clave: Primero, identifica los puntos clave en el texto. Esto puede ser útil para entender el significado de las palabras y el contexto de las frases.\n\n2. Revisa el orden de palabras: Luego, revisa el orden de las palabras en el texto. Esto",
+      "elapsed_ms": 1827,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 647480,
+  "status": "ok"
+}

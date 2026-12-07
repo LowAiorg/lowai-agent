@@ -1,0 +1,180 @@
+warning: writing `&PathBuf` instead of `&Path` involves a new object where a slice will do
+   --> build.rs:108:34
+    |
+108 | fn cmake_toolchain_path(out_dir: &PathBuf, target: &str) -> PathBuf {
+    |                                  ^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#ptr_arg
+    = note: `#[warn(clippy::ptr_arg)]` on by default
+help: change this to
+    |
+108 - fn cmake_toolchain_path(out_dir: &PathBuf, target: &str) -> PathBuf {
+108 + fn cmake_toolchain_path(out_dir: &Path, target: &str) -> PathBuf {
+    |
+
+warning: `aten-ia` (build script) generated 1 warning
+   Compiling aten-ia v0.3.12 (/home/x/proyectos/aten-ia/memvid-agent-core)
+warning: this `if` statement can be collapsed
+   --> src/finetune.rs:162:5
+    |
+162 | /     if let Some(p) = configured {
+163 | |         if !p.is_empty() {
+164 | |             let pb = PathBuf::from(p);
+165 | |             if pb.is_file() {
+...   |
+169 | |     }
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_if
+    = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+    |
+162 ~     if let Some(p) = configured
+163 ~         && !p.is_empty() {
+164 |             let pb = PathBuf::from(p);
+...
+167 |             }
+168 ~         }
+    |
+
+warning: unnecessary use of `to_string`
+   --> src/finetune.rs:267:46
+    |
+267 |     crate::utils::atomic_write(&corpus_path, corpus.to_string())
+    |                                              ^^^^^^^^^^^^^^^^^^ help: use: `corpus`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unnecessary_to_owned
+    = note: `#[warn(clippy::unnecessary_to_owned)]` on by default
+
+warning: this block may be rewritten with the `?` operator
+   --> src/languages_catalog.rs:385:16
+    |
+385 |           } else if let Some(dec) = entity.strip_prefix('#') {
+    |  ________________^
+386 | |             dec.parse::<u32>().ok()?
+387 | |         } else {
+388 | |             return None;
+389 | |         };
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#question_mark
+    = note: `#[warn(clippy::question_mark)]` on by default
+help: replace it with
+    |
+385 ~         } else {
+386 +             let dec = entity.strip_prefix('#')?;
+387 +             dec.parse::<u32>().ok()?
+388 ~         };
+    |
+
+warning: this function has too many arguments (8/7)
+   --> src/llama/context.rs:258:5
+    |
+258 | /     pub fn init(
+259 | |         model_path: &str,
+260 | |         n_ctx: u32,
+261 | |         n_gpu_layers: u32,
+...   |
+266 | |         temp: f32,
+267 | |     ) -> Result<Self> {
+    | |_____________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+    = note: `#[warn(clippy::too_many_arguments)]` on by default
+
+warning: useless use of `format!`
+  --> src/memvid/writer.rs:66:21
+   |
+66 |                     format!("type=conversation"),
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: consider using `.to_string()`: `"type=conversation".to_string()`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#useless_format
+   = note: `#[warn(clippy::useless_format)]` on by default
+
+warning: useless use of `format!`
+   --> src/memvid/writer.rs:154:21
+    |
+154 |                     format!("type=knowledge"),
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^ help: consider using `.to_string()`: `"type=knowledge".to_string()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#useless_format
+
+warning: this `if` statement can be collapsed
+   --> src/purge.rs:94:5
+    |
+ 94 | /     if let Some(model) = model {
+ 95 | |         if model.exists() {
+ 96 | |             let parent = model.parent().map(Path::to_path_buf);
+ 97 | |             targets.push(Target {
+...   |
+111 | |     }
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+ 94 ~     if let Some(model) = model
+ 95 ~         && model.exists() {
+ 96 |             let parent = model.parent().map(Path::to_path_buf);
+...
+109 |             }
+110 ~         }
+    |
+
+warning: this `if` statement can be collapsed
+   --> src/purge.rs:142:9
+    |
+142 | /         if let Some(parent) = target.path.parent() {
+143 | |             if parent.file_name().and_then(|n| n.to_str()) == Some("models")
+144 | |                 && safe_target(parent, cwd)
+145 | |                 && parent
+...   |
+152 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+142 ~         if let Some(parent) = target.path.parent()
+143 ~             && parent.file_name().and_then(|n| n.to_str()) == Some("models")
+144 |                 && safe_target(parent, cwd)
+...
+150 |                 let _ = std::fs::remove_dir(parent);
+151 ~             }
+    |
+
+warning: this `if` statement can be collapsed
+   --> src/retrieval.rs:160:17
+    |
+160 | /                 if let Some(filter) = source_filter {
+161 | |                     if !entry.source.to_lowercase().contains(&filter.to_lowercase()) {
+162 | |                         return None;
+163 | |                     }
+164 | |                 }
+    | |_________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+160 ~                 if let Some(filter) = source_filter
+161 ~                     && !entry.source.to_lowercase().contains(&filter.to_lowercase()) {
+162 |                         return None;
+163 ~                     }
+    |
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+  --> src/selfcheck.rs:78:13
+   |
+78 |             cfg.data_dir = root.join("data");
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+note: consider initializing the variable with `config::Config { data_dir: root.join("data"), ..Default::default() }` and removing relevant reassignments
+  --> src/selfcheck.rs:77:13
+   |
+77 |             let mut cfg = Config::default();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassign_with_default
+   = note: `#[warn(clippy::field_reassign_with_default)]` on by default
+
+warning: `aten-ia` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p aten-ia -- ` to apply 8 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 31.41s

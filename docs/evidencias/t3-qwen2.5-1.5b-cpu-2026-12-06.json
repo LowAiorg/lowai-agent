@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T17:09:15.094136+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "qwen2.5-1.5b.gguf",
+  "model_sha256": "1adf0b11065d8ad2e8123ea110d1ec956dab4ab038eab665614adba04b6c3370",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · qwen2.5-1.5b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul debido a la dispersión de la luz solar en la atmósfera terrestre.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 25,
+          "elapsed_ms": 1837,
+          "n_ctx": 2048,
+          "prompt_tokens": 49,
+          "tokens_per_second": 13.609145345672292
+        }
+      },
+      "text": "El cielo parece azul debido a la dispersión de la luz solar en la atmósfera terrestre.",
+      "elapsed_ms": 1856,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul debido a la dispersión de la luz solar en la atmósfera terrestre.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 25,
+          "elapsed_ms": 2471,
+          "n_ctx": 2048,
+          "prompt_tokens": 91,
+          "tokens_per_second": 10.117361392148927
+        }
+      },
+      "text": "El cielo parece azul debido a la dispersión de la luz solar en la atmósfera terrestre.",
+      "elapsed_ms": 2480,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Pingüino, ñandú, 日本語.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 13,
+          "elapsed_ms": 1378,
+          "n_ctx": 2048,
+          "prompt_tokens": 51,
+          "tokens_per_second": 9.433962264150944
+        }
+      },
+      "text": "Pingüino, ñandú, 日本語.",
+      "elapsed_ms": 1386,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 434,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul debido a la dispersión de Rayleigh. Esta dispersión ocurre porque la luz azul se dispersa más que la luz roja cuando pasa a través del aire.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 41,
+          "elapsed_ms": 3408,
+          "n_ctx": 2048,
+          "prompt_tokens": 90,
+          "tokens_per_second": 12.030516431924882
+        }
+      },
+      "text": "El cielo parece azul debido a la dispersión de Rayleigh. Esta dispersión ocurre porque la luz azul se dispersa más que la luz roja cuando pasa a través del aire.",
+      "elapsed_ms": 3428,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "```python\ndef sumar(a, b):\n    return a + b\n\n# Ejemplo de uso\nresultado = sumar(3, 5)\nprint(resultado)  # Salida: 8\n```\n\nEsta función `sumar` toma dos argumentos `a` y `b`, y",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 5861,
+          "n_ctx": 2048,
+          "prompt_tokens": 198,
+          "tokens_per_second": 10.919638286981744
+        }
+      },
+      "text": "```python\ndef sumar(a, b):\n    return a + b\n\n# Ejemplo de uso\nresultado = sumar(3, 5)\nprint(resultado)  # Salida: 8\n```\n\nEsta función `sumar` toma dos argumentos `a` y `b`, y",
+      "elapsed_ms": 5862,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Color del cielo",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 4,
+          "elapsed_ms": 1623,
+          "n_ctx": 2048,
+          "prompt_tokens": 100,
+          "tokens_per_second": 2.4645717806531113
+        }
+      },
+      "text": "Color del cielo",
+      "elapsed_ms": 1625,
+      "ok": true,
+      "utf8_ok": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "1. Primero, asegúrate de abrir el archivo de texto en tu editor de texto favorito, como Notepad o Word.\n2. Luego, haz dos pasos: \n   a) Revisa la estructura del archivo para asegurarte de que cada sección tiene un título o sección",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 3604,
+          "n_ctx": 2048,
+          "prompt_tokens": 47,
+          "tokens_per_second": 17.758046614872363
+        }
+      },
+      "text": "1. Primero, asegúrate de abrir el archivo de texto en tu editor de texto favorito, como Notepad o Word.\n2. Luego, haz dos pasos: \n   a) Revisa la estructura del archivo para asegurarte de que cada sección tiene un título o sección",
+      "elapsed_ms": 3606,
+      "ok": true,
+      "utf8_ok": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "status": "ok"
+}

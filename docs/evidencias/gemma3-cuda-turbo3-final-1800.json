@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T04:44:18.322647+00:00",
+  "git_commit": "d0d35cb721d49a92aa57b9fccfcc59c8e0396a6d",
+  "git_dirty": true,
+  "hardware": {
+    "platform": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "Intel(R) Xeon(R) CPU E5-2650 v4 @ 2.20GHz",
+    "memory_total_kib": 16268520,
+    "nvidia_smi": "Quadro K2200, 4096, 3263, 580.196.07"
+  },
+  "backend": "julia-backend-cuda",
+  "backend_sha256": "ddd155de58dffc9f6e52eadb725d75e1bd3442a2cd7068db5d94d484c5e408f6",
+  "parameters": {
+    "prompt": "La nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\nLa nube blanca pasa lentamente sobre una montaña azul.\n¿De qué color es la nube? Responde con una palabra.",
+    "system": "Eres una asistente local. Responde en español de forma clara y concisa.",
+    "context": 8192,
+    "max_tokens": 12,
+    "threads": 4,
+    "batch_requested": 128,
+    "gpu_layers_requested": 999,
+    "temperature": 0.0,
+    "kv_type_k": "f16",
+    "kv_type_v": "turbo3",
+    "top_k": 40,
+    "top_p": 0.95,
+    "warmup": 0,
+    "runs": 1
+  },
+  "metric_note": "tokens_per_second = tokens de salida / tiempo de prompt y generación; no es velocidad de decodificación pura",
+  "results": [
+    {
+      "status": "failed",
+      "errors": [
+        "El proceso terminó con código -6",
+        "Se esperaban 1 respuestas y se recibieron 0"
+      ],
+      "ready": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 999,
+        "gpu_offload_supported": true,
+        "n_batch": 128,
+        "n_ctx": 8192,
+        "text": "Lista · gemma3-4b.gguf",
+        "type": "ready"
+      },
+      "samples": [],
+      "median_tokens_per_second": null,
+      "stderr_tail": "CUDA error: out of memory\n  current device: 0, in function alloc at /home/x/proyectos/aten-ia/memvid-agent-core/llama-cpp-turboquant/ggml/src/ggml-cuda/ggml-cuda.cu:529\n  cuMemCreate(&handle, reserve_size, &prop, 0)\n/home/x/proyectos/aten-ia/memvid-agent-core/llama-cpp-turboquant/ggml/src/ggml-cuda/ggml-cuda.cu:104: CUDA error\nwarning: 30\t../sysdeps/unix/sysv/linux/wait4.c: No such file or directory\n",
+      "process_wall_seconds": 3.897,
+      "model": "gemma3-4b.gguf",
+      "model_bytes": 2489758112,
+      "model_sha256": "4996030242583a40aa151ff93f49ed787ac8c25e4120c3ae4588b2e2a7d1ae94"
+    }
+  ]
+}

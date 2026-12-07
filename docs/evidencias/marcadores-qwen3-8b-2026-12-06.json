@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T20:05:26.447053+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos, texto no vacío, UTF-8 y marcadores; registra EOG heurístico, pero no evalúa calidad ni confirma el final de generación.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "qwen3-8b.gguf",
+  "model_sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · qwen3-8b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    }
+  ],
+  "errors": [
+    "Marcadores visibles en chat: <think"
+  ],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 8555460,
+  "status": "failed"
+}

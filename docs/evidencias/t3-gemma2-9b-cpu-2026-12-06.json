@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T20:46:39.652129+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos, texto no vacío, UTF-8 y marcadores; registra EOG heurístico, pero no evalúa calidad ni confirma el final de generación.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "gemma2-9b.gguf",
+  "model_sha256": "13b2a7b4115bbd0900162edcebe476da1ba1fc24e718e8b40d32f6e300f56dfe",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · gemma2-9b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul porque la atmósfera dispersa la luz azul del sol más que los otros colores. \n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 22,
+          "elapsed_ms": 9639,
+          "n_ctx": 2048,
+          "prompt_tokens": 40,
+          "tokens_per_second": 2.2823944392571844
+        }
+      },
+      "text": "El cielo parece azul porque la atmósfera dispersa la luz azul del sol más que los otros colores. \n",
+      "elapsed_ms": 9659,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Esto se debe a que las moléculas de aire son más pequeñas que la longitud de onda de la luz azul. \n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 24,
+          "elapsed_ms": 13834,
+          "n_ctx": 2048,
+          "prompt_tokens": 77,
+          "tokens_per_second": 1.7348561515107705
+        }
+      },
+      "text": "Esto se debe a que las moléculas de aire son más pequeñas que la longitud de onda de la luz azul. \n",
+      "elapsed_ms": 13843,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "pingüino, ñandú, 日本語. \n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 13,
+          "elapsed_ms": 7317,
+          "n_ctx": 2048,
+          "prompt_tokens": 41,
+          "tokens_per_second": 1.7766844335110017
+        }
+      },
+      "text": "pingüino, ñandú, 日本語. \n",
+      "elapsed_ms": 7326,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 446,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": null,
+      "eog_suspected": null,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul debido a la dispersión de Rayleigh. La luz azul se dispersa más que la luz roja en la atmósfera. \n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 29,
+          "elapsed_ms": 15012,
+          "n_ctx": 2048,
+          "prompt_tokens": 76,
+          "tokens_per_second": 1.9317879030109246
+        }
+      },
+      "text": "El cielo parece azul debido a la dispersión de Rayleigh. La luz azul se dispersa más que la luz roja en la atmósfera. \n",
+      "elapsed_ms": 15033,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "```python\ndef sumar(a, b):\n  \"\"\"\n  Esta función suma dos números.\n\n  Args:\n    a: El primer número.\n    b: El segundo número.\n\n  Returns:\n    La suma de a y b.\n  \"\"\"\n  return a + b\n",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 33543,
+          "n_ctx": 2048,
+          "prompt_tokens": 174,
+          "tokens_per_second": 1.907998688250902
+        }
+      },
+      "text": "```python\ndef sumar(a, b):\n  \"\"\"\n  Esta función suma dos números.\n\n  Args:\n    a: El primer número.\n    b: El segundo número.\n\n  Returns:\n    La suma de a y b.\n  \"\"\"\n  return a + b\n",
+      "elapsed_ms": 33545,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": false,
+      "markers_ok": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Dispersión de luz en el cielo",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 10,
+          "elapsed_ms": 10725,
+          "n_ctx": 2048,
+          "prompt_tokens": 87,
+          "tokens_per_second": 0.9324009324009325
+        }
+      },
+      "text": "Dispersión de luz en el cielo",
+      "elapsed_ms": 10727,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 24,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "## Revisar un archivo de texto en dos pasos:\n\n1. **Lectura rápida:**  Lee el archivo de principio a fin para tener una idea general del contenido y detectar errores gramaticales o de estilo a simple vista.\n2. **Revisión detallada:**  Lee el archivo nuevamente, esta vez deten",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 20379,
+          "n_ctx": 2048,
+          "prompt_tokens": 38,
+          "tokens_per_second": 3.1404877570047596
+        }
+      },
+      "text": "## Revisar un archivo de texto en dos pasos:\n\n1. **Lectura rápida:**  Lee el archivo de principio a fin para tener una idea general del contenido y detectar errores gramaticales o de estilo a simple vista.\n2. **Revisión detallada:**  Lee el archivo nuevamente, esta vez deten",
+      "elapsed_ms": 20380,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": false,
+      "markers_ok": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 10383364,
+  "status": "ok"
+}

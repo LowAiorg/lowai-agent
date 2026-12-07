@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T18:59:16.135520+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "llama-3.2-1b.gguf",
+  "model_sha256": "1d0e9419ec4e12aef73ccf4ffd122703e94c48344a96bc7c5f0f2772c2152ce3",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · llama-3.2-1b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul porque la luz del sol y la luz de la luna se refractan en el aire, lo que hace que la luz se disipe en tonos más azules y verdes, creando un efecto de color.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 53,
+          "elapsed_ms": 2572,
+          "n_ctx": 2048,
+          "prompt_tokens": 51,
+          "tokens_per_second": 20.60653188180404
+        }
+      },
+      "text": "El cielo parece azul porque la luz del sol y la luz de la luna se refractan en el aire, lo que hace que la luz se disipe en tonos más azules y verdes, creando un efecto de color.",
+      "elapsed_ms": 2589,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul porque la luz del sol y la luz de la luna se refractan en el aire, lo que hace que la luz se disipe en tonos más azules y verdes, creando un efecto de color.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 53,
+          "elapsed_ms": 3436,
+          "n_ctx": 2048,
+          "prompt_tokens": 121,
+          "tokens_per_second": 15.424912689173457
+        }
+      },
+      "text": "El cielo parece azul porque la luz del sol y la luz de la luna se refractan en el aire, lo que hace que la luz se disipe en tonos más azules y verdes, creando un efecto de color.",
+      "elapsed_ms": 3446,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "¿Dónde puedo encontrar información sobre pingüinos?",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 12,
+          "elapsed_ms": 1014,
+          "n_ctx": 2048,
+          "prompt_tokens": 52,
+          "tokens_per_second": 11.834319526627219
+        }
+      },
+      "text": "¿Dónde puedo encontrar información sobre pingüinos?",
+      "elapsed_ms": 1024,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 408,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Según la guía, el cielo parece azul debido a la dispersión de la luz por la dispersión de la luz por la dispersión de la luz por la dispersión de la luz por la dispersión de la luz por la dispersión de la luz por la dispersión de la luz por la",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 3565,
+          "n_ctx": 2048,
+          "prompt_tokens": 92,
+          "tokens_per_second": 17.952314165497896
+        }
+      },
+      "text": "Según la guía, el cielo parece azul debido a la dispersión de la luz por la dispersión de la luz por la dispersión de la luz por la dispersión de la luz por la dispersión de la luz por la dispersión de la luz por la dispersión de la luz por la",
+      "elapsed_ms": 3584,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "```python\ndef suma_numeros(num1, num2):\n    return num1 + num2\n\n# Ejemplo de uso\nnum1 = 5\nnum2 = 10\nprint(f\"La suma de {num1} y {num2} es: {suma_numeros(num1, num",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 4775,
+          "n_ctx": 2048,
+          "prompt_tokens": 203,
+          "tokens_per_second": 13.403141361256543
+        }
+      },
+      "text": "```python\ndef suma_numeros(num1, num2):\n    return num1 + num2\n\n# Ejemplo de uso\nnum1 = 5\nnum2 = 10\nprint(f\"La suma de {num1} y {num2} es: {suma_numeros(num1, num",
+      "elapsed_ms": 4776,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "La luz solar y la dispersión",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 7,
+          "elapsed_ms": 1346,
+          "n_ctx": 2048,
+          "prompt_tokens": 102,
+          "tokens_per_second": 5.200594353640415
+        }
+      },
+      "text": "La luz solar y la dispersión",
+      "elapsed_ms": 1347,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "Revisar un archivo de texto implica analizar su contenido, identificar errores, corregir errores y mejorar la claridad y la legibilidad del texto. Aquí te presento un plan de dos pasos para revisar un archivo de texto:\n\n**Paso 1: Analizar el contenido y",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 3044,
+          "n_ctx": 2048,
+          "prompt_tokens": 49,
+          "tokens_per_second": 21.02496714848883
+        }
+      },
+      "text": "Revisar un archivo de texto implica analizar su contenido, identificar errores, corregir errores y mejorar la claridad y la legibilidad del texto. Aquí te presento un plan de dos pasos para revisar un archivo de texto:\n\n**Paso 1: Analizar el contenido y",
+      "elapsed_ms": 3045,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 1480112,
+  "status": "ok"
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T22:47:28.620406+00:00",
+  "scope": "ENOSPC real en tmpfs, directorio de solo lectura y SIGKILL durante la transferencia. No cubre fsync fallido, corte de alimentación, filesystem remoto ni dos procesos reales.",
+  "backend": "/usr/lib/julia/julia-backend-avx2",
+  "backend_sha256": "81aa09b5afecb4867ca404c3c545f07c7bbf9ac16033b2ae446d192b613c7b88",
+  "cases": [
+    {
+      "case": "ENOSPC real en tmpfs",
+      "passed": true,
+      "detail": "exit=1, final=False, parts=0, text\":\"preparando el modelo; la primera descarga puede tardar…\",\"type\":\"status\"} {\"downloaded\":0,\"total\":3145728,\"type\":\"download\"} {\"text\":\"no se pudo escribir el archivo del modelo: no space left on device (os error 28)\",\"type\":\"error\"}  "
+    },
+    {
+      "case": "directorio de solo lectura",
+      "passed": true,
+      "detail": "exit=1, final=False, parts=0, {\"text\":\"preparando el modelo; la primera descarga puede tardar…\",\"type\":\"status\"} {\"text\":\"no se pudo crear el archivo temporal del modelo: permission denied (os error 13)\",\"type\":\"error\"}  "
+    },
+    {
+      "case": "SIGKILL durante la transferencia",
+      "passed": true,
+      "detail": "exit=-9, final=False, orphan_parts=1"
+    }
+  ],
+  "status": "ok"
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T18:14:46.390726+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-cuda",
+  "backend_sha256": "5c1ff00d8b80c97045175b84e14974c9ccd5df834968bc3e9d7bcb69e6ac9a0c",
+  "model": "llama-3.2-3b.gguf",
+  "model_sha256": "6c99cc00ae910f6a532a80022cb4bc1939094527a089c29294b841c0bd87f74d",
+  "parameters": {
+    "context": 1024,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 64,
+    "gpu_layers": 2,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 2,
+        "gpu_offload_supported": true,
+        "n_batch": 64,
+        "n_ctx": 1024,
+        "text": "Lista · llama-3.2-3b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    }
+  ],
+  "errors": [
+    "Salida no JSON del backend: [Nuevo LWP 1280769]"
+  ],
+  "stderr_tail": "CUDA error: out of memory\n  current device: 0, in function alloc at /home/x/proyectos/aten-ia/memvid-agent-core/llama-cpp-turboquant/ggml/src/ggml-cuda/ggml-cuda.cu:529\n  cuMemCreate(&handle, reserve_size, &prop, 0)\n/home/x/proyectos/aten-ia/memvid-agent-core/llama-cpp-turboquant/ggml/src/ggml-cuda/ggml-cuda.cu:104: CUDA error\naviso: 30\t../sysdeps/unix/sysv/linux/wait4.c: No existe el archivo o el directorio\naviso: 58\t../sysdeps/nptl/libc_start_call_main.h: No existe el archivo o el directorio\naviso: 360\t../csu/libc-start.c: No existe el archivo o el directorio\n",
+  "peak_child_rss_kib": 2311428,
+  "status": "failed"
+}

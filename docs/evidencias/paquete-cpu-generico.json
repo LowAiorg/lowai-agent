@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T04:47:59.636942+00:00",
+  "git_commit": "d0d35cb721d49a92aa57b9fccfcc59c8e0396a6d",
+  "git_dirty": true,
+  "hardware": {
+    "platform": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "Intel(R) Xeon(R) CPU E5-2650 v4 @ 2.20GHz",
+    "memory_total_kib": 16268520,
+    "nvidia_smi": "Quadro K2200, 4096, 3273, 580.196.07"
+  },
+  "backend": "julia-backend-generic",
+  "backend_sha256": "8641350e227cd94ee99e53f2bab499ff38046b6881d475ebd5bb797b9622525b",
+  "parameters": {
+    "prompt": "Explica brevemente por qué el cielo parece azul.",
+    "system": "Eres una asistente local. Responde en español de forma clara y concisa.",
+    "context": 1024,
+    "max_tokens": 12,
+    "threads": 4,
+    "batch_requested": 128,
+    "gpu_layers_requested": 0,
+    "temperature": 0.0,
+    "kv_type_k": "f16",
+    "kv_type_v": "f16",
+    "top_k": 40,
+    "top_p": 0.95,
+    "warmup": 0,
+    "runs": 1
+  },
+  "metric_note": "tokens_per_second = tokens de salida / tiempo de prompt y generación; no es velocidad de decodificación pura",
+  "results": [
+    {
+      "status": "ok",
+      "errors": [],
+      "ready": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 128,
+        "n_ctx": 1024,
+        "text": "Lista · SmolLM2-135M-Instruct-Q4_K_M.gguf",
+        "type": "ready"
+      },
+      "samples": [
+        {
+          "response": "La cielo parece azul como el",
+          "usage": {
+            "completion_tokens": 12,
+            "elapsed_ms": 2352,
+            "n_ctx": 1024,
+            "prompt_tokens": 57,
+            "tokens_per_second": 5.1020408163265305
+          }
+        }
+      ],
+      "median_tokens_per_second": 5.1020408163265305,
+      "stderr_tail": "",
+      "process_wall_seconds": 3.048,
+      "model": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "model_bytes": 105454432,
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
+    }
+  ]
+}

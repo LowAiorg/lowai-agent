@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T18:58:36.902332+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "qwen2.5-coder-0.5b.gguf",
+  "model_sha256": "8c3d7a77d612727c35cc6f94ee9316e00ad53ba1cb41414e6b26b96be6a5338a",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · qwen2.5-coder-0.5b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Porque es un color azul.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 8,
+          "elapsed_ms": 579,
+          "n_ctx": 2048,
+          "prompt_tokens": 49,
+          "tokens_per_second": 13.816925734024181
+        }
+      },
+      "text": "Porque es un color azul.",
+      "elapsed_ms": 593,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Porque es un color azul.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 8,
+          "elapsed_ms": 709,
+          "n_ctx": 2048,
+          "prompt_tokens": 74,
+          "tokens_per_second": 11.283497884344147
+        }
+      },
+      "text": "Porque es un color azul.",
+      "elapsed_ms": 718,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Pingüino, ñandú, 日本語",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 12,
+          "elapsed_ms": 645,
+          "n_ctx": 2048,
+          "prompt_tokens": 51,
+          "tokens_per_second": 18.6046511627907
+        }
+      },
+      "text": "Pingüino, ñandú, 日本語",
+      "elapsed_ms": 654,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 414,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul por la dispersión de Rayleigh. La luz azul se dispersa más que la luz roja.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 28,
+          "elapsed_ms": 1324,
+          "n_ctx": 2048,
+          "prompt_tokens": 90,
+          "tokens_per_second": 21.148036253776436
+        }
+      },
+      "text": "El cielo parece azul por la dispersión de Rayleigh. La luz azul se dispersa más que la luz roja.",
+      "elapsed_ms": 1345,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "Aquí tienes una función Python que suma dos números:\n\n```python\ndef sumar_numeros(a, b):\n    return a + b\n```\n\nEsta función recibe dos parámetros, `a` y `b`, y devuelve su suma. Para usar esta función, simplemente puedes llamarla con",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 2991,
+          "n_ctx": 2048,
+          "prompt_tokens": 198,
+          "tokens_per_second": 21.39752591106653
+        }
+      },
+      "text": "Aquí tienes una función Python que suma dos números:\n\n```python\ndef sumar_numeros(a, b):\n    return a + b\n```\n\nEsta función recibe dos parámetros, `a` y `b`, y devuelve su suma. Para usar esta función, simplemente puedes llamarla con",
+      "elapsed_ms": 2992,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Color del cielo: Azul, Rojo, Verde, Amarillo, Azul claro, Rojo claro,",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 24,
+          "elapsed_ms": 1257,
+          "n_ctx": 2048,
+          "prompt_tokens": 100,
+          "tokens_per_second": 19.093078758949883
+        }
+      },
+      "text": "Color del cielo: Azul, Rojo, Verde, Amarillo, Azul claro, Rojo claro,",
+      "elapsed_ms": 1259,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "1. **Comprueba la estructura del archivo**: Primero, revisa la estructura básica del archivo. Esto incluye ver si hay líneas vacías, espacios en blanco, y si el archivo está bien formado. Esto puede ayudarte a identificar problemas que puedan afectar la lect",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 1876,
+          "n_ctx": 2048,
+          "prompt_tokens": 47,
+          "tokens_per_second": 34.11513859275053
+        }
+      },
+      "text": "1. **Comprueba la estructura del archivo**: Primero, revisa la estructura básica del archivo. Esto incluye ver si hay líneas vacías, espacios en blanco, y si el archivo está bien formado. Esto puede ayudarte a identificar problemas que puedan afectar la lect",
+      "elapsed_ms": 1877,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 560544,
+  "status": "ok"
+}

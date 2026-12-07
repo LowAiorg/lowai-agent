@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T04:32:11.711656+00:00",
+  "git_commit": "d0d35cb721d49a92aa57b9fccfcc59c8e0396a6d",
+  "git_dirty": true,
+  "hardware": {
+    "platform": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "Intel(R) Xeon(R) CPU E5-2650 v4 @ 2.20GHz",
+    "memory_total_kib": 16268520,
+    "nvidia_smi": "Quadro K2200, 4096, 3355, 580.196.07"
+  },
+  "backend": "julia-backend",
+  "backend_sha256": "5ccb175c7198987e381088fcf10cedf00cc47f39a070ec184f6d54542bdfb7ab",
+  "parameters": {
+    "prompt": "Explica brevemente por qué el cielo parece azul.",
+    "system": "Eres una asistente local. Responde en español de forma clara y concisa.",
+    "context": 1024,
+    "max_tokens": 24,
+    "threads": 4,
+    "gpu_layers_requested": 0,
+    "temperature": 0.0,
+    "top_k": 40,
+    "top_p": 0.95,
+    "warmup": 1,
+    "runs": 3
+  },
+  "metric_note": "tokens_per_second = tokens de salida / tiempo de prompt y generación; no es velocidad de decodificación pura",
+  "results": [
+    {
+      "status": "ok",
+      "errors": [],
+      "ready": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_ctx": 1024,
+        "text": "Lista · gemma3-4b.gguf",
+        "type": "ready"
+      },
+      "samples": [
+        {
+          "response": "El cielo es azul por un fenómeno llamado **dispersión de Rayleigh**. La luz del sol es blanca y está compuesta por",
+          "usage": {
+            "completion_tokens": 24,
+            "elapsed_ms": 4129,
+            "n_ctx": 1024,
+            "prompt_tokens": 37,
+            "tokens_per_second": 5.81254541051102
+          }
+        },
+        {
+          "response": "El cielo es azul por un fenómeno llamado **dispersión de Rayleigh**. La luz del sol es blanca y está compuesta por",
+          "usage": {
+            "completion_tokens": 24,
+            "elapsed_ms": 4094,
+            "n_ctx": 1024,
+            "prompt_tokens": 37,
+            "tokens_per_second": 5.862237420615535
+          }
+        },
+        {
+          "response": "El cielo es azul por un fenómeno llamado **dispersión de Rayleigh**. La luz del sol es blanca y está compuesta por",
+          "usage": {
+            "completion_tokens": 24,
+            "elapsed_ms": 4087,
+            "n_ctx": 1024,
+            "prompt_tokens": 37,
+            "tokens_per_second": 5.872277954489846
+          }
+        }
+      ],
+      "median_tokens_per_second": 5.862237420615535,
+      "stderr_tail": "",
+      "process_wall_seconds": 20.92,
+      "model": "gemma3-4b.gguf",
+      "model_bytes": 2489758112,
+      "model_sha256": "4996030242583a40aa151ff93f49ed787ac8c25e4120c3ae4588b2e2a7d1ae94"
+    },
+    {
+      "status": "ok",
+      "errors": [],
+      "ready": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_ctx": 1024,
+        "text": "Lista · qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        "type": "ready"
+      },
+      "samples": [
+        {
+          "response": "El cielo parece azul debido a una combinación de factores. Primero, la atmósfera ter",
+          "usage": {
+            "completion_tokens": 24,
+            "elapsed_ms": 1782,
+            "n_ctx": 1024,
+            "prompt_tokens": 47,
+            "tokens_per_second": 13.468013468013467
+          }
+        },
+        {
+          "response": "El cielo parece azul debido a una combinación de factores. Primero, la atmósfera ter",
+          "usage": {
+            "completion_tokens": 24,
+            "elapsed_ms": 1903,
+            "n_ctx": 1024,
+            "prompt_tokens": 47,
+            "tokens_per_second": 12.611665790856541
+          }
+        },
+        {
+          "response": "El cielo parece azul debido a una combinación de factores. Primero, la atmósfera ter",
+          "usage": {
+            "completion_tokens": 24,
+            "elapsed_ms": 1818,
+            "n_ctx": 1024,
+            "prompt_tokens": 47,
+            "tokens_per_second": 13.201320132013201
+          }
+        }
+      ],
+      "median_tokens_per_second": 13.201320132013201,
+      "stderr_tail": "",
+      "process_wall_seconds": 9.898,
+      "model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "model_bytes": 1117320736,
+      "model_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+    },
+    {
+      "status": "ok",
+      "errors": [],
+      "ready": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_ctx": 1024,
+        "text": "Lista · llama-3.2-3b.gguf",
+        "type": "ready"
+      },
+      "samples": [
+        {
+          "response": "El cielo parece azul debido a la dispersión de la luz solar por las moléculas y partícul",
+          "usage": {
+            "completion_tokens": 24,
+            "elapsed_ms": 3702,
+            "n_ctx": 1024,
+            "prompt_tokens": 49,
+            "tokens_per_second": 6.482982171799027
+          }
+        },
+        {
+          "response": "El cielo parece azul debido a la dispersión de la luz solar por las moléculas y partícul",
+          "usage": {
+            "completion_tokens": 24,
+            "elapsed_ms": 3747,
+            "n_ctx": 1024,
+            "prompt_tokens": 49,
+            "tokens_per_second": 6.405124099279424
+          }
+        },
+        {
+          "response": "El cielo parece azul debido a la dispersión de la luz solar por las moléculas y partícul",
+          "usage": {
+            "completion_tokens": 24,
+            "elapsed_ms": 3621,
+            "n_ctx": 1024,
+            "prompt_tokens": 49,
+            "tokens_per_second": 6.628003314001657
+          }
+        }
+      ],
+      "median_tokens_per_second": 6.482982171799027,
+      "stderr_tail": "",
+      "process_wall_seconds": 19.938,
+      "model": "llama-3.2-3b.gguf",
+      "model_bytes": 2019377600,
+      "model_sha256": "6c99cc00ae910f6a532a80022cb4bc1939094527a089c29294b841c0bd87f74d"
+    }
+  ]
+}

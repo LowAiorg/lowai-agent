@@ -1,0 +1,84 @@
+warning: aten-ia@0.3.12: copied libggml-base.a (1312656 bytes)
+warning: aten-ia@0.3.12: copied libllama-common.a (12652314 bytes)
+warning: aten-ia@0.3.12: copied libllama.a (8634200 bytes)
+warning: aten-ia@0.3.12: copied libggml-cpu.a (1453468 bytes)
+warning: aten-ia@0.3.12: copied libggml.a (61948 bytes)
+warning: aten-ia@0.3.12: using local prebuilt llama libs from /home/x/proyectos/aten-ia/JULIA/.build/libs-avx2
+   Compiling aten-ia v0.3.12 (/home/x/proyectos/aten-ia/memvid-agent-core)
+warning: unused variable: `index`
+   --> src/generation.rs:198:13
+    |
+198 |         let index = KnowledgeIndex::load(dir.path()).unwrap();
+    |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_index`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `mv`
+   --> src/memvid/reader.rs:111:17
+    |
+111 |             let mv = Memvid::create(&path).expect("create empty");
+    |                 ^^ help: if this is intentional, prefix it with an underscore: `_mv`
+
+warning: variable does not need to be mutable
+   --> src/session.rs:143:13
+    |
+143 |         let mut s = Session::new();
+    |             ----^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> src/session.rs:149:13
+    |
+149 |         let mut writer = crate::memvid::writer::MemvidWriter::init(config).unwrap();
+    |             ----^^^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: unused variable: `writer`
+   --> src/session.rs:149:13
+    |
+149 |         let mut writer = crate::memvid::writer::MemvidWriter::init(config).unwrap();
+    |             ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_writer`
+
+warning: `aten-ia` (lib test) generated 5 warnings (run `cargo fix --lib -p aten-ia --tests` to apply 5 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.97s
+     Running unittests src/lib.rs (/home/x/proyectos/aten-ia/memvid-agent-core/target/debug/build/aten-ia/cb55604d4679de25/out/memvid_agent_core-cb55604d4679de25)
+
+running 31 tests
+test config::tests::config_defaults ... ok
+test config::tests::config_roundtrip ... ok
+test config::tests::config_save_and_load ... ok
+test config::tests::config_without_finetune_section_loads_with_defaults ... ok
+test config::tests::desktop_inference_survives_engine_config_save ... ok
+test config::tests::env_var_model_ctx_non_numeric_ignored ... ok
+test config::tests::env_var_override_model_ctx ... ok
+test config::tests::env_var_override_model_name ... ok
+test config::tests::env_var_override_model_path ... ok
+test config::tests::env_var_override_model_url ... ok
+test config::tests::env_var_unset_does_not_override ... ok
+test config::tests::kv_cache_types_default_to_f16_when_absent ... ok
+test config::tests::kv_cache_types_roundtrip ... ok
+test config::tests::load_creates_owner_only_data_dir ... ok
+test config::tests::load_or_create_creates_default_when_missing ... ok
+test config::tests::load_or_create_with_corrupted_json ... ok
+test config::tests::mark_installed_adds_key ... ok
+test config::tests::mark_installed_empty_key ... ok
+test config::tests::mark_installed_idempotent ... ok
+test config::tests::save_method_works ... ok
+test config::tests::validate_accepts_valid_kv_types ... ok
+test config::tests::validate_accepts_zero_temp ... ok
+test config::tests::validate_rejects_invalid_kv_type_k ... ok
+test config::tests::validate_rejects_invalid_kv_type_v ... ok
+test config::tests::validate_rejects_max_tokens_not_smaller_than_n_ctx ... ok
+test config::tests::validate_rejects_negative_temp ... ok
+test config::tests::validate_rejects_negative_top_k ... ok
+test config::tests::validate_rejects_top_p_out_of_range ... ok
+test config::tests::validate_rejects_zero_api_port ... ok
+test config::tests::validate_rejects_zero_max_tokens ... ok
+test config::tests::validate_rejects_zero_n_ctx ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 413 filtered out; finished in 0.06s
+

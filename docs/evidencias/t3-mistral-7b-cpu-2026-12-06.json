@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-06T20:07:54.570596+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos, texto no vacío, UTF-8 y marcadores; registra EOG heurístico, pero no evalúa calidad ni confirma el final de generación.",
+  "backend": "julia-backend-avx2",
+  "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
+  "model": "mistral-7b.gguf",
+  "model_sha256": "14850c84ff9f06e9b51d505d64815d5cc0cea0257380353ac0b3d21b21f6e024",
+  "parameters": {
+    "context": 2048,
+    "max_tokens": 64,
+    "threads": 4,
+    "batch": 512,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 512,
+        "n_ctx": 2048,
+        "text": "Lista · mistral-7b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": " El cielo parece azul debido a la dispersión de la luz del sol por la atmósfera, en particular por la presencia de moléculas de oxígeno y nitrógeno. Estas moléculas absorben la luz del sol en difer",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 15137,
+          "n_ctx": 2048,
+          "prompt_tokens": 48,
+          "tokens_per_second": 4.228050472352513
+        }
+      },
+      "text": " El cielo parece azul debido a la dispersión de la luz del sol por la atmósfera, en particular por la presencia de moléculas de oxígeno y nitrógeno. Estas moléculas absorben la luz del sol en difer",
+      "elapsed_ms": 15157,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": false,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "  más corta, pero la luz azul es la que se dispersa más fácilmente y es la que llega a nuestros ojos.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 35,
+          "elapsed_ms": 15482,
+          "n_ctx": 2048,
+          "prompt_tokens": 128,
+          "tokens_per_second": 2.260689833354864
+        }
+      },
+      "text": "  más corta, pero la luz azul es la que se dispersa más fácilmente y es la que llega a nuestros ojos.",
+      "elapsed_ms": 15492,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": " Soy una asistente de internet y no soy local, pero estoy aquí para ayudarte.\n\n* Pingüino: Es un animal marino que vive en las regiones polares y subpolares. Tienen un cuerpo negro y blanco y son",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 14946,
+          "n_ctx": 2048,
+          "prompt_tokens": 48,
+          "tokens_per_second": 4.282082162451492
+        }
+      },
+      "text": " Soy una asistente de internet y no soy local, pero estoy aquí para ayudarte.\n\n* Pingüino: Es un animal marino que vive en las regiones polares y subpolares. Tienen un cuerpo negro y blanco y son",
+      "elapsed_ms": 14955,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": false,
+      "markers_ok": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 427,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": null,
+      "eog_suspected": null,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": " El cielo parece azul debido a la dispersión de la luz por las moléculas de aire. La luz azul se dispersa más que la luz roja, por lo que cuando la luz del sol llega a nuestros ojos, la mayor",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 18846,
+          "n_ctx": 2048,
+          "prompt_tokens": 100,
+          "tokens_per_second": 3.3959460893558315
+        }
+      },
+      "text": " El cielo parece azul debido a la dispersión de la luz por las moléculas de aire. La luz azul se dispersa más que la luz roja, por lo que cuando la luz del sol llega a nuestros ojos, la mayor",
+      "elapsed_ms": 18859,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": false,
+      "markers_ok": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": " Para sumar dos números en Python, puedes crear una función simple llamada `sumar`. Aquí hay un ejemplo de cómo podría ser:\n\n```python\ndef sumar(num1, num2):\n    \"\"\"\n    Esta función suma dos",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 29610,
+          "n_ctx": 2048,
+          "prompt_tokens": 239,
+          "tokens_per_second": 2.1614319486659914
+        }
+      },
+      "text": " Para sumar dos números en Python, puedes crear una función simple llamada `sumar`. Aquí hay un ejemplo de cómo podría ser:\n\n```python\ndef sumar(num1, num2):\n    \"\"\"\n    Esta función suma dos",
+      "elapsed_ms": 29612,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": false,
+      "markers_ok": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Color del cielo y dispersión de la luz",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 12,
+          "elapsed_ms": 10456,
+          "n_ctx": 2048,
+          "prompt_tokens": 115,
+          "tokens_per_second": 1.1476664116296864
+        }
+      },
+      "text": "Color del cielo y dispersión de la luz",
+      "elapsed_ms": 10458,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 24,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": " Paso 1: Abrir el archivo de texto\n- Utiliza un editor de texto como Notepad++, Sublime Text o Visual Studio Code para abrir el archivo.\n\nPaso 2: Revisar el archivo de texto\n- Lee",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 64,
+          "elapsed_ms": 15063,
+          "n_ctx": 2048,
+          "prompt_tokens": 46,
+          "tokens_per_second": 4.2488216158799705
+        }
+      },
+      "text": " Paso 1: Abrir el archivo de texto\n- Utiliza un editor de texto como Notepad++, Sublime Text o Visual Studio Code para abrir el archivo.\n\nPaso 2: Revisar el archivo de texto\n- Lee",
+      "elapsed_ms": 15064,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": false,
+      "format_markers": [],
+      "requested_max_tokens": 64,
+      "eog_suspected": false,
+      "markers_ok": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 7934240,
+  "status": "ok"
+}

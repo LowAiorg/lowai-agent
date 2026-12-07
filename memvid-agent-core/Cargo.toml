@@ -1,0 +1,51 @@
+[package]
+name = "aten-ia"
+version = "0.3.12"
+edition = "2024"
+rust-version = "1.89"
+authors = ["Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>"]
+description = "Agente de IA local con memoria persistente, RAG y API compatible con OpenAI"
+license = "Apache-2.0"
+readme = "../README.md"
+repository = "https://github.com/lordpietre/aten-ia"
+keywords = ["llm", "llama-cpp", "rag", "cli", "local-ai"]
+categories = ["command-line-utilities", "science"]
+
+[lib]
+name = "memvid_agent_core"
+
+[features]
+default = ["epub-support"]
+epub-support = ["dep:epub"]
+
+[dependencies]
+memvid-core = "2.0.139"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+sha2 = "0.10"
+ureq = { version = "3", features = ["rustls"] }
+indicatif = "0.17"
+colored = "3"
+libc = "0.2"
+dotenvy = "0.15"
+regex = "1"
+pdf-extract = "0.12"
+epub = { version = "2", optional = true }
+feed-rs = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[build-dependencies]
+cmake = "0.1"
+bindgen = "0.70"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

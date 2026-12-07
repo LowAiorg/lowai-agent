@@ -1,0 +1,7 @@
+{
+  "utc": "2026-12-06T04:37:03.251444+00:00",
+  "test": "gemma3-cuda-turbo3-entrada-larga",
+  "compute_apps": "613989, /home/x/proyectos/aten-ia/JULIA/.build/target-cuda-50/release/julia-backend, 3290",
+  "device": "Quadro K2200, 3974, 61, 100",
+  "nota": "Instantánea durante la inferencia, no mide las capas efectivamente descargadas."
+}
