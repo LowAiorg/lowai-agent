@@ -304,7 +304,7 @@ El `.deb` de `dist/sdd-modelos-final/` se reconstruyó en esta sesión con los
 backends genérico, AVX2 y CUDA y se reinstaló en este equipo. Incluye el SDD, el
 plan, el manifiesto y el informe de integración con hashes coincidentes; su smoke
 con el ejecutable del sistema y Gemma 3 está en §7. El SHA-256 vigente figura en
-`julia-voz_0.1.0_amd64.deb.sha256` junto al paquete. Esto no certifica los 21
+`julia-voz_0.1.1_amd64.deb.sha256` junto al paquete. Esto no certifica los 21
 modelos ni sustituye las pruebas en otras instalaciones. Los nuevos pasos de CI
 no se han ejecutado en GitHub ni Gitea desde esta sesión.
 
@@ -332,7 +332,9 @@ la estructura de los workflows se comprueba de forma textual. Los workflows de
 verificación de GitHub y Gitea (`verify.yml`) ejecutan `scripts/ci/verify.sh`,
 que incluye `check-docs.sh` y `check_sdd.py --strict-sources`, de modo que el
 paquete no se publica si falla el catálogo, la evidencia o la propia
-documentación, ni si el código cambió sin regenerar la evidencia. `crear-deb.sh` comprueba además que el `.deb` contiene el SDD, el
+documentación, ni si el código cambió sin regenerar la evidencia. Los workflows
+de empaquetado (`package.yml`) compilan los backends CPU, preparan Vosk y
+generan el `.deb`; GitHub lo adjunta además a la release de cada tag `v*`. `crear-deb.sh` comprueba además que el `.deb` contiene el SDD, el
 plan, el manifiesto, el informe de integración, `julia-benchmark`, `julia-smoke`
 y `julia.py`.
 `scripts/ci/check_deb_sdd.py` verifica sin `sudo` el SHA-256, la extracción, los

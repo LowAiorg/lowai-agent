@@ -176,4 +176,4 @@ note: consider initializing the variable with `config::Config { data_dir: root.j
    = note: `#[warn(clippy::field_reassign_with_default)]` on by default
 
 warning: `aten-ia` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p aten-ia -- ` to apply 8 suggestions)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s

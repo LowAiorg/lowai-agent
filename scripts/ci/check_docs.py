@@ -66,6 +66,14 @@ WORKFLOWS = {
     ],
     ".github/workflows/verify.yml": ["scripts/ci/verify.sh"],
     ".gitea/workflows/verify.yml": ["scripts/ci/verify.sh"],
+    ".github/workflows/package.yml": [
+        "compilar-portable.sh", "preparar-voz.sh", "crear-deb.sh",
+        "check_deb_sdd.py", "upload-artifact", "softprops/action-gh-release",
+    ],
+    ".gitea/workflows/package.yml": [
+        "compilar-portable.sh", "preparar-voz.sh", "crear-deb.sh",
+        "check_deb_sdd.py", "upload-artifact",
+    ],
 }
 
 PACKAGING_SCRIPTS = [

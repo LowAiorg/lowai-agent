@@ -14,7 +14,16 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DEB = ROOT / "dist/sdd-modelos-final/julia-voz_0.1.0_amd64.deb"
+
+
+def default_deb():
+    candidates = sorted((ROOT / "dist").glob("julia-voz_*_amd64.deb"))
+    if candidates:
+        return candidates[-1]
+    return ROOT / "dist/sdd-modelos-final/julia-voz_0.1.1_amd64.deb"
+
+
+DEFAULT_DEB = default_deb()
 
 REQUIRED = [
     "usr/share/doc/julia-voz/docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md",

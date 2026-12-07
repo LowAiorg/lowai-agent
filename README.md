@@ -122,7 +122,7 @@ La interfaz nunca ejecuta directamente texto generado por el modelo. El agente p
 > El paquete se llama `julia-voz` para no colisionar con el paquete `julia` del lenguaje de programación. La aplicación, el lanzador visible y toda la interfaz se llaman **JULIA**.
 
 ```bash
-sudo apt install ./julia-voz_0.1.0_amd64.deb
+sudo apt install ./julia-voz_0.1.1_amd64.deb
 ```
 
 `apt` resuelve e instala automáticamente las dependencias declaradas por el paquete. No hace falta instalar Python, Vosk, Rust, WebKit ni Git por separado.
@@ -167,7 +167,7 @@ El `.deb` se puede instalar en una imagen `ubuntu:24.04`:
 
 ```bash
 docker run --rm -it \
-  -v "$PWD/julia-voz_0.1.0_amd64.deb:/tmp/julia.deb:ro" \
+  -v "$PWD/julia-voz_0.1.1_amd64.deb:/tmp/julia.deb:ro" \
   -v julia-data:/root/.local/share/julia \
   ubuntu:24.04
 ```
@@ -508,6 +508,7 @@ julia/
 ├── LICENSE                       Apache-2.0
 ├── .github/workflows/ci.yml      CI del repositorio: motor y pruebas JULIA
 ├── .github/workflows/verify.yml  Suite completa y SDD con --strict-sources
+├── .github/workflows/package.yml Empaquetado .deb en tags v*
 ├── rust-toolchain.toml           Rust 1.100.0
 ├── Cargo.toml                    crate julia-backend
 ├── Cargo.lock
@@ -765,9 +766,12 @@ Las pruebas con GGUF necesitan `JULIA_TEST_BACKEND` y `JULIA_TEST_MODEL` y no se
 activan en esa tarea. El workflow de verificación (`verify.yml`) ejecuta
 `scripts/ci/verify.sh`, que valida la integridad de las evidencias, la matriz de
 modelos, la trazabilidad RF-01…RF-11 y los enlaces del SDD con
-`check_sdd.py --strict-sources`. La matriz real de 21 modelos, CUDA y la
-instalación limpia del `.deb` siguen pendientes de automatización. El paquete de
-escritorio se genera con `crear-deb.sh` tras compilar los backends. La
+`check_sdd.py --strict-sources`. El workflow de empaquetado (`package.yml`)
+compila los backends CPU generic y AVX2, prepara Vosk, genera el `.deb`, lo
+valida con `check_deb_sdd.py` y lo sube como artefacto; en GitHub también lo
+adjunta a la release cuando se empuja un tag `v*`. La matriz real de 21 modelos,
+CUDA y la instalación limpia del `.deb` siguen pendientes de automatización. El
+paquete de escritorio se genera con `crear-deb.sh` tras compilar los backends. La
 modificación de CI debe confirmarse con una ejecución remota.
 
 ---

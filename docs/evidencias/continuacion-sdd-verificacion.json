@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-07T00:50:40.860256+00:00",
+  "created_at": "2026-12-07T00:59:40.281321+00:00",
   "platform": "Linux-7.3.7-x64v3-xanmod1-x86_64-with-glibc2.39",
-  "base_commit": "6cfe54ae429914d82c4f1ebe43b8cd697d3a732b",
+  "base_commit": "cf42feac0ea2a8be04efa2ca6532fbc5961899d8",
   "environment": {
     "LLAMA_LOCAL_LIBS": "/home/x/JULIA/.build/libs-avx2"
   },
@@ -17,9 +17,9 @@
         "--test-threads=1"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 217.37,
+      "elapsed_seconds": 191.491,
       "log": "continuacion-sdd/motor-tests.log",
-      "log_sha256": "9c98068697fb2cfcdee4bd00b6e1b9e75a5e732d17668a5b674812abe096e944",
+      "log_sha256": "063a8fb75154dc6e13e02f4805c7350da9062c7931d887ef6c13e9f845ad79a7",
       "test_results": [
         {
           "status": "ok",
@@ -88,9 +88,9 @@
         "--test-threads=1"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.845,
+      "elapsed_seconds": 2.904,
       "log": "continuacion-sdd/julia-tests.log",
-      "log_sha256": "1b5dfa1f81eef0dba83b5aa7448119a9b487f5dd186ddf22041bcc7bbce8c81f",
+      "log_sha256": "cf63b0b484ac7b696f92ec68ecff9ad399f9ca4bc78acc5f05a1c8943484b8b7",
       "test_results": [
         {
           "status": "ok",
@@ -113,9 +113,9 @@
         "-v"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 1.785,
+      "elapsed_seconds": 1.902,
       "log": "continuacion-sdd/python-tests.log",
-      "log_sha256": "ec8452a8431a2c110eb01f677102b01031fccd72639d850737f73b7e13a457b3",
+      "log_sha256": "14ece831b54d0bcb110a489850a8c557eed526580725c66f95c4097313682836",
       "tests_run": 118,
       "skipped": 2
     },
@@ -130,7 +130,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.258,
+      "elapsed_seconds": 0.283,
       "log": "continuacion-sdd/motor-fmt.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -146,7 +146,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.313,
+      "elapsed_seconds": 0.344,
       "log": "continuacion-sdd/julia-fmt.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -161,9 +161,9 @@
         "--lib"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.28,
+      "elapsed_seconds": 0.301,
       "log": "continuacion-sdd/motor-clippy.log",
-      "log_sha256": "a7ea8b5e256d3a529244aaf8c6521021d093e6f4f5cb73d2c3d9002c4e3051e7",
+      "log_sha256": "3882be674d9cf5d394bfa052aa70d158bf574e5b7e2eb7926f79b789d60e74f4",
       "test_results": []
     },
     {
@@ -175,7 +175,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.016,
+      "elapsed_seconds": 0.015,
       "log": "continuacion-sdd/diff-check.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -201,8 +201,8 @@
     "crear-deb.sh": "12932fa8bf18a5782a765e302b6ca30a2a5db9709d1d5cb277c09bdcdb6c24c8",
     "rust-toolchain.toml": "225350bd2d520f72e572834fd2615b1237ffe6eaf7b0f1fe59097444ae91f1cc",
     "scripts/ci/check_sdd.py": "5ed876727f64aa83945ca3ec6e179b3ec7bc99215390e016d5cd53909e8bc5ae",
-    "scripts/ci/check_docs.py": "384ed9c1914a94623d894b9d93b155306311b42ebda4fc731be8f528972aca2c",
-    "scripts/ci/check_deb_sdd.py": "7b14de9ad1b005552044eb5aca9a14cc59e3b0119b6d577b1f5b80a17e8e67c1",
+    "scripts/ci/check_docs.py": "5803796c59a0ce91884b20bdd3cda53ce895b7bfb57f2f892b9b107f576d3063",
+    "scripts/ci/check_deb_sdd.py": "b811c77fb4408266329962445040ecbbf8c1c9e8f7bc2bcceb3830242325cd04",
     "scripts/ci/check_catalog_hf.py": "57a6be8437ea79e1f0428a2425ef939f8df7f3a0802572865067230e892347b9",
     "scripts/ci/check_local_models.py": "6acaf89aef4c6e23812fce735d8ba0c9bb5d3bd37bf2d65fe573224cedf1e823",
     "scripts/ci/storage_failures.py": "db332e4c93f1a414b34769b858b64bb18573f9fae5c25bf5315662441aa615fd",
@@ -213,7 +213,9 @@
     ".github/workflows/ci.yml": "a7e4c03d08cb5e80bc92455dc64ea8ed33752d13345c5b7c889781e4ff12c808",
     ".gitea/workflows/ci.yml": "6229af8d4c71e98b1e52bfe28d62edee599c96b3d22567df8a44e9d84bce07aa",
     ".github/workflows/verify.yml": "fa415efea84a275e9b1e891c276e0792493ea5fa107c08551092e1cab89c8333",
-    ".gitea/workflows/verify.yml": "6e957cc97a4e6ef9559374b2d8d302c17a48f0b8143ef26b455bb0846c81f449"
+    ".gitea/workflows/verify.yml": "6e957cc97a4e6ef9559374b2d8d302c17a48f0b8143ef26b455bb0846c81f449",
+    ".github/workflows/package.yml": "37d2958fbc1764a4ff0e776a189c01e6c8abc006952f8f9ae941045c95213ca8",
+    ".gitea/workflows/package.yml": "47b50b90d7006db3e3ed345dba3384c5948fb5fca00650f820f283b951e8950f"
   },
   "passed": true
 }

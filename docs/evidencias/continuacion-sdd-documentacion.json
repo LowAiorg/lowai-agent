@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-07T00:50:41.680150+00:00",
+  "created_at": "2026-12-07T00:59:41.045397+00:00",
   "platform": "Linux-7.3.7-x64v3-xanmod1-x86_64-with-glibc2.39",
   "status": "passed",
   "checks": [
@@ -26,12 +26,12 @@
     {
       "name": "workflow_structure",
       "passed": true,
-      "output": "  ok    .github/workflows/ci.yml: YAML válido; .gitea/workflows/ci.yml: YAML válido; .github/workflows/verify.yml: YAML válido; .gitea/workflows/verify.yml: YAML válido\n"
+      "output": "  ok    .github/workflows/ci.yml: YAML válido; .gitea/workflows/ci.yml: YAML válido; .github/workflows/verify.yml: YAML válido; .gitea/workflows/verify.yml: YAML válido; .github/workflows/package.yml: YAML válido; .gitea/workflows/package.yml: YAML válido\n"
     },
     {
       "name": "evidence_hashes",
       "passed": true,
-      "output": "  ok    7 logs íntegros, 21 modelos validados, 21 licencias contrastadas y 21 documentadas, 21 archivos locales verificados, 3 casos de almacenamiento, 18 evidencias T3, 59 archivos de evidencia y 32 fuentes con hash; 10 casos de integración y 9 fallos inyectados rechazados; smoke de Gemma 3 coherente\n"
+      "output": "  ok    7 logs íntegros, 21 modelos validados, 21 licencias contrastadas y 21 documentadas, 21 archivos locales verificados, 3 casos de almacenamiento, 18 evidencias T3, 59 archivos de evidencia y 34 fuentes con hash; 10 casos de integración y 9 fallos inyectados rechazados; smoke de Gemma 3 coherente\n"
     },
     {
       "name": "packaging_syntax_and_diff",
@@ -41,19 +41,19 @@
   ],
   "scope": "Archivos requeridos, enlaces locales, configuración de ejemplo, secretos en archivos versionados, parseo YAML y pasos JULIA, integridad de evidencias SDD, smoke coherente con el catálogo y sintaxis de empaquetado. No es una ejecución remota de CI ni una auditoría de secretos.",
   "source_sha256": {
-    "README.md": "62f9be48dfce95a95e090abf1634b22c7bdb0429177461e34132e58cc66e62b3",
-    "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md": "305ab86f4653be5f668334069461a09526620fdf3573105091d0f62ca5e13e70",
+    "README.md": "23a52e0831f83157d24f8506dec951521f7d07ca325cc1fe85f0827f26f928b4",
+    "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md": "ff099e334d21389ac22e249bb1d647e3abcd1f065f952db8af016fb4a5cafe53",
     "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md": "bd00f11ad9665e36416bdfbae038e0c5ba6c1582b3f7b519bfbd0fecefdb50d5",
     "docs/LICENCIAS-MODELOS.md": "84cc7bac1490a657a6e0d9f2e45273272a2596906aa5b6d8a4ae75bc5aebeaa6",
-    "scripts/ci/check_docs.py": "384ed9c1914a94623d894b9d93b155306311b42ebda4fc731be8f528972aca2c",
+    "scripts/ci/check_docs.py": "5803796c59a0ce91884b20bdd3cda53ce895b7bfb57f2f892b9b107f576d3063",
     "scripts/ci/check_sdd.py": "5ed876727f64aa83945ca3ec6e179b3ec7bc99215390e016d5cd53909e8bc5ae",
-    "scripts/ci/check_deb_sdd.py": "7b14de9ad1b005552044eb5aca9a14cc59e3b0119b6d577b1f5b80a17e8e67c1",
+    "scripts/ci/check_deb_sdd.py": "b811c77fb4408266329962445040ecbbf8c1c9e8f7bc2bcceb3830242325cd04",
     "scripts/ci/check_catalog_hf.py": "57a6be8437ea79e1f0428a2425ef939f8df7f3a0802572865067230e892347b9",
     "scripts/ci/check_local_models.py": "6acaf89aef4c6e23812fce735d8ba0c9bb5d3bd37bf2d65fe573224cedf1e823",
     "scripts/ci/storage_failures.py": "db332e4c93f1a414b34769b858b64bb18573f9fae5c25bf5315662441aa615fd",
     "scripts/ci/download_catalog_model.py": "28e11181c1099f354cc8497c20eab550b0f9a2aff46d2e94ef733b0aa3bfda5f",
     "scripts/ci/run_model_smoke.py": "cc100e5a63de18453805fa99c8a0e28013d943aa61391cb1a686b47890418808",
-    "scripts/ci/record_julia_evidence.py": "47be7e8b7c4ba3a1a2c5ca5149dd334b55218b1eea721c580a8874c7ff0cb558",
+    "scripts/ci/record_julia_evidence.py": "b16abdea68c1712052a1c5c5edcf20265c42dd01188738f09aacd7c786a30ea6",
     "scripts/ci/check-docs.sh": "b54efb1c89455181e58619dbcdb710e40139583b9ac096aa47f06b306c5633c6",
     "crear-deb.sh": "12932fa8bf18a5782a765e302b6ca30a2a5db9709d1d5cb277c09bdcdb6c24c8"
   }

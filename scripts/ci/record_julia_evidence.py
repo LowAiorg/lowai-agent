@@ -58,6 +58,8 @@ SOURCES = [
     ".gitea/workflows/ci.yml",
     ".github/workflows/verify.yml",
     ".gitea/workflows/verify.yml",
+    ".github/workflows/package.yml",
+    ".gitea/workflows/package.yml",
 ]
 
 

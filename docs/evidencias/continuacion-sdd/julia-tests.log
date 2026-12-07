@@ -5,7 +5,8 @@ test tests::detects_text_and_files_without_matching_common_c ... ok
 test tests::migrates_old_catalog_defaults_but_respects_manual_and_custom_models ... ok
 test tests::project_skips_hidden_build_trees_and_symlinks ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
 
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
-     Running unittests src/main.rs (target/debug/build/julia-backend/02982b9e5da0b647/out/julia_backend-02982b9e5da0b647)
+   Compiling julia-backend v0.1.1 (/home/x/JULIA)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.07s
+     Running unittests src/main.rs (target/debug/build/julia-backend/f3abc86868367e1c/out/julia_backend-f3abc86868367e1c)
