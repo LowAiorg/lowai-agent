@@ -41,15 +41,26 @@ REQUIRED = [
     "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md",
     "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md",
     "docs/LICENCIAS-MODELOS.md",
+    "docs/README.md",
+    "docs/GUIA-USUARIO.md",
+    "docs/ARQUITECTURA.md",
+    "docs/DESARROLLO.md",
+    "docs/CONTEXTO-MODELO.md",
     "scripts/ci/check_sdd.py",
     "scripts/ci/check_deb_sdd.py",
     "scripts/ci/record_julia_evidence.py",
     "scripts/ci/verify.sh",
     "scripts/ci/check-docs.sh",
+    "scripts/export-context.sh",
 ]
 
 DOC_FILES = [
     "README.md",
+    "docs/README.md",
+    "docs/GUIA-USUARIO.md",
+    "docs/ARQUITECTURA.md",
+    "docs/DESARROLLO.md",
+    "docs/CONTEXTO-MODELO.md",
     "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md",
     "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md",
     "docs/LICENCIAS-MODELOS.md",
@@ -85,6 +96,7 @@ PACKAGING_SCRIPTS = [
     "iniciar.sh",
     "instalar.sh",
     "preparar-voz.sh",
+    "scripts/export-context.sh",
 ]
 
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")

@@ -131,6 +131,11 @@ def load_module(name, path):
 
 DOC_SOURCES = [
     "README.md",
+    "docs/README.md",
+    "docs/GUIA-USUARIO.md",
+    "docs/ARQUITECTURA.md",
+    "docs/DESARROLLO.md",
+    "docs/CONTEXTO-MODELO.md",
     "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md",
     "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md",
     "docs/LICENCIAS-MODELOS.md",
@@ -144,7 +149,10 @@ DOC_SOURCES = [
     "scripts/ci/run_model_smoke.py",
     "scripts/ci/record_julia_evidence.py",
     "scripts/ci/check-docs.sh",
+    "scripts/ci/verify.sh",
+    "scripts/export-context.sh",
     "crear-deb.sh",
+    "descargar-modelo.sh",
 ]
 
 

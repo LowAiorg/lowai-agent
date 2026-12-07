@@ -3,10 +3,10 @@ set -euo pipefail
 julia_home="${JULIA_HOME:-$HOME/.local/share/julia}"
 model_dir="$julia_home/models"
 mkdir -p "$model_dir"
-model="$model_dir/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+model="$model_dir/qwen2.5-0.5b-instruct-q4_k_m.gguf"
 [[ -f "$model" ]] && exit 0
-curl -fL --retry 5 -C - -o "$model.part" 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf'
-if ! printf '%s  %s\n' 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e "$model.part" | sha256sum -c -; then
+curl -fL --retry 5 -C - -o "$model.part" 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf'
+if ! printf '%s  %s\n' 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db "$model.part" | sha256sum -c -; then
   rm -f "$model.part"
   echo 'El modelo descargado no coincide con el SHA-256 esperado; se ha borrado el parcial.' >&2
   exit 1

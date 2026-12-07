@@ -75,6 +75,7 @@ test_agent_mode_forces_planner_even_for_fast_queries (test_ui.FlowTests.test_age
 test_agent_task_waits_for_model_and_starts_after_ready (test_ui.FlowTests.test_agent_task_waits_for_model_and_starts_after_ready) ... ok
 test_answer_and_ready_update_metrics (test_ui.FlowTests.test_answer_and_ready_update_metrics) ... ok
 test_apply_backend_mode_rejects_missing_cuda (test_ui.FlowTests.test_apply_backend_mode_rejects_missing_cuda) ... ok
+test_apply_backend_mode_rejects_missing_cuda_libraries (test_ui.FlowTests.test_apply_backend_mode_rejects_missing_cuda_libraries) ... ok
 test_apply_backend_mode_restarts_with_cuda (test_ui.FlowTests.test_apply_backend_mode_restarts_with_cuda) ... ok
 test_backend_exit_clears_pending_without_losing_message (test_ui.FlowTests.test_backend_exit_clears_pending_without_losing_message) ... ok
 test_backend_mode_roundtrip (test_ui.FlowTests.test_backend_mode_roundtrip) ... ok
@@ -82,6 +83,7 @@ test_backend_respects_cuda_layer_override_and_forces_cpu (test_ui.FlowTests.test
 test_chat_history_excludes_current_message_by_id (test_ui.FlowTests.test_chat_history_excludes_current_message_by_id) ... ok
 test_chat_history_is_bounded (test_ui.FlowTests.test_chat_history_is_bounded) ... ok
 test_choose_backend_falls_back_to_cpu_without_nvidia (test_ui.FlowTests.test_choose_backend_falls_back_to_cpu_without_nvidia) ... ok
+test_choose_backend_rejects_missing_cuda_libraries (test_ui.FlowTests.test_choose_backend_rejects_missing_cuda_libraries) ... ok
 test_choose_backend_uses_cuda_when_available (test_ui.FlowTests.test_choose_backend_uses_cuda_when_available) ... ok
 test_coding_request_uses_code_mode (test_ui.FlowTests.test_coding_request_uses_code_mode) ... ok
 test_coding_request_waits_for_model (test_ui.FlowTests.test_coding_request_waits_for_model) ... ok
@@ -127,6 +129,6 @@ test_save_preserves_identity_and_unrelated_settings (test_ui.InferenceSettingsTe
 test_saved_settings_reach_backend_with_environment_precedence (test_ui.InferenceSettingsTests.test_saved_settings_reach_backend_with_environment_precedence) ... ok
 
 ----------------------------------------------------------------------
-Ran 127 tests in 2.058s
+Ran 129 tests in 1.499s
 
 OK (skipped=2)

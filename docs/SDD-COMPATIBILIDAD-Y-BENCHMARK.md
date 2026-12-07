@@ -1,5 +1,7 @@
 # SDD: compatibilidad de modelos y benchmark de JULIA
 
+Documentación relacionada: [README](../README.md) · [Guía de usuario](GUIA-USUARIO.md) · [Arquitectura](ARQUITECTURA.md) · [Desarrollo](DESARROLLO.md) · [Contexto para modelos](CONTEXTO-MODELO.md)
+
 **Fecha:** 6 de diciembre de 2026  
 **Producto:** JULIA de escritorio y su biblioteca interna `memvid-agent-core`  
 **Estado:** segunda iteración: descargas unificadas y pruebas de fallos/concurrencia; la certificación de los 21 modelos sigue pendiente  
@@ -304,7 +306,7 @@ El `.deb` de `dist/sdd-modelos-final/` se reconstruyó en esta sesión con los
 backends genérico, AVX2 y CUDA y se reinstaló en este equipo. Incluye el SDD, el
 plan, el manifiesto y el informe de integración con hashes coincidentes; su smoke
 con el ejecutable del sistema y Gemma 3 está en §7. El SHA-256 vigente figura en
-`julia-voz_0.1.3_amd64.deb.sha256` junto al paquete. Las bibliotecas CUDA se
+`julia-voz_0.1.4_amd64.deb.sha256` junto al paquete. Las bibliotecas CUDA se
 declaran como `Suggests`; si JULIA detecta NVIDIA y faltan, ofrece instalarlas
 con `pkexec` desde la interfaz. Esto no certifica los 21
 modelos ni sustituye las pruebas en otras instalaciones. Los nuevos pasos de CI

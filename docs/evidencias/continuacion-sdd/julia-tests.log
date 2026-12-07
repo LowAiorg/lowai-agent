@@ -7,6 +7,5 @@ test tests::project_skips_hidden_build_trees_and_symlinks ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
 
-   Compiling julia-backend v0.1.3 (/home/x/JULIA)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.16s
-     Running unittests src/main.rs (target/debug/build/julia-backend/80e59595ed40c276/out/julia_backend-80e59595ed40c276)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
+     Running unittests src/main.rs (target/debug/build/julia-backend/ee1e171b8636773c/out/julia_backend-ee1e171b8636773c)

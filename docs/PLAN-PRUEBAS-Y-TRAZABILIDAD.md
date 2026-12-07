@@ -1,5 +1,7 @@
 # Plan de pruebas, trazabilidad y aceptación del SDD
 
+Documentación relacionada: [README](../README.md) · [Guía de usuario](GUIA-USUARIO.md) · [Arquitectura](ARQUITECTURA.md) · [Desarrollo](DESARROLLO.md)
+
 **Fecha:** 6 de diciembre de 2026. **Referencia:**
 [SDD de compatibilidad y benchmark](SDD-COMPATIBILIDAD-Y-BENCHMARK.md).
 Este plan separa la validación del software de la certificación de un GGUF y de

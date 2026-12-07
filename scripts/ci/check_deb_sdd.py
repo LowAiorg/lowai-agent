@@ -20,7 +20,7 @@ def default_deb():
     candidates = sorted((ROOT / "dist").glob("julia-voz_*_amd64.deb"))
     if candidates:
         return candidates[-1]
-    return ROOT / "dist/sdd-modelos-final/julia-voz_0.1.3_amd64.deb"
+    return ROOT / "dist/sdd-modelos-final/julia-voz_0.1.4_amd64.deb"
 
 
 DEFAULT_DEB = default_deb()
