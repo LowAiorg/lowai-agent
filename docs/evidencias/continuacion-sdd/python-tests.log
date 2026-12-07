@@ -23,11 +23,13 @@ test_asks_for_a_project_when_none_is_selected (test_file_project_workflow.FilePr
 test_confines_writes_and_reads_to_the_project (test_file_project_workflow.FileProjectWorkflowTests.test_confines_writes_and_reads_to_the_project) ... ok
 test_creates_edits_reads_and_opens_a_file (test_file_project_workflow.FileProjectWorkflowTests.test_creates_edits_reads_and_opens_a_file) ... ok
 test_denied_confirmation_does_not_write (test_file_project_workflow.FileProjectWorkflowTests.test_denied_confirmation_does_not_write) ... ok
+test_deterministic_intents_execute_without_agent_loop (test_file_project_workflow.FileProjectWorkflowTests.test_deterministic_intents_execute_without_agent_loop) ... ok
 test_reads_and_searches_a_code_project (test_file_project_workflow.FileProjectWorkflowTests.test_reads_and_searches_a_code_project) ... ok
 test_learn_before_answer_and_index_project (test_integration.RealBackendTests.test_learn_before_answer_and_index_project) ... skipped 'Set JULIA_TEST_BACKEND and JULIA_TEST_MODEL'
 test_agent_tool_selection_and_intent (test_tools.ToolTests.test_agent_tool_selection_and_intent) ... ok
 test_coding_request_detection (test_tools.ToolTests.test_coding_request_detection) ... ok
 test_cpu_sample_excludes_guest_and_handles_malformed_data (test_tools.ToolTests.test_cpu_sample_excludes_guest_and_handles_malformed_data) ... ok
+test_deterministic_file_intents (test_tools.ToolTests.test_deterministic_file_intents) ... ok
 test_disk_unavailable_and_unknown_tool (test_tools.ToolTests.test_disk_unavailable_and_unknown_tool) ... ok
 test_download_url_local_server (test_tools.ToolTests.test_download_url_local_server) ... ok
 test_execute_dispatches_project_and_host_tools (test_tools.ToolTests.test_execute_dispatches_project_and_host_tools) ... ok
@@ -77,6 +79,9 @@ test_choose_backend_uses_cuda_when_available (test_ui.FlowTests.test_choose_back
 test_coding_request_uses_code_mode (test_ui.FlowTests.test_coding_request_uses_code_mode) ... ok
 test_coding_request_waits_for_model (test_ui.FlowTests.test_coding_request_waits_for_model) ... ok
 test_conversation_text_includes_every_message (test_ui.FlowTests.test_conversation_text_includes_every_message) ... ok
+test_deterministic_create_uses_project_write (test_ui.FlowTests.test_deterministic_create_uses_project_write) ... ok
+test_deterministic_list_uses_project_list (test_ui.FlowTests.test_deterministic_list_uses_project_list) ... ok
+test_deterministic_search_uses_project_search (test_ui.FlowTests.test_deterministic_search_uses_project_search) ... ok
 test_download_progress_and_cancel (test_ui.FlowTests.test_download_progress_and_cancel) ... ok
 test_explicit_file_read_wins_over_tool_keywords (test_ui.FlowTests.test_explicit_file_read_wins_over_tool_keywords) ... ok
 test_explicit_sandbox_request_uses_tool (test_ui.FlowTests.test_explicit_sandbox_request_uses_tool) ... ok
@@ -113,6 +118,6 @@ test_save_preserves_identity_and_unrelated_settings (test_ui.InferenceSettingsTe
 test_saved_settings_reach_backend_with_environment_precedence (test_ui.InferenceSettingsTests.test_saved_settings_reach_backend_with_environment_precedence) ... ok
 
 ----------------------------------------------------------------------
-Ran 113 tests in 1.499s
+Ran 118 tests in 1.512s
 
 OK (skipped=2)

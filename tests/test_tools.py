@@ -168,6 +168,29 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(tools.host_query('hora y temperatura del equipo'),
                          ['temperature', 'datetime'])
 
+    def test_deterministic_file_intents(self):
+        self.assertEqual(tools.write_request('crea el archivo notas.txt con el texto hola'),
+                         ('notas.txt', 'hola'))
+        self.assertEqual(tools.write_request('crea el archivo src/nuevo.py que contenga print(1)'),
+                         ('src/nuevo.py', 'print(1)'))
+        self.assertEqual(tools.write_request('escribe en el archivo notas.txt: hola mundo'),
+                         ('notas.txt', 'hola mundo'))
+        self.assertEqual(tools.write_request('guarda el texto hola en notas.txt'),
+                         ('notas.txt', 'hola'))
+        self.assertIsNone(tools.write_request('escribe una función en Python'))
+        self.assertIsNone(tools.write_request('crea un archivo con el texto hola'))
+        self.assertIsNone(tools.write_request('abre el archivo notas.txt con el editor'))
+        self.assertEqual(tools.list_request('lista los archivos de la carpeta src'), 'src')
+        self.assertEqual(tools.list_request('muéstrame la carpeta src'), 'src')
+        self.assertEqual(tools.list_request('qué hay en src'), 'src')
+        self.assertEqual(tools.list_request('lista los archivos del proyecto'), '.')
+        self.assertIsNone(tools.list_request('muéstrame el contenido de a.txt'))
+        self.assertIsNone(tools.list_request('lista los archivos y después crea x.txt'))
+        self.assertEqual(tools.grep_request('busca def saludo en los archivos del proyecto'),
+                         ('def saludo', '.'))
+        self.assertEqual(tools.grep_request("busca 'TODO' en la carpeta src"), ('TODO', 'src'))
+        self.assertIsNone(tools.grep_request('busca en internet python'))
+
     def test_download_url_local_server(self):
         import http.server
         import threading

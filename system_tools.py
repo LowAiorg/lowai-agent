@@ -397,6 +397,177 @@ def open_request(text):
     return candidate.strip() or None
 
 
+_FILE_SUFFIXES = {
+    'py', 'rs', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'c', 'h', 'cc', 'cpp',
+    'cxx', 'hpp', 'hh', 'java', 'go', 'php', 'cs', 'md', 'txt', 'toml', 'json',
+    'yaml', 'yml', 'sh', 'bash', 'zsh', 'html', 'css', 'scss', 'sql', 'rb',
+    'kt', 'kts', 'swift', 'ini', 'cfg', 'conf', 'xml', 'csv', 'log', 'bat',
+    'ps1', 'lua', 'pl', 'r', 'vue', 'svelte', 'make', 'mk',
+}
+_PATH_TOKEN = r'[^\s,;:]+'
+_MULTI_STEP = ('despues', 'luego', 'a continuacion', 'y crea', 'y escribe',
+               'y borra', 'y elimina', 'y ejecuta', 'y prueba', 'y corre',
+               'y lista', 'y busca')
+
+
+def _unquote(value):
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in '`"\'':
+        return value[1:-1]
+    return value
+
+
+def _looks_like_path(value):
+    value = _unquote(value)
+    if not value or value in ('.', '..'):
+        return False
+    if '/' in value or '\\' in value:
+        return True
+    return Path(value).suffix.lower().lstrip('.') in _FILE_SUFFIXES
+
+
+def _looks_like_dir(value):
+    value = _unquote(value)
+    if value == '.':
+        return True
+    if not value or value == '..':
+        return False
+    if '/' in value or '\\' in value:
+        return True
+    return ' ' not in value and '.' not in value
+
+
+def _clean_path(value):
+    value = _unquote(value)
+    value = re.sub(r'\s+(?:del|de\s+el)\s+proyecto\b.*$', '', value, flags=re.I)
+    value = re.sub(r'\s+(?:de\s+la|del)\s+(?:carpeta|directorio)\b.*$', '', value, flags=re.I)
+    return value.rstrip('.,;:!?').strip()
+
+
+def _multi_step(text):
+    folded = _fold(text)
+    return any(phrase in folded for phrase in _MULTI_STEP)
+
+
+_WRITE_VERBS = (
+    r"(?:crea|crear|créame|creame|haz|hazme|genera|generar|"
+    r"genérame|generame|escribe|escribir|escríbeme|escribeme|"
+    r"guarda|guardar|guárdame|guardame|añade|anade|añádeme|anademe)"
+)
+_GREP_VERBS = (
+    r"(?:busca|buscar|búscame|buscame|encuentra|encontrar|"
+    r"encuéntrame|encuentrame|grep)"
+)
+
+
+def write_request(text):
+    """Extract ``(path, content)`` from an explicit create/write request."""
+    value = str(text or '').strip()
+    if not value or _multi_step(value):
+        return None
+    if _has(_fold(value), ('sandbox',)):
+        return None
+    patterns = (
+        r'(?i)\b' + _WRITE_VERBS + r'\b[^\n]*?'
+        r'\b(?:archivo|fichero)\s+(?P<path>' + _PATH_TOKEN + r')\s+'
+        r'(?:con\s+(?:el\s+)?(?:texto|contenido)\s*:?|que\s+(?:contenga|diga)|contenido\s*:)\s*'
+        r'(?P<content>.+)$',
+        r'(?i)\b' + _WRITE_VERBS + r'\b\s+'
+        r'(?P<path>' + _PATH_TOKEN + r')\s+'
+        r'(?:con\s+(?:el\s+)?(?:texto|contenido)\s*:?|que\s+contenga)\s*'
+        r'(?P<content>.+)$',
+        r'(?i)\b(?:escribe|escribir|escríbeme|escribeme)\s+en\s+(?:el\s+)?(?:archivo\s+)?'
+        r'(?P<path>' + _PATH_TOKEN + r')\s*:\s*(?P<content>.+)$',
+        r'(?i)\b(?:guarda|guardar|guárdame|guardame|escribe|escribir)\s+'
+        r'(?:el\s+)?(?:texto|contenido)\s+'
+        r'(?P<content>.+?)\s+en\s+(?:el\s+)?(?:archivo\s+)?(?P<path>' + _PATH_TOKEN + r')\s*$',
+        r'(?i)\b' + _WRITE_VERBS + r'\b\s+'
+        r'(?P<path>' + _PATH_TOKEN + r')\s+con\s+(?P<content>.+)$',
+    )
+    for pattern in patterns:
+        match = re.search(pattern, value, re.S)
+        if not match:
+            continue
+        path = _clean_path(match.group('path'))
+        if not _looks_like_path(path):
+            continue
+        content = _unquote(match.group('content').strip())
+        if content:
+            return path, content
+    return None
+
+
+def list_request(text):
+    """Extract a folder path from an explicit list request."""
+    value = str(text or '').strip()
+    if not value or _multi_step(value):
+        return None
+    if _has(_fold(value), ('sandbox',)):
+        return None
+    folded = _fold(value)
+    if not re.search(r'\b(?:lista|listar|listame|muestra|mostrar|muestrame|contenido|que\s+hay)\b',
+                     folded):
+        return None
+    markers = ('carpeta', 'directorio', 'proyecto', 'archivos', 'ficheros', 'contenido')
+    if not (_has(folded, markers) or re.search(r'\bque\s+hay\b', folded)):
+        return None
+    patterns = (
+        r'(?i)\b(?:carpeta|directorio)\s+(?P<path>' + _PATH_TOKEN + r')'
+        r'(?:\s+(?:del|de\s+el)\s+proyecto)?\s*$',
+        r'(?i)\b(?:contenido|lista|listar|muestra|mostrar|enséñame|ensename)\b[^\n]*?'
+        r'\b(?:de|en|del)\s+(?:la\s+)?(?:carpeta|directorio)\s+(?P<path>' + _PATH_TOKEN + r')',
+        r'(?i)\b(?:qué|que)\s+hay\s+en\s+(?P<path>' + _PATH_TOKEN + r')\s*$',
+        r'(?i)\b(?:contenido|lista|listar|muestra|mostrar)\s+(?:de|del)\s+'
+        r'(?P<path>' + _PATH_TOKEN + r')\s*$',
+    )
+    explicit = False
+    for pattern in patterns:
+        match = re.search(pattern, value)
+        if not match:
+            continue
+        explicit = True
+        path = _clean_path(match.group('path'))
+        if path.lower() in ('proyecto', 'proyectos', 'archivos', 'ficheros'):
+            return '.'
+        if _looks_like_dir(path):
+            return path
+    return None if explicit else '.'
+
+
+def grep_request(text):
+    """Extract ``(pattern, path)`` from an explicit project search request."""
+    value = str(text or '').strip()
+    if not value or _multi_step(value):
+        return None
+    if _has(_fold(value), ('sandbox',)):
+        return None
+    folded = _fold(value)
+    if not re.search(r'\b(?:busca|buscar|buscame|encuentra|encontrar|encuentrame|grep)\b',
+                     folded):
+        return None
+    if (_has(folded, ('internet', 'google', 'online', 'navegador'))
+            or re.search(r'\ben\s+(?:la\s+)?web\b', folded)):
+        return None
+    match = re.search(
+        r'(?i)\b' + _GREP_VERBS + r'\s+'
+        r'(?P<pattern>.+?)\s+en\s+(?P<rest>.+)$', value)
+    if not match:
+        return None
+    pattern = _unquote(match.group('pattern').strip())
+    if not pattern:
+        return None
+    rest = match.group('rest').strip()
+    rest = re.sub(r'(?i)^(?:los\s+|las\s+)?(?:archivos|ficheros)\s+(?:de|del|en)\s+', '', rest)
+    rest = re.sub(r'(?i)^(?:el\s+)?(?:proyecto|proyectos)\b\s*', '', rest)
+    rest = re.sub(r'(?i)^(?:la\s+)?(?:carpeta|directorio)\b\s*', '', rest)
+    path = _clean_path(rest)
+    if not path or path.lower() in ('proyecto', 'proyectos', 'archivos', 'ficheros'):
+        path = '.'
+    if not (_looks_like_dir(path) or _looks_like_path(path)):
+        return None
+    return pattern, path
+
+
 MAP_NOISE = ('archivo', 'archivos', 'fichero', 'ficheros', 'carpeta', 'carpetas',
              'directorio', 'temperatura', 'memoria', 'ram', 'disco', 'almacenamiento',
              'cpu', 'procesador', 'red', 'ip', 'wifi', 'sistema', 'hora', 'fecha',

@@ -13,7 +13,6 @@ help: change this to
     |
 
 warning: `aten-ia` (build script) generated 1 warning
-   Compiling aten-ia v0.3.12 (/home/x/JULIA/memvid-agent-core)
 warning: this `if` statement can be collapsed
    --> src/finetune.rs:162:5
     |
@@ -177,4 +176,4 @@ note: consider initializing the variable with `config::Config { data_dir: root.j
    = note: `#[warn(clippy::field_reassign_with_default)]` on by default
 
 warning: `aten-ia` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p aten-ia -- ` to apply 8 suggestions)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.15s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s

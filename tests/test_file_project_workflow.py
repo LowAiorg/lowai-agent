@@ -81,6 +81,19 @@ class FileProjectWorkflowTests(unittest.TestCase):
         self.assertTrue(opened.ok)
         self.assertEqual(captured, [['xdg-open', str((self.root / 'src/nuevo.py').resolve())]])
 
+    def test_deterministic_intents_execute_without_agent_loop(self):
+        path, content = tools.write_request('crea el archivo src/notas.txt con el texto hola')
+        self.assertEqual((path, content), ('src/notas.txt', 'hola'))
+        self.assertTrue(tools.execute('fs.write', {'path': path, 'content': content}, self.root).ok)
+        self.assertEqual((self.root / 'src/notas.txt').read_text(), 'hola')
+        folder = tools.list_request('lista los archivos de la carpeta src')
+        self.assertEqual(folder, 'src')
+        self.assertIn('app.py', tools.execute('fs.list', {'path': folder}, self.root).text)
+        pattern, where = tools.grep_request('busca def saludo en los archivos del proyecto')
+        self.assertEqual((pattern, where), ('def saludo', '.'))
+        self.assertIn('src/app.py:1',
+                      tools.execute('fs.grep', {'pattern': pattern, 'path': where}, self.root).text)
+
     def test_confines_writes_and_reads_to_the_project(self):
         self.assertFalse(tools.write_project_file(self.root, '../outside.txt', 'x').ok)
         self.assertFalse(tools.write_project_file(self.root, '/tmp/outside.txt', 'x').ok)

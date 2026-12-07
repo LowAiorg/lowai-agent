@@ -121,6 +121,25 @@ class FlowTests(unittest.TestCase):
         self.assertTrue(app.submit_text('abre el archivo a.txt con la aplicación'))
         app._request_open.assert_called_once_with('a.txt')
 
+    def test_deterministic_create_uses_project_write(self):
+        app = self.make_app()
+        app._request_project_write = Mock()
+        app.failed = True  # no depende del modelo
+        self.assertTrue(app.submit_text('crea el archivo notas.txt con el texto hola'))
+        app._request_project_write.assert_called_once_with('notas.txt', 'hola')
+
+    def test_deterministic_list_uses_project_list(self):
+        app = self.make_app()
+        app._request_project_list = Mock()
+        self.assertTrue(app.submit_text('lista los archivos de la carpeta src'))
+        app._request_project_list.assert_called_once_with('src')
+
+    def test_deterministic_search_uses_project_search(self):
+        app = self.make_app()
+        app._request_project_search = Mock()
+        self.assertTrue(app.submit_text('busca def saludo en los archivos del proyecto'))
+        app._request_project_search.assert_called_once_with('def saludo', '.')
+
     def test_explicit_sandbox_request_uses_tool(self):
         app = self.make_app()
         app._request_sandbox = Mock()

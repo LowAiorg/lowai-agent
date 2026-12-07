@@ -319,7 +319,14 @@ También puedes pedir:
 
 - «lee el archivo ruta/dentro/del/proyecto» — muestra hasta 256 KiB y 400 líneas.
 - «abre el archivo ruta con la aplicación» — abre con `xdg-open` tras confirmación.
+- «crea el archivo ruta con el texto …» — crea o sobrescribe tras confirmación.
+- «lista la carpeta ruta» o «qué hay en ruta» — lista el contenido de una carpeta.
+- «busca TEXTO en el proyecto» o «busca TEXTO en la carpeta ruta» — busca texto o regex.
 - «ejecuta las pruebas del proyecto» — detecta Cargo, `unittest` o npm y pide confirmación.
+
+Estas órdenes de una sola acción se resuelven sin pasar por el modelo. El modo
+agente queda para peticiones de varios pasos o ambiguas («lista los archivos,
+busca los TODO y resúmelo»).
 
 Las rutas quedan confinadas a la carpeta seleccionada. Se rechazan rutas absolutas, `..`, enlaces que salgan del proyecto, archivos binarios y nombres habituales de credenciales (`.env`, claves privadas, almacenes de certificados).
 
@@ -339,6 +346,9 @@ Se ejecutan sin pasar por el modelo y sin descargar nada:
 | `host.system` | Versión de Ubuntu, núcleo y arquitectura |
 | `host.datetime` | Fecha, hora y zona horaria local |
 | `fs.read` | Leer un archivo del proyecto |
+| `fs.write` | Crear o sobrescribir un archivo, con confirmación |
+| `fs.edit` | Reemplazar un texto exacto, con confirmación |
+| `fs.delete` | Eliminar un archivo, con confirmación |
 | `fs.list` | Listar una carpeta del proyecto |
 | `fs.glob` | Buscar archivos por patrón |
 | `fs.grep` | Buscar texto o regex dentro del proyecto |

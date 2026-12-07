@@ -1367,11 +1367,36 @@ class Julia:
         open_file = system_tools.open_request(text)
         map_place = system_tools.map_request(text)
         git_tool = system_tools.git_request(text)
+        write_file = system_tools.write_request(text)
+        list_dir = system_tools.list_request(text)
+        grep_search = system_tools.grep_request(text)
         code_request = (not agent_mode and not host_multi and not file_request
                         and not sandbox_code and not open_file and not map_place
-                        and not git_tool
+                        and not git_tool and not write_file and list_dir is None
+                        and grep_search is None
                         and system_tools.is_coding_request(text))
         if open_file:
+            host_multi = []
+            file_request = None
+            sandbox_code = None
+            tool = None
+            agent = False
+            code_request = False
+        elif write_file:
+            host_multi = []
+            file_request = None
+            sandbox_code = None
+            tool = None
+            agent = False
+            code_request = False
+        elif list_dir is not None:
+            host_multi = []
+            file_request = None
+            sandbox_code = None
+            tool = None
+            agent = False
+            code_request = False
+        elif grep_search is not None:
             host_multi = []
             file_request = None
             sandbox_code = None
@@ -1402,7 +1427,8 @@ class Julia:
             tool = None if file_request else system_tools.identify(text)
             agent = not (tool or file_request) and system_tools.needs_agent(text)
         local = bool(tool or file_request or host_multi or sandbox_code or open_file
-                     or map_place or git_tool)
+                     or map_place or git_tool or write_file or list_dir is not None
+                     or grep_search is not None)
         # Local tools can answer while the model is still downloading/loading.
         # A second chat request must wait so the pending message is not replaced.
         if self.busy and not (local and self.in_flight == 'chat' and not self.ready):
@@ -1421,6 +1447,15 @@ class Julia:
             return True
         if open_file:
             self._request_open(open_file)
+            return True
+        if write_file:
+            self._request_project_write(*write_file)
+            return True
+        if list_dir is not None:
+            self._request_project_list(list_dir)
+            return True
+        if grep_search is not None:
+            self._request_project_search(*grep_search)
             return True
         if sandbox_code:
             self._request_sandbox(sandbox_code)
@@ -1490,6 +1525,12 @@ class Julia:
             self._speak('He leído el archivo del proyecto.' if result.ok else 'No he podido leer el archivo del proyecto.')
         elif result.name == 'fs.open':
             self._speak('Archivo abierto.' if result.ok else 'No se pudo abrir el archivo.')
+        elif result.name == 'fs.write':
+            self._speak('Archivo escrito.' if result.ok else 'No se pudo escribir el archivo.')
+        elif result.name == 'fs.list':
+            self._speak('Listado completado.' if result.ok else 'No se pudo listar la carpeta.')
+        elif result.name == 'fs.grep':
+            self._speak('Búsqueda completada.' if result.ok else 'La búsqueda ha fallado.')
         elif result.name.startswith('git.'):
             self._speak('Consulta de Git completada.' if result.ok else 'Git ha devuelto un error.')
         elif result.name == 'sandbox.run':
@@ -1810,6 +1851,97 @@ class Julia:
             result = system_tools.open_project_path(project, path)
         except Exception as exc:
             result = system_tools.ToolResult('fs.open', 'Archivo abierto', str(exc), False)
+        GLib.idle_add(self._finish_tool, result)
+
+    def _request_project_write(self, path, content):
+        self.open_chat()
+        if not self.project_root:
+            self.project_root = self._select_project()
+        if not self.project_root:
+            self._append('error', 'No se seleccionó ningún proyecto; no se ha creado ningún archivo.')
+            self.set_status('Creación cancelada')
+            self._flush_pending()
+            return
+        detail = system_tools.preview('fs.write', {'path': path, 'content': content},
+                                      self.project_root)
+        dialog = Gtk.MessageDialog(parent=self.window, message_type=Gtk.MessageType.QUESTION,
+                                   buttons=Gtk.ButtonsType.NONE,
+                                   text='¿Crear o sobrescribir archivo?')
+        dialog.format_secondary_text(detail)
+        dialog.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Escribir', Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        response = dialog.run()
+        dialog.destroy()
+        if response != Gtk.ResponseType.OK:
+            self._append('tool', 'Creación de archivo cancelada.', tool='fs.write')
+            self.set_status('Creación cancelada')
+            self._flush_pending()
+            return
+        self.busy = True
+        self.in_flight = 'tool'
+        self.cancel_event = None
+        self._update_actions()
+        self.set_status('Escribiendo archivo…')
+        self.tool_thread = threading.Thread(target=self._run_project_write,
+                                            args=(self.project_root, path, content), daemon=True)
+        self.tool_thread.start()
+
+    def _run_project_write(self, project, path, content):
+        try:
+            result = system_tools.write_project_file(project, path, content)
+        except Exception as exc:
+            result = system_tools.ToolResult('fs.write', 'Archivo escrito', str(exc), False)
+        GLib.idle_add(self._finish_tool, result)
+
+    def _request_project_list(self, path):
+        self.open_chat()
+        if not self.project_root:
+            self.project_root = self._select_project()
+        if not self.project_root:
+            self._append('error', 'No se seleccionó ningún proyecto; no se ha listado ninguna carpeta.')
+            self.set_status('Listado cancelado')
+            self._flush_pending()
+            return
+        self.busy = True
+        self.in_flight = 'tool'
+        self.cancel_event = None
+        self._update_actions()
+        self.set_status('Listando la carpeta del proyecto…')
+        self.tool_thread = threading.Thread(target=self._run_project_list,
+                                            args=(self.project_root, path), daemon=True)
+        self.tool_thread.start()
+
+    def _run_project_list(self, project, path):
+        try:
+            result = system_tools.list_project(project, path)
+        except Exception as exc:
+            result = system_tools.ToolResult('fs.list', 'Listado', str(exc), False)
+        GLib.idle_add(self._finish_tool, result)
+
+    def _request_project_search(self, pattern, path):
+        self.open_chat()
+        if not self.project_root:
+            self.project_root = self._select_project()
+        if not self.project_root:
+            self._append('error', 'No se seleccionó ningún proyecto; no se ha buscado nada.')
+            self.set_status('Búsqueda cancelada')
+            self._flush_pending()
+            return
+        self.busy = True
+        self.in_flight = 'tool'
+        self.cancel_event = threading.Event()
+        self._update_actions()
+        self.set_status('Buscando en el proyecto…')
+        self.tool_thread = threading.Thread(target=self._run_project_search,
+                                            args=(self.project_root, pattern, path), daemon=True)
+        self.tool_thread.start()
+
+    def _run_project_search(self, project, pattern, path):
+        try:
+            result = system_tools.grep_project(project, pattern, path,
+                                               cancelled=self.cancel_event)
+        except Exception as exc:
+            result = system_tools.ToolResult('fs.grep', 'Búsqueda', str(exc), False)
         GLib.idle_add(self._finish_tool, result)
 
     def _request_sandbox(self, code):
