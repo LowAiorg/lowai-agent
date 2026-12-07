@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-12-06T22:56:29.214524+00:00",
-  "platform": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "created_at": "2026-12-07T00:31:22.109570+00:00",
+  "platform": "Linux-7.3.7-x64v3-xanmod1-x86_64-with-glibc2.39",
   "status": "passed",
   "checks": [
     {
@@ -26,7 +26,7 @@
     {
       "name": "workflow_structure",
       "passed": true,
-      "output": "  ok    .github/workflows/ci.yml: YAML válido; .gitea/workflows/ci.yml: YAML válido; .github/workflows/verify.yml: YAML válido; .gitea/workflows/verify.yml: YAML válido; .github/workflows/release.yml: YAML válido; .gitea/workflows/release.yml: YAML válido\n"
+      "output": "  ok    .github/workflows/ci.yml: YAML válido; .gitea/workflows/ci.yml: YAML válido; .github/workflows/verify.yml: YAML válido; .gitea/workflows/verify.yml: YAML válido\n"
     },
     {
       "name": "evidence_hashes",
@@ -41,21 +41,20 @@
   ],
   "scope": "Archivos requeridos, enlaces locales, configuración de ejemplo, secretos en archivos versionados, parseo YAML y pasos JULIA, integridad de evidencias SDD, smoke coherente con el catálogo y sintaxis de empaquetado. No es una ejecución remota de CI ni una auditoría de secretos.",
   "source_sha256": {
-    "SDD.md": "cbe31bdc500a9f8fdea086a9f2145aa226cfa44f775e0ffd4b2fed91d9e895db",
-    "JULIA/README.md": "8f12b99438a956bcf3c03121a269402d93c633c38333d952c91ce78b5e1cf6fe",
-    "JULIA/docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md": "148c132ddf48d77cc7c08ff0247a3b362bcb72ee447425b883c0af9b1a0cc44a",
-    "JULIA/docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md": "6404d562e4be2fdea3b27062ea601d931363cac27a33b824915907c73e89984e",
-    "JULIA/docs/LICENCIAS-MODELOS.md": "84cc7bac1490a657a6e0d9f2e45273272a2596906aa5b6d8a4ae75bc5aebeaa6",
-    "scripts/ci/check_docs.py": "960dc5e4c80f4b1f2755af35181849b490889cb0f16aab333833c5afe1d12c20",
-    "scripts/ci/check_sdd.py": "2737792d7e0ac2a06a0c4799dcb602a429dd2cb4e203ec7036f568aa6e87a4d7",
-    "scripts/ci/check_deb_sdd.py": "f7d3f871867b59ead870f3b92fed12479d9077d84f284ec7f03d974a6d65be34",
+    "README.md": "9bfcaa117e95e4b342044509792f64e30dae3a7826aa10e225287b33c9c34e64",
+    "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md": "305ab86f4653be5f668334069461a09526620fdf3573105091d0f62ca5e13e70",
+    "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md": "bd00f11ad9665e36416bdfbae038e0c5ba6c1582b3f7b519bfbd0fecefdb50d5",
+    "docs/LICENCIAS-MODELOS.md": "84cc7bac1490a657a6e0d9f2e45273272a2596906aa5b6d8a4ae75bc5aebeaa6",
+    "scripts/ci/check_docs.py": "384ed9c1914a94623d894b9d93b155306311b42ebda4fc731be8f528972aca2c",
+    "scripts/ci/check_sdd.py": "5ed876727f64aa83945ca3ec6e179b3ec7bc99215390e016d5cd53909e8bc5ae",
+    "scripts/ci/check_deb_sdd.py": "7b14de9ad1b005552044eb5aca9a14cc59e3b0119b6d577b1f5b80a17e8e67c1",
     "scripts/ci/check_catalog_hf.py": "57a6be8437ea79e1f0428a2425ef939f8df7f3a0802572865067230e892347b9",
     "scripts/ci/check_local_models.py": "6acaf89aef4c6e23812fce735d8ba0c9bb5d3bd37bf2d65fe573224cedf1e823",
-    "scripts/ci/storage_failures.py": "c8bb3bc03d4f061d7749dd5cfc41746c4f5bd654dd6f3f895e831bcc0a2a590e",
+    "scripts/ci/storage_failures.py": "db332e4c93f1a414b34769b858b64bb18573f9fae5c25bf5315662441aa615fd",
     "scripts/ci/download_catalog_model.py": "28e11181c1099f354cc8497c20eab550b0f9a2aff46d2e94ef733b0aa3bfda5f",
     "scripts/ci/run_model_smoke.py": "cc100e5a63de18453805fa99c8a0e28013d943aa61391cb1a686b47890418808",
-    "scripts/ci/record_julia_evidence.py": "26a518b46c40d177f6c9308c677446a72552d27c705a14ab4edb9fba6eaa4883",
-    "scripts/ci/check-docs.sh": "b5bb8fbff6611ac9f913cb09a36bafd201b4a6b0970c46fa950cc516bc878901",
-    "JULIA/crear-deb.sh": "fcec9a9378b34dc63c12c3b0f762820cd62c2f4aa5d7317cadf8fb16fb807f3f"
+    "scripts/ci/record_julia_evidence.py": "f3011760c8a1108984f9cd481a35349bd8316c024ee27ae2e11bc3d4c60b79c4",
+    "scripts/ci/check-docs.sh": "b54efb1c89455181e58619dbcdb710e40139583b9ac096aa47f06b306c5633c6",
+    "crear-deb.sh": "12932fa8bf18a5782a765e302b6ca30a2a5db9709d1d5cb277c09bdcdb6c24c8"
   }
 }

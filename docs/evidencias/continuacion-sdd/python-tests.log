@@ -107,6 +107,6 @@ test_save_preserves_identity_and_unrelated_settings (test_ui.InferenceSettingsTe
 test_saved_settings_reach_backend_with_environment_precedence (test_ui.InferenceSettingsTests.test_saved_settings_reach_backend_with_environment_precedence) ... ok
 
 ----------------------------------------------------------------------
-Ran 107 tests in 2.955s
+Ran 107 tests in 1.941s
 
 OK (skipped=2)

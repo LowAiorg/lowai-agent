@@ -179,15 +179,16 @@ Para cerrar una fila ejecutar, como mínimo:
 
 Las tareas nativas de [GitHub](../.github/workflows/ci.yml) y
 [Gitea](../.gitea/workflows/ci.yml) incluyen las pruebas Python de JULIA y los
-tests/formato de su backend. El motor conserva su suite completa. El job de
-documentación ejecuta `check_sdd.py` a través de `check_docs.py`, que valida el
+tests/formato de su backend. El motor conserva su suite completa. El workflow
+de verificación ejecuta `check_sdd.py` a través de `check_docs.py`, que valida el
 esquema del catálogo, los hashes de los logs, los casos de integración, la matriz
 de 21 modelos y la trazabilidad RF-01…RF-11 sin descargar pesos ni ejecutar
 inferencia. También ejecuta un auto-test con nueve fallos inyectados para
 comprobar que el validador no acepta evidencias inválidas. La configuración ha
 sido revisada localmente; una ejecución remota sigue pendiente.
-Los workflows de release ejecutan la misma comprobación en la compilación nativa
-antes de publicar el paquete, incluido `--strict-sources`. `scripts/ci/check_deb_sdd.py` verifica un `.deb` o,
+El workflow de verificación (`verify.yml`) ejecuta `scripts/ci/verify.sh`, que
+incluye la misma comprobación con `--strict-sources` antes de publicar.
+`scripts/ci/check_deb_sdd.py` verifica un `.deb` o,
 con `--installed`, la copia de `/usr`; `verify.sh` lo activa con `JULIA_DEB` o
 `JULIA_DEB_INSTALLED=1`. `check_sdd.py --strict-sources` falla si alguna fuente
 cambió desde el manifiesto; úsalo solo después de regenerar la evidencia. No se
@@ -199,9 +200,9 @@ se permite la compilación/descarga normal de llama.cpp):
 
 ```bash
 export LLAMA_LOCAL_LIBS="$PWD/.build/libs-avx2"
-cargo test --locked --manifest-path memvid-agent-core/Cargo.toml -- --test-threads=1
+(cd memvid-agent-core && cargo test --locked -- --test-threads=1)
 cargo test --locked --manifest-path Cargo.toml -- --test-threads=1
-(cd JULIA && /usr/bin/python3 -m unittest discover -s tests -v)
+/usr/bin/python3 -m unittest discover -s tests -v
 cargo +1.100.0 fmt --all --manifest-path memvid-agent-core/Cargo.toml -- --check
 cargo +1.100.0 fmt --all --manifest-path Cargo.toml -- --check
 cargo +1.100.0 clippy --locked --manifest-path memvid-agent-core/Cargo.toml --lib

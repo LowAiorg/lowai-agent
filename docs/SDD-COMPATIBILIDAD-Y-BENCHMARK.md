@@ -329,10 +329,10 @@ huérfana y T3 fallido. También comprueba el esquema del
 manifiesto y que cada archivo de evidencia esté referenciado por el SDD, el plan
 o un log del manifiesto. En CI se instala `python3-yaml`; si no está disponible,
 la estructura de los workflows se comprueba de forma textual. Los workflows de
-release de GitHub y Gitea ejecutan `check-docs.sh` y
-`check_sdd.py --strict-sources` en la compilación nativa, de modo que el paquete
-no se publica si falla el catálogo, la evidencia o la propia documentación, ni
-si el código cambió sin regenerar la evidencia. `crear-deb.sh` comprueba además que el `.deb` contiene el SDD, el
+verificación de GitHub y Gitea (`verify.yml`) ejecutan `scripts/ci/verify.sh`,
+que incluye `check-docs.sh` y `check_sdd.py --strict-sources`, de modo que el
+paquete no se publica si falla el catálogo, la evidencia o la propia
+documentación, ni si el código cambió sin regenerar la evidencia. `crear-deb.sh` comprueba además que el `.deb` contiene el SDD, el
 plan, el manifiesto, el informe de integración, `julia-benchmark`, `julia-smoke`
 y `julia.py`.
 `scripts/ci/check_deb_sdd.py` verifica sin `sudo` el SHA-256, la extracción, los

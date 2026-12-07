@@ -497,6 +497,7 @@ julia/
 ├── README.md                     este documento
 ├── LICENSE                       Apache-2.0
 ├── .github/workflows/ci.yml      CI del repositorio: motor y pruebas JULIA
+├── .github/workflows/verify.yml  Suite completa y SDD con --strict-sources
 ├── rust-toolchain.toml           Rust 1.100.0
 ├── Cargo.toml                    crate julia-backend
 ├── Cargo.lock
@@ -751,13 +752,13 @@ se instalan para poder importar la interfaz; las pruebas de flujo usan mocks y
 no equivalen a una sesión gráfica real.
 
 Las pruebas con GGUF necesitan `JULIA_TEST_BACKEND` y `JULIA_TEST_MODEL` y no se
-activan en esa tarea. El job de documentación valida además la integridad de las
-evidencias, la matriz de modelos, la trazabilidad RF-01…RF-11 y los enlaces del
-SDD. La matriz real de 21 modelos, CUDA y la instalación limpia
-del `.deb` siguen pendientes de automatización. Los workflows de release de este
-checkout corresponden a `aten-ia`: no publican automáticamente un paquete de
-JULIA. El paquete de escritorio se genera con `crear-deb.sh` tras compilar los
-backends. La modificación de CI debe confirmarse con una ejecución remota.
+activan en esa tarea. El workflow de verificación (`verify.yml`) ejecuta
+`scripts/ci/verify.sh`, que valida la integridad de las evidencias, la matriz de
+modelos, la trazabilidad RF-01…RF-11 y los enlaces del SDD con
+`check_sdd.py --strict-sources`. La matriz real de 21 modelos, CUDA y la
+instalación limpia del `.deb` siguen pendientes de automatización. El paquete de
+escritorio se genera con `crear-deb.sh` tras compilar los backends. La
+modificación de CI debe confirmarse con una ejecución remota.
 
 ---
 
@@ -766,9 +767,22 @@ backends. La modificación de CI debe confirmarse con una ejecución remota.
 Desde la raíz del proyecto:
 
 ```bash
+# Suite completa: backend, motor, Python, SDD y documentos
+./scripts/ci/verify.sh
+
+# Por separado
 python3 -m unittest discover -s tests
 cargo test --locked --manifest-path Cargo.toml
+
+# Validador SDD
+python3 scripts/ci/check_sdd.py
+python3 scripts/ci/check_sdd.py --strict-sources
+python3 scripts/ci/check_sdd.py --self-test
 ```
+
+El manifiesto y los logs de `docs/evidencias/` se regeneran con
+`python3 scripts/ci/record_julia_evidence.py`; `--strict-sources` falla si el
+código cambió desde la última evidencia.
 
 Desde `memvid-agent-core/`:
 

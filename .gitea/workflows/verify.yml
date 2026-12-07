@@ -1,0 +1,55 @@
+name: Verify
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: SDD, documentos y suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install system dependencies
+        run: |
+          apt-get update -y
+          apt-get install -y --no-install-recommends \
+            build-essential cmake libssl-dev clang libclang-dev \
+            python3 python3-yaml python3-gi gir1.2-gtk-3.0
+
+      - name: Install Rust 1.100.0
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.0
+          components: rustfmt, clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build llama.cpp static libs
+        working-directory: memvid-agent-core
+        run: |
+          cmake -B build -S llama-cpp-turboquant \
+            -DLLAMA_BUILD_TOOLS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_SERVER=OFF \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_CUDA=OFF \
+            -DGGML_METAL=OFF \
+            -DGGML_VULKAN=OFF \
+            -DGGML_NATIVE=OFF \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j"$(nproc)"
+          mkdir -p llama-libs
+          find build -name "*.a" -exec cp {} llama-libs/ \;
+
+      - name: Verify
+        env:
+          LLAMA_LOCAL_LIBS: ${{ github.workspace }}/memvid-agent-core/llama-libs
+        run: ./scripts/ci/verify.sh
