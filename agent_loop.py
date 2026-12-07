@@ -6,8 +6,8 @@ import system_tools
 
 MAX_STEPS = 4
 MAX_RESULT = 2000
-DIRECT_READ_TOOLS = {'fs.read', 'fs.list', 'fs.glob', 'fs.grep', 'web.fetch',
-                     'web.search', 'todo.read', 'host.temperature', 'host.memory',
+DIRECT_READ_TOOLS = {'fs.read', 'fs.list', 'fs.glob', 'fs.grep', 'fs.analyze', 'fs.count',
+                     'web.fetch', 'web.search', 'todo.read', 'host.temperature', 'host.memory',
                      'host.disk', 'host.cpu', 'host.network', 'host.system',
                      'host.datetime', 'git.status', 'git.diff', 'git.log', 'git.branch'}
 DIRECT_TOOLS = DIRECT_READ_TOOLS | {'sandbox.run', 'shell.run', 'fs.write',

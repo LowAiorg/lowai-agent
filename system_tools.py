@@ -568,6 +568,51 @@ def grep_request(text):
     return pattern, path
 
 
+_COUNT_PHRASES = (
+    'cuantos archivos', 'cuantos ficheros', 'cuantos elementos',
+    'numero de archivos', 'numero de ficheros', 'numero de elementos',
+    'contar archivos', 'contar ficheros', 'contar los archivos',
+    'cuenta archivos', 'cuenta los archivos', 'cuenta los ficheros',
+)
+_ANALYZE_VERBS = ('analiza', 'analizar', 'analisis', 'resumen', 'resume',
+                  'inspecciona', 'inspeccionar')
+_ABS_PATH_RE = re.compile(r'(?P<path>/(?:[^\s,;:()]+))')
+
+
+def folder_request(text):
+    """Extract ``(path, mode)`` from an explicit folder analysis/count request."""
+    value = str(text or '').strip()
+    if not value or _multi_step(value):
+        return None
+    folded = _fold(value)
+    if _has(folded, ('sandbox',)):
+        return None
+    if _has(folded, ('internet', 'google', 'online', 'navegador')):
+        return None
+    if _has(folded, ('script', 'programa', 'codigo', 'bash', 'python')):
+        return None
+    count = any(phrase in folded for phrase in _COUNT_PHRASES)
+    analyze = _has(folded, _ANALYZE_VERBS)
+    if not (count or analyze):
+        return None
+    path = None
+    match = _ABS_PATH_RE.search(value)
+    if match:
+        path = _unquote(match.group('path')).rstrip('.,;:!?')
+    else:
+        match = re.search(
+            r'(?i)\b(?:carpeta|directorio|proyecto)\s+(?P<path>[^\s,;:]+)', value)
+        if match:
+            candidate = _clean_path(match.group('path'))
+            if candidate.lower() not in ('del', 'de', 'el', 'la', 'los', 'las'):
+                path = candidate
+    if path is not None and not (Path(path).is_absolute() or _looks_like_dir(path)):
+        path = None
+    if path is None and not _has(folded, ('carpeta', 'directorio', 'proyecto')):
+        return None
+    return path, ('count' if count else 'analyze')
+
+
 MAP_NOISE = ('archivo', 'archivos', 'fichero', 'ficheros', 'carpeta', 'carpetas',
              'directorio', 'temperatura', 'memoria', 'ram', 'disco', 'almacenamiento',
              'cpu', 'procesador', 'red', 'ip', 'wifi', 'sistema', 'hora', 'fecha',
@@ -681,6 +726,8 @@ IGNORED_DIRS = {'target', 'node_modules', 'vendor', 'dist', 'build', 'venv',
 MAX_WRITE_BYTES = 256 * 1024
 MAX_SEARCH_FILES = 200
 MAX_SEARCH_BYTES = 8 * 1024 * 1024
+ANALYZE_MAX_FILES = 20000
+ANALYZE_MAX_SECONDS = 10
 
 
 def _project_root(project):
@@ -859,6 +906,83 @@ def grep_project(project, pattern, path='.', case_sensitive=False, max_results=8
             break
     return ToolResult('fs.grep', 'Búsqueda',
                       f'Patrón: {pattern}\n' + ('\n'.join(hits) if hits else '(sin coincidencias)'))
+
+
+def _human_size(value):
+    value = float(value)
+    for unit in ('B', 'KiB', 'MiB', 'GiB', 'TiB'):
+        if value < 1024 or unit == 'TiB':
+            return f'{int(value)} B' if unit == 'B' else f'{value:.1f} {unit}'
+        value /= 1024
+    return f'{value:.1f} TiB'
+
+
+def _analysis_target(path, allowed_root=None):
+    target = Path(path).expanduser()
+    try:
+        target = target.resolve(strict=True)
+    except OSError:
+        raise ValueError(f'No encuentro la carpeta «{path}»') from None
+    if not target.is_dir():
+        raise ValueError(f'«{path}» no es una carpeta')
+    if allowed_root is not None:
+        root = Path(allowed_root).expanduser().resolve(strict=True)
+        if not _inside(root, target):
+            raise ValueError('La ruta queda fuera del proyecto seleccionado')
+    else:
+        home = Path.home().resolve()
+        if target != home and home not in target.parents:
+            raise ValueError('Solo analizo carpetas dentro de tu carpeta personal')
+    return target
+
+
+def analyze_path(path, allowed_root=None, mode='analyze',
+                 max_files=ANALYZE_MAX_FILES, max_seconds=ANALYZE_MAX_SECONDS):
+    """Summarize or count a folder without reading file contents."""
+    tool = 'fs.count' if mode == 'count' else 'fs.analyze'
+    title = 'Conteo de archivos' if mode == 'count' else 'Análisis de carpeta'
+    try:
+        target = _analysis_target(path, allowed_root)
+    except (OSError, ValueError) as exc:
+        return ToolResult(tool, title, str(exc), False)
+    started = time.monotonic()
+    files = dirs = total = 0
+    extensions = {}
+    truncated = False
+    for current, names, filenames in os.walk(target, followlinks=False):
+        names[:] = [name for name in sorted(names)
+                    if name not in IGNORED_DIRS and not name.startswith('.')]
+        dirs += len(names)
+        for name in sorted(filenames):
+            if name.startswith('.'):
+                continue
+            item = Path(current) / name
+            if item.is_symlink():
+                continue
+            if files >= max_files or time.monotonic() - started > max_seconds:
+                truncated = True
+                break
+            files += 1
+            try:
+                total += item.stat().st_size
+            except OSError:
+                pass
+            suffix = item.suffix.lower().lstrip('.') or '(sin extensión)'
+            extensions[suffix] = extensions.get(suffix, 0) + 1
+        if truncated:
+            break
+    lines = [
+        f'Carpeta: {target}',
+        f'Archivos: {files}',
+        f'Carpetas: {dirs}',
+        f'Tamaño: {_human_size(total)}',
+    ]
+    if mode != 'count' and extensions:
+        top = sorted(extensions.items(), key=lambda item: (-item[1], item[0]))[:8]
+        lines.append('Extensiones: ' + ', '.join(f'{ext} ({count})' for ext, count in top))
+    if truncated:
+        lines.append(f'Análisis truncado a {max_files} archivos o {max_seconds} segundos.')
+    return ToolResult(tool, title, '\n'.join(lines))
 
 
 def write_project_file(project, path, content, max_bytes=MAX_WRITE_BYTES):
@@ -1702,6 +1826,10 @@ TOOL_SPECS = {
                 'args': {'pattern': 'por ejemplo src/**/*.py'}, 'confirm': False, 'needs_project': True},
     'fs.grep': {'group': 'fs', 'desc': 'Busca texto o regex dentro de archivos',
                 'args': {'pattern': 'regex', 'path': 'ruta opcional'}, 'confirm': False, 'needs_project': True},
+    'fs.analyze': {'group': 'fs', 'desc': 'Resume una carpeta: archivos, subcarpetas, tamaño y extensiones',
+                   'args': {'path': 'ruta opcional'}, 'confirm': False, 'needs_project': True},
+    'fs.count': {'group': 'fs', 'desc': 'Cuenta archivos y subcarpetas de una carpeta',
+                 'args': {'path': 'ruta opcional'}, 'confirm': False, 'needs_project': True},
     'fs.write': {'group': 'fs', 'desc': 'Crea o sobrescribe un archivo',
                  'args': {'path': 'ruta', 'content': 'texto completo'}, 'confirm': 'write', 'needs_project': True},
     'fs.edit': {'group': 'fs', 'desc': 'Reemplaza un texto exacto en un archivo',
@@ -1765,6 +1893,9 @@ def tools_for(text):
     if _has(value, ('escribe', 'escribir', 'crea', 'crear', 'edita', 'editar',
                     'modifica', 'modificar')):
         names += ['fs.write', 'fs.edit']
+    if _has(value, ('analiza', 'analizar', 'analisis', 'resumen', 'resume',
+                    'cuenta', 'contar', 'cuantos')):
+        names += ['fs.analyze', 'fs.count']
     if _has(value, ('borra', 'borrar', 'elimina', 'eliminar')):
         names += ['fs.delete']
     if _has(value, ('abre', 'abrir', 'aplicacion', 'aplicación', 'escritorio', 'editor')):
@@ -1909,6 +2040,12 @@ def execute(name, args=None, project=None, cancel=None, state_dir=None):
             return glob_project(project, args.get('pattern', ''))
         if name == 'fs.grep':
             return grep_project(project, args.get('pattern', ''), args.get('path', '.'), cancelled=cancel)
+        if name == 'fs.analyze':
+            return analyze_path(Path(project) / args.get('path', '.'), allowed_root=project,
+                                mode='analyze')
+        if name == 'fs.count':
+            return analyze_path(Path(project) / args.get('path', '.'), allowed_root=project,
+                                mode='count')
         if name == 'fs.write':
             return write_project_file(project, args.get('path', ''), args.get('content', ''))
         if name == 'fs.edit':

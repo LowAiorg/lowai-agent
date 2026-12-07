@@ -191,6 +191,42 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(tools.grep_request("busca 'TODO' en la carpeta src"), ('TODO', 'src'))
         self.assertIsNone(tools.grep_request('busca en internet python'))
 
+    def test_folder_analysis_requests(self):
+        self.assertEqual(tools.folder_request('analiza /home/x/Documentos'),
+                         ('/home/x/Documentos', 'analyze'))
+        self.assertEqual(tools.folder_request('analiza /home/x/Documentos dime cuantos archivos hay'),
+                         ('/home/x/Documentos', 'count'))
+        self.assertEqual(tools.folder_request('ejecuta /home/x/Documentos dime cuantos archivos hay'),
+                         ('/home/x/Documentos', 'count'))
+        self.assertEqual(tools.folder_request('cuántos archivos hay en /home/x/Documentos'),
+                         ('/home/x/Documentos', 'count'))
+        self.assertEqual(tools.folder_request('analiza la carpeta src'), ('src', 'analyze'))
+        self.assertEqual(tools.folder_request('cuántos archivos hay en el proyecto'),
+                         (None, 'count'))
+        self.assertIsNone(tools.folder_request('escribe un script que cuente archivos'))
+        self.assertIsNone(tools.folder_request('analiza el código'))
+
+    def test_analyze_path_counts_and_ignores_build_trees(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / 'src').mkdir()
+            (root / 'src/a.py').write_text('x' * 10, encoding='utf-8')
+            (root / 'src/b.txt').write_text('y' * 5, encoding='utf-8')
+            (root / 'target').mkdir()
+            (root / 'target/ignored.c').write_text('z', encoding='utf-8')
+            (root / '.hidden').write_text('h', encoding='utf-8')
+            counted = tools.analyze_path(root, allowed_root=root, mode='count')
+            self.assertTrue(counted.ok)
+            self.assertIn('Archivos: 2', counted.text)
+            self.assertIn('Carpetas: 1', counted.text)
+            self.assertIn('15 B', counted.text)
+            summary = tools.analyze_path(root, allowed_root=root, mode='analyze')
+            self.assertTrue(summary.ok)
+            self.assertIn(f'Carpeta: {root.resolve()}', summary.text)
+            self.assertIn('py (1)', summary.text)
+            self.assertIn('txt (1)', summary.text)
+            self.assertFalse(tools.analyze_path('/etc', mode='count').ok)
+
     def test_download_url_local_server(self):
         import http.server
         import threading

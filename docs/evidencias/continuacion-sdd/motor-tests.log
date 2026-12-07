@@ -450,7 +450,7 @@ test web_fetcher::tests::web_fetcher_rejects_too_large ... ok
 test web_fetcher::tests::web_fetcher_retry_eventually_fails ... ok
 test web_fetcher::tests::web_fetcher_timeout_short ... ok
 
-test result: ok. 449 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 143.18s
+test result: ok. 449 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 143.36s
 
 
 running 0 tests
@@ -462,7 +462,7 @@ running 2 tests
 test api_covers_health_models_auth_and_404 ... ok
 test api_returns_400_on_invalid_json ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.26s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.25s
 
 
 running 4 tests
@@ -471,7 +471,7 @@ test self_test_flag_runs_full_smoke_suite ... ok
 test verify_alias_behaves_like_self_test ... ok
 test version_flag_prints_version_and_exits ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.44s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.40s
 
 
 running 128 tests
@@ -604,7 +604,7 @@ test web_fetcher_high_rate_limit ... ok
 test web_fetcher_zero_rate_limit ... ok
 test writer_config_defaults_correct ... ok
 
-test result: ok. 128 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.84s
+test result: ok. 128 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.08s
 
 
 running 6 tests
@@ -624,14 +624,14 @@ test feed_ingests_entries_from_local_server ... ok
 test fetch_ingests_html_from_local_server ... ok
 test fetch_rejects_oversized_response ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.63s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.47s
 
 
 running 2 tests
 test full_writer_cycle ... ok
 test memvid_core_version_is_compatible ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.47s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.41s
 
 
 running 0 tests

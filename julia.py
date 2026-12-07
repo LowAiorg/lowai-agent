@@ -1540,10 +1540,11 @@ class Julia:
         write_file = system_tools.write_request(text)
         list_dir = system_tools.list_request(text)
         grep_search = system_tools.grep_request(text)
+        folder = system_tools.folder_request(text)
         code_request = (not agent_mode and not host_multi and not file_request
                         and not sandbox_code and not open_file and not map_place
                         and not git_tool and not write_file and list_dir is None
-                        and grep_search is None
+                        and grep_search is None and folder is None
                         and system_tools.is_coding_request(text))
         if open_file:
             host_multi = []
@@ -1553,6 +1554,13 @@ class Julia:
             agent = False
             code_request = False
         elif write_file:
+            host_multi = []
+            file_request = None
+            sandbox_code = None
+            tool = None
+            agent = False
+            code_request = False
+        elif folder:
             host_multi = []
             file_request = None
             sandbox_code = None
@@ -1598,7 +1606,7 @@ class Julia:
             agent = not (tool or file_request) and system_tools.needs_agent(text)
         local = bool(tool or file_request or host_multi or sandbox_code or open_file
                      or map_place or git_tool or write_file or list_dir is not None
-                     or grep_search is not None)
+                     or grep_search is not None or folder)
         # Local tools can answer while the model is still downloading/loading.
         # A second chat request must wait so the pending message is not replaced.
         if self.busy and not (local and self.in_flight == 'chat' and not self.ready):
@@ -1620,6 +1628,9 @@ class Julia:
             return True
         if write_file:
             self._request_project_write(*write_file)
+            return True
+        if folder:
+            self._request_project_analysis(*folder)
             return True
         if list_dir is not None:
             self._request_project_list(list_dir)
@@ -1701,6 +1712,8 @@ class Julia:
             self._speak('Listado completado.' if result.ok else 'No se pudo listar la carpeta.')
         elif result.name == 'fs.grep':
             self._speak('Búsqueda completada.' if result.ok else 'La búsqueda ha fallado.')
+        elif result.name in ('fs.analyze', 'fs.count'):
+            self._speak('Análisis completado.' if result.ok else 'No se pudo analizar la carpeta.')
         elif result.name.startswith('git.'):
             self._speak('Consulta de Git completada.' if result.ok else 'Git ha devuelto un error.')
         elif result.name == 'sandbox.run':
@@ -1949,7 +1962,10 @@ class Julia:
             return False
 
         GLib.idle_add(ask)
-        done.wait(timeout=120)
+        GLib.idle_add(self.set_status, 'Selecciona una carpeta para continuar…')
+        if not done.wait(timeout=90):
+            GLib.idle_add(self.set_status, 'No se seleccionó carpeta; operación cancelada.')
+            return None
         if result['path']:
             self.project_root = result['path']
         return result['path']
@@ -2112,6 +2128,66 @@ class Julia:
                                                cancelled=self.cancel_event)
         except Exception as exc:
             result = system_tools.ToolResult('fs.grep', 'Búsqueda', str(exc), False)
+        GLib.idle_add(self._finish_tool, result)
+
+    def _request_project_analysis(self, path, mode):
+        self.open_chat()
+        base = self.project_root
+        if path:
+            candidate = Path(path).expanduser()
+            if not candidate.is_absolute():
+                if not base:
+                    base = self._select_project()
+                if not base:
+                    self._append('error', 'No se seleccionó ningún proyecto; no se ha analizado ninguna carpeta.')
+                    self.set_status('Análisis cancelado')
+                    self._flush_pending()
+                    return
+                candidate = Path(base) / candidate
+            try:
+                target = candidate.resolve(strict=True)
+            except OSError:
+                self._append('error', f'No encuentro la carpeta «{path}».')
+                self.set_status('Análisis cancelado')
+                self._flush_pending()
+                return
+            if not target.is_dir():
+                self._append('error', f'«{path}» no es una carpeta.')
+                self.set_status('Análisis cancelado')
+                self._flush_pending()
+                return
+            allowed = None
+            if base:
+                root = Path(base).resolve()
+                if target == root or root in target.parents:
+                    allowed = str(root)
+            target_label = str(target)
+        else:
+            if not base:
+                base = self._select_project()
+            if not base:
+                self._append('error', 'No se seleccionó ningún proyecto; no se ha analizado ninguna carpeta.')
+                self.set_status('Análisis cancelado')
+                self._flush_pending()
+                return
+            target = Path(base).resolve()
+            allowed = str(target)
+            target_label = str(target)
+        self.busy = True
+        self.in_flight = 'tool'
+        self.cancel_event = None
+        self._update_actions()
+        self.set_status('Analizando la carpeta…' if mode == 'analyze' else 'Contando archivos…')
+        self.tool_thread = threading.Thread(
+            target=self._run_project_analysis,
+            args=(target_label, allowed, mode), daemon=True)
+        self.tool_thread.start()
+
+    def _run_project_analysis(self, target, allowed, mode):
+        try:
+            result = system_tools.analyze_path(target, allowed_root=allowed, mode=mode)
+        except Exception as exc:
+            result = system_tools.ToolResult('fs.analyze', 'Análisis de carpeta', str(exc), False)
         GLib.idle_add(self._finish_tool, result)
 
     def _request_sandbox(self, code):

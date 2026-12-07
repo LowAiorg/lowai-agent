@@ -304,7 +304,7 @@ El `.deb` de `dist/sdd-modelos-final/` se reconstruyó en esta sesión con los
 backends genérico, AVX2 y CUDA y se reinstaló en este equipo. Incluye el SDD, el
 plan, el manifiesto y el informe de integración con hashes coincidentes; su smoke
 con el ejecutable del sistema y Gemma 3 está en §7. El SHA-256 vigente figura en
-`julia-voz_0.1.2_amd64.deb.sha256` junto al paquete. Las bibliotecas CUDA se
+`julia-voz_0.1.3_amd64.deb.sha256` junto al paquete. Las bibliotecas CUDA se
 declaran como `Suggests`; si JULIA detecta NVIDIA y faltan, ofrece instalarlas
 con `pkexec` desde la interfaz. Esto no certifica los 21
 modelos ni sustituye las pruebas en otras instalaciones. Los nuevos pasos de CI

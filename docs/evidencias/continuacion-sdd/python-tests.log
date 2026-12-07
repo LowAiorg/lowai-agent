@@ -32,12 +32,14 @@ test_deterministic_intents_execute_without_agent_loop (test_file_project_workflo
 test_reads_and_searches_a_code_project (test_file_project_workflow.FileProjectWorkflowTests.test_reads_and_searches_a_code_project) ... ok
 test_learn_before_answer_and_index_project (test_integration.RealBackendTests.test_learn_before_answer_and_index_project) ... skipped 'Set JULIA_TEST_BACKEND and JULIA_TEST_MODEL'
 test_agent_tool_selection_and_intent (test_tools.ToolTests.test_agent_tool_selection_and_intent) ... ok
+test_analyze_path_counts_and_ignores_build_trees (test_tools.ToolTests.test_analyze_path_counts_and_ignores_build_trees) ... ok
 test_coding_request_detection (test_tools.ToolTests.test_coding_request_detection) ... ok
 test_cpu_sample_excludes_guest_and_handles_malformed_data (test_tools.ToolTests.test_cpu_sample_excludes_guest_and_handles_malformed_data) ... ok
 test_deterministic_file_intents (test_tools.ToolTests.test_deterministic_file_intents) ... ok
 test_disk_unavailable_and_unknown_tool (test_tools.ToolTests.test_disk_unavailable_and_unknown_tool) ... ok
 test_download_url_local_server (test_tools.ToolTests.test_download_url_local_server) ... ok
 test_execute_dispatches_project_and_host_tools (test_tools.ToolTests.test_execute_dispatches_project_and_host_tools) ... ok
+test_folder_analysis_requests (test_tools.ToolTests.test_folder_analysis_requests) ... ok
 test_git_and_script_tools_are_offered (test_tools.ToolTests.test_git_and_script_tools_are_offered) ... ok
 test_git_read_requests_are_deterministic (test_tools.ToolTests.test_git_read_requests_are_deterministic) ... ok
 test_git_tools_in_temporary_repository (test_tools.ToolTests.test_git_tools_in_temporary_repository) ... ok
@@ -91,6 +93,8 @@ test_download_progress_and_cancel (test_ui.FlowTests.test_download_progress_and_
 test_explicit_file_read_wins_over_tool_keywords (test_ui.FlowTests.test_explicit_file_read_wins_over_tool_keywords) ... ok
 test_explicit_sandbox_request_uses_tool (test_ui.FlowTests.test_explicit_sandbox_request_uses_tool) ... ok
 test_file_request_reads_only_selected_project (test_ui.FlowTests.test_file_request_reads_only_selected_project) ... ok
+test_folder_analysis_uses_deterministic_route (test_ui.FlowTests.test_folder_analysis_uses_deterministic_route) ... ok
+test_folder_count_handles_the_stuck_command (test_ui.FlowTests.test_folder_count_handles_the_stuck_command) ... ok
 test_git_read_request_uses_tool (test_ui.FlowTests.test_git_read_request_uses_tool) ... ok
 test_help_and_network_route_to_local_tools (test_ui.FlowTests.test_help_and_network_route_to_local_tools) ... ok
 test_indicator_primary_open_reveals_chat (test_ui.FlowTests.test_indicator_primary_open_reveals_chat) ... ok
@@ -123,6 +127,6 @@ test_save_preserves_identity_and_unrelated_settings (test_ui.InferenceSettingsTe
 test_saved_settings_reach_backend_with_environment_precedence (test_ui.InferenceSettingsTests.test_saved_settings_reach_backend_with_environment_precedence) ... ok
 
 ----------------------------------------------------------------------
-Ran 123 tests in 2.041s
+Ran 127 tests in 2.058s
 
 OK (skipped=2)

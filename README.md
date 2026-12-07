@@ -122,7 +122,7 @@ La interfaz nunca ejecuta directamente texto generado por el modelo. El agente p
 > El paquete se llama `julia-voz` para no colisionar con el paquete `julia` del lenguaje de programación. La aplicación, el lanzador visible y toda la interfaz se llaman **JULIA**.
 
 ```bash
-sudo apt install ./julia-voz_0.1.2_amd64.deb
+sudo apt install ./julia-voz_0.1.3_amd64.deb
 ```
 
 `apt` resuelve e instala automáticamente las dependencias declaradas por el paquete. No hace falta instalar Python, Vosk, Rust, WebKit ni Git por separado.
@@ -170,7 +170,7 @@ El `.deb` se puede instalar en una imagen `ubuntu:24.04`:
 
 ```bash
 docker run --rm -it \
-  -v "$PWD/julia-voz_0.1.2_amd64.deb:/tmp/julia.deb:ro" \
+  -v "$PWD/julia-voz_0.1.3_amd64.deb:/tmp/julia.deb:ro" \
   -v julia-data:/root/.local/share/julia \
   ubuntu:24.04
 ```
@@ -324,12 +324,19 @@ También puedes pedir:
 - «abre el archivo ruta con la aplicación» — abre con `xdg-open` tras confirmación.
 - «crea el archivo ruta con el texto …» — crea o sobrescribe tras confirmación.
 - «lista la carpeta ruta» o «qué hay en ruta» — lista el contenido de una carpeta.
+- «analiza la carpeta ruta» — resume archivos, subcarpetas, tamaño y extensiones.
+- «cuántos archivos hay en ruta» — cuenta archivos y subcarpetas de forma recursiva.
 - «busca TEXTO en el proyecto» o «busca TEXTO en la carpeta ruta» — busca texto o regex.
 - «ejecuta las pruebas del proyecto» — detecta Cargo, `unittest` o npm y pide confirmación.
 
 Estas órdenes de una sola acción se resuelven sin pasar por el modelo. El modo
 agente queda para peticiones de varios pasos o ambiguas («lista los archivos,
 busca los TODO y resúmelo»).
+
+El análisis de carpetas acepta rutas absolutas dentro de tu carpeta personal o
+rutas relativas al proyecto seleccionado. Omite archivos ocultos y carpetas como
+`target`, `node_modules`, `vendor`, `dist`, `build`, `venv`, `__pycache__` y
+`.git`; se detiene a 20 000 archivos o 10 segundos.
 
 Las rutas quedan confinadas a la carpeta seleccionada. Se rechazan rutas absolutas, `..`, enlaces que salgan del proyecto, archivos binarios y nombres habituales de credenciales (`.env`, claves privadas, almacenes de certificados).
 

@@ -140,6 +140,18 @@ class FlowTests(unittest.TestCase):
         self.assertTrue(app.submit_text('busca def saludo en los archivos del proyecto'))
         app._request_project_search.assert_called_once_with('def saludo', '.')
 
+    def test_folder_analysis_uses_deterministic_route(self):
+        app = self.make_app()
+        app._request_project_analysis = Mock()
+        self.assertTrue(app.submit_text('analiza /home/x/Documentos'))
+        app._request_project_analysis.assert_called_once_with('/home/x/Documentos', 'analyze')
+
+    def test_folder_count_handles_the_stuck_command(self):
+        app = self.make_app()
+        app._request_project_analysis = Mock()
+        self.assertTrue(app.submit_text('ejecuta /home/x/Documentos dime cuantos archivos hay'))
+        app._request_project_analysis.assert_called_once_with('/home/x/Documentos', 'count')
+
     def test_explicit_sandbox_request_uses_tool(self):
         app = self.make_app()
         app._request_sandbox = Mock()
