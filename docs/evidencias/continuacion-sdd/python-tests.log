@@ -18,6 +18,12 @@ test_migrates_legacy_chat_history (test_conversation_store.ConversationStoreTest
 test_multiple_conversations_are_listed_and_selectable (test_conversation_store.ConversationStoreTests.test_multiple_conversations_are_listed_and_selectable) ... ok
 test_one_file_per_conversation_with_title_and_restore (test_conversation_store.ConversationStoreTests.test_one_file_per_conversation_with_title_and_restore) ... ok
 test_chat_tools_and_history_restore (test_desktop.DesktopTests.test_chat_tools_and_history_restore) ... skipped 'Set JULIA_UI_TEST=1 with an active GNOME session'
+test_agent_loop_lists_creates_reads_and_opens (test_file_project_workflow.FileProjectWorkflowTests.test_agent_loop_lists_creates_reads_and_opens) ... ok
+test_asks_for_a_project_when_none_is_selected (test_file_project_workflow.FileProjectWorkflowTests.test_asks_for_a_project_when_none_is_selected) ... ok
+test_confines_writes_and_reads_to_the_project (test_file_project_workflow.FileProjectWorkflowTests.test_confines_writes_and_reads_to_the_project) ... ok
+test_creates_edits_reads_and_opens_a_file (test_file_project_workflow.FileProjectWorkflowTests.test_creates_edits_reads_and_opens_a_file) ... ok
+test_denied_confirmation_does_not_write (test_file_project_workflow.FileProjectWorkflowTests.test_denied_confirmation_does_not_write) ... ok
+test_reads_and_searches_a_code_project (test_file_project_workflow.FileProjectWorkflowTests.test_reads_and_searches_a_code_project) ... ok
 test_learn_before_answer_and_index_project (test_integration.RealBackendTests.test_learn_before_answer_and_index_project) ... skipped 'Set JULIA_TEST_BACKEND and JULIA_TEST_MODEL'
 test_agent_tool_selection_and_intent (test_tools.ToolTests.test_agent_tool_selection_and_intent) ... ok
 test_coding_request_detection (test_tools.ToolTests.test_coding_request_detection) ... ok
@@ -107,6 +113,6 @@ test_save_preserves_identity_and_unrelated_settings (test_ui.InferenceSettingsTe
 test_saved_settings_reach_backend_with_environment_precedence (test_ui.InferenceSettingsTests.test_saved_settings_reach_backend_with_environment_precedence) ... ok
 
 ----------------------------------------------------------------------
-Ran 107 tests in 1.941s
+Ran 113 tests in 1.499s
 
 OK (skipped=2)

@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-07T00:27:03.793139+00:00",
+  "created_at": "2026-12-07T00:43:00.012850+00:00",
   "platform": "Linux-7.3.7-x64v3-xanmod1-x86_64-with-glibc2.39",
-  "base_commit": "adbf378dc0fbe90f04706a4b8fca6acadc1bed91",
+  "base_commit": "38b0aaad0748a063aee7205899917e81be7de176",
   "environment": {
     "LLAMA_LOCAL_LIBS": "/home/x/JULIA/.build/libs-avx2"
   },
@@ -17,9 +17,9 @@
         "--test-threads=1"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 204.669,
+      "elapsed_seconds": 205.669,
       "log": "continuacion-sdd/motor-tests.log",
-      "log_sha256": "290dd7a7064debf1767764f5edbcefd8af058c1feb741b134708aa1f5736a639",
+      "log_sha256": "acb415315cda34275c0680399d002cc73a3fd3e867cdd719a73bb42a46e5cef8",
       "test_results": [
         {
           "status": "ok",
@@ -88,9 +88,9 @@
         "--test-threads=1"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 79.496,
+      "elapsed_seconds": 14.607,
       "log": "continuacion-sdd/julia-tests.log",
-      "log_sha256": "6e71cd897673d194763f0d991f169dd7698c69d5d1b024bb9a665f55ad8c9d53",
+      "log_sha256": "8dfb97eaceaf104d637509c1c7930ade00ef195ce4bd42afbe222208ffbfec15",
       "test_results": [
         {
           "status": "ok",
@@ -113,10 +113,10 @@
         "-v"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 2.549,
+      "elapsed_seconds": 1.807,
       "log": "continuacion-sdd/python-tests.log",
-      "log_sha256": "26feea5820e6ce0f662d21ab714d4d023adddfa1a337da522ef92c352c90eb4d",
-      "tests_run": 107,
+      "log_sha256": "a944dad3f9bd778f9e8f115eddb5bb7763b9e91b2016fbada3920d836338a78b",
+      "tests_run": 113,
       "skipped": 2
     },
     {
@@ -130,7 +130,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.257,
+      "elapsed_seconds": 0.274,
       "log": "continuacion-sdd/motor-fmt.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -146,7 +146,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.299,
+      "elapsed_seconds": 0.338,
       "log": "continuacion-sdd/julia-fmt.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -161,9 +161,9 @@
         "--lib"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 88.541,
+      "elapsed_seconds": 12.226,
       "log": "continuacion-sdd/motor-clippy.log",
-      "log_sha256": "cdd24ddac3e28209bebd0d0a36631151774d82e0d87a1ce30ab8b2787e590420",
+      "log_sha256": "5a401964df25bdc2de1bbe5e1f1a7603afc77e46f5cdbaea1dd6dfd7d1966a10",
       "test_results": []
     },
     {
@@ -175,7 +175,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.011,
+      "elapsed_seconds": 0.01,
       "log": "continuacion-sdd/diff-check.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
