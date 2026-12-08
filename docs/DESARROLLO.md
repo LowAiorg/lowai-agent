@@ -97,7 +97,7 @@ Cobertura relevante:
 
 El SDD y el plan de pruebas son el registro de compatibilidad y trazabilidad.
 No los reescribas sin regenerar la evidencia: el validador comprueba la matriz
-de 21 modelos, RF-01…RF-11, licencias, T3, almacenamiento y los hashes de los
+de 22 modelos, RF-01…RF-11, licencias, T3, almacenamiento y los hashes de los
 logs.
 
 ```bash

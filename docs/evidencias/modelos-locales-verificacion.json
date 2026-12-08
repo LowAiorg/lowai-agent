@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "utc": "2026-12-06T22:04:51.144633+00:00",
+  "utc": "2026-12-08T09:42:10.099711+00:00",
   "scope": "SHA-256, tamaño y firma GGUF de los archivos locales del catálogo. No descarga pesos ni ejecuta inferencia.",
   "dest_dir": "/home/x/.local/share/julia/models",
-  "checked": 21,
-  "ok": 21,
+  "checked": 22,
+  "ok": 22,
   "status": "ok",
   "entries": [
     {
@@ -224,6 +224,19 @@
       "size_ok": true,
       "sha256_catalog": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
       "sha256_local": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+      "sha256_ok": true,
+      "gguf_magic": true,
+      "status": "ok"
+    },
+    {
+      "id": "lfm2.5-8b-a1b",
+      "path": "/home/x/.local/share/julia/models/lfm2.5-8b-a1b.gguf",
+      "size_bytes": 5155564768,
+      "size_mb_catalog": 4917,
+      "size_mb_local": 4917,
+      "size_ok": true,
+      "sha256_catalog": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+      "sha256_local": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
       "sha256_ok": true,
       "gguf_magic": true,
       "status": "ok"

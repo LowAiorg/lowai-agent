@@ -170,6 +170,16 @@
     "chat_template": "auto"
   },
   {
+    "id": "lfm2.5-8b-a1b",
+    "name": "LFM2.5-8B-A1B",
+    "url": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF/resolve/49c14831707011e64d70b2ebd8462ba08d608434/LFM2.5-8B-A1B-Q4_K_M.gguf",
+    "description": "Liquid AI LFM2.5 MoE de 8B con 1.5B activos, razonamiento, herramientas y 128K de contexto, Q4_K_M",
+    "size_mb": 4917,
+    "n_ctx_recommended": 8192,
+    "sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+    "chat_template": "auto"
+  },
+  {
     "id": "mistral-7b",
     "name": "Mistral-7B-Instruct-v0.3",
     "url": "https://huggingface.co/MaziyarPanahi/Mistral-7B-Instruct-v0.3-GGUF/resolve/ce89f595755a4bf2e2e05d155cc43cb847c78978/Mistral-7B-Instruct-v0.3.Q4_K_M.gguf",

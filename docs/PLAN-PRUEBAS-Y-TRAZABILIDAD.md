@@ -75,25 +75,25 @@ temporal queda aislado y nunca se publica como modelo.
 | RF-04 fallos | Logs nativos y salida de aborto simulado | Aborto CUDA real observado y recuperado desde GTK |
 | RF-05 CPU/CUDA | Capacidad y capas solicitadas en `ready` | Capas reales y memoria efectiva por dispositivo |
 | RF-06 caché/lote | Gemma 3 con contexto 8192, lote 128 y V turbo3 | Llenado de contexto y otras combinaciones KV/modelo |
-| RF-07 integridad | DL-01…DL-16, catálogo con hash/revisión, 21/21 metadatos HF, 21/21 archivos locales y ENOSPC/solo lectura/SIGKILL reales | fsync fallido, corte de alimentación, filesystem remoto, otras máquinas y revisión legal |
+| RF-07 integridad | DL-01…DL-16, catálogo con hash/revisión, 22/22 metadatos HF, 22/22 archivos locales y ENOSPC/solo lectura/SIGKILL reales | fsync fallido, corte de alimentación, filesystem remoto, otras máquinas y revisión legal |
 | RF-08 benchmark | Ejecutable aislado, JSON y hashes | Memoria pico y carga externa controlada |
 | RF-09 métricas | Greedy y conteo real de tokens | Prefill, TTFT y decode medidos por separado |
 | RF-10 catálogo completo | Matriz explícita en §4 | Todos los modelos con T3/T4 y licencia documentada |
 | RF-11 datos | Directorios temporales en pruebas y benchmark | Actualización e instalación limpia con datos de prueba |
 
-## 4. Matriz de los 21 modelos
+## 4. Matriz de los 22 modelos
 
 `Smoke exacto` significa que hay una prueba histórica con hash de archivo igual
 al catálogo. No significa certificación: ninguna fila completa aún todos los
 casos T3/T4. La revisión fija y el SHA-256 completo se encuentran en el
 [catálogo versionado](../memvid-agent-core/src/models_catalog.json).
-La API de Hugging Face confirmó el 21/21 la revisión, el tamaño y el SHA-256 LFS
+La API de Hugging Face confirmó el 22/22 la revisión, el tamaño y el SHA-256 LFS
 publicados; véase [la verificación del catálogo](evidencias/catalogo-hf-verificacion.json).
 No se descargaron los pesos. La licencia es el metadato declarado en Hugging
 Face, no una aprobación legal; `no declarada` no implica que el modelo carezca
 de licencia, solo que la API no la expone. El inventario con enlaces a las model
 cards está en [LICENCIAS-MODELOS.md](LICENCIAS-MODELOS.md).
-Los 21 archivos locales también se verificaron en SHA-256, tamaño y firma GGUF:
+Los 22 archivos locales también se verificaron en SHA-256, tamaño y firma GGUF:
 [modelos-locales-verificacion.json](evidencias/modelos-locales-verificacion.json).
 Los fallos reales de ENOSPC, solo lectura y SIGKILL están en
 [almacenamiento-fallos-2026-12-06.json](evidencias/almacenamiento-fallos-2026-12-06.json).
@@ -117,24 +117,27 @@ Los fallos reales de ENOSPC, solo lectura y SIGKILL están en
 | `deepseek-coder-6.7b` | `92da6238854f` | `auto` falla por plantilla ausente; `manual:deepseek` genera pero introduce U+FFFD en el código | No apto aún; corrupción UTF-8 en `code` | HF: other (revisar) |
 | `qwen2.5-coder-7b` | `1664fccab734` | T3 CPU automatizado; hash exacto | T3 CPU sí; T4 pendiente | HF: Apache-2.0 |
 | `qwen3-8b` | `d98cdcbd03e1` | T3 con marcadores `<think>` visibles; hash exacto | No apto aún; requiere manejo de razonamiento | HF: Apache-2.0 |
+| `lfm2.5-8b-a1b` | `4923ec14f06b` | T3 CPU automatizado; hash exacto; razonamiento interno oculto correctamente | T3 CPU sí; T4 pendiente | HF: other (revisar) |
 | `mistral-7b` | `14850c84ff9f` | T3 CPU automatizado; hash exacto | T3 CPU sí; T4 pendiente | HF: no declarada |
 | `codellama-7b` | `0701500c591c` | T3 CPU automatizado con `manual:llama2`; hash exacto | T3 CPU sí; T4 pendiente | HF: Llama 2 |
 | `phi4-14b` | `009aba717c09` | T3 CPU automatizado; hash exacto | T3 CPU sí; T4 pendiente | HF: MIT |
 | `gemma2-9b` | `13b2a7b4115b` | T3 CPU automatizado; hash exacto | T3 CPU sí; T4 pendiente | HF: Gemma |
 
-Diecisiete modelos tienen T3 CPU automatizado con hash de catálogo coincidente:
+Dieciocho modelos tienen T3 CPU automatizado con hash de catálogo coincidente:
 `gemma3-4b`, `llama-3.2-3b`, `qwen2.5-1.5b`, `smollm2-360m`,
 `qwen2.5-coder-0.5b`, `qwen2.5-0.5b`, `llama-3.2-1b`, `qwen2.5-coder-1.5b`,
 `qwen2.5-3b`, `phi4-mini`, `qwen3-4b`, `minicpm3-4b`, `mistral-7b`,
-`qwen2.5-coder-7b`, `gemma2-9b`, `phi4-14b` y `codellama-7b` (este último con
-`manual:llama2`). Cubre dos turnos, UTF-8, proyecto/RAG, `code`, `title` y
+`qwen2.5-coder-7b`, `gemma2-9b`, `phi4-14b`, `lfm2.5-8b-a1b` y
+`codellama-7b` (este último con `manual:llama2`). Cubre dos turnos, UTF-8, proyecto/RAG, `code`, `title` y
 `plan`. Qwen 2.5 1.5B también completó el T3 en CUDA con 4 capas; Gemma 3 y
 Llama 3.2 3B agotaron VRAM a 2 capas. SmolLM3 3B, Qwen3.5 4B y Qwen3 8B
 mostraron marcadores `<think>` visibles y no se consideran aptos para RF-03
 hasta manejar razonamiento. DeepSeek Coder 6.7B no incluye plantilla; con
 `manual:deepseek` genera pero introduce U+FFFD en el código, así que sigue
-bloqueado. SmolLM2 y Llama 3.2 1B dieron respuestas repetitivas. Los 21 modelos
-tienen alguna prueba T3: 17 válidos y 4 bloqueados. Evidencias:
+bloqueado. SmolLM2 y Llama 3.2 1B dieron respuestas repetitivas. LFM2.5 8B A1B
+es un modelo de razonamiento; el motor oculta sus bloques `<think>` y el límite
+de tokens se amplió en título, código y plan para que la respuesta final quepa.
+Los 22 modelos tienen alguna prueba T3: 18 válidos y 4 bloqueados. Evidencias:
 [Gemma 3](evidencias/t3-gemma3-cpu-2026-12-06.json),
 [Llama 3.2 3B](evidencias/t3-llama-3.2-3b-cpu-2026-12-06.json),
 [Qwen 2.5 1.5B](evidencias/t3-qwen2.5-1.5b-cpu-2026-12-06.json),
@@ -151,6 +154,7 @@ tienen alguna prueba T3: 17 válidos y 4 bloqueados. Evidencias:
 [Qwen Coder 7B](evidencias/t3-qwen2.5-coder-7b-cpu-2026-12-06.json),
 [Gemma 2 9B](evidencias/t3-gemma2-9b-cpu-2026-12-06.json),
 [Phi-4 14B](evidencias/t3-phi4-14b-cpu-2026-12-06.json),
+[LFM2.5 8B A1B](evidencias/t3-lfm2.5-8b-a1b-cpu-2026-12-08.json),
 [CodeLlama 7B](evidencias/t3-codellama-7b-cpu-2026-12-06.json),
 [Qwen CUDA](evidencias/t3-qwen2.5-1.5b-cuda-4capas-2026-12-06.json),
 [Gemma OOM](evidencias/cuda-oom-gemma3-2capas-2026-12-06.json),
@@ -184,7 +188,7 @@ Las tareas nativas de [GitHub](../.github/workflows/ci.yml) y
 tests/formato de su backend. El motor conserva su suite completa. El workflow
 de verificación ejecuta `check_sdd.py` a través de `check_docs.py`, que valida el
 esquema del catálogo, los hashes de los logs, los casos de integración, la matriz
-de 21 modelos y la trazabilidad RF-01…RF-11 sin descargar pesos ni ejecutar
+de 22 modelos y la trazabilidad RF-01…RF-11 sin descargar pesos ni ejecutar
 inferencia. También ejecuta un auto-test con nueve fallos inyectados para
 comprobar que el validador no acepta evidencias inválidas. La configuración ha
 sido revisada localmente; una ejecución remota sigue pendiente.
@@ -195,7 +199,7 @@ con `--installed`, la copia de `/usr`; `verify.sh` lo activa con `JULIA_DEB` o
 `JULIA_DEB_INSTALLED=1`. `check_sdd.py --strict-sources` falla si alguna fuente
 cambió desde el manifiesto; úsalo solo después de regenerar la evidencia. No se
 automatizan aún GPU, construcción de JULIA en CI, sesiones GTK reales o descarga
-de los 21 GGUF.
+de los 22 GGUF.
 
 Comandos desde la raíz del repositorio (las bibliotecas locales son opcionales si
 se permite la compilación/descarga normal de llama.cpp):

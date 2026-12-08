@@ -1,0 +1,222 @@
+#include "backend.h"
+
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcessEnvironment>
+#include <QTimer>
+
+Backend::Backend(QObject *parent) : QObject(parent) {
+    connect(&process_, &QProcess::readyReadStandardOutput, this, &Backend::readOutput);
+    connect(&process_, &QProcess::readyReadStandardError, this, [this] {
+        stderr_.append(process_.readAllStandardError());
+        if (stderr_.size() > 4000) stderr_ = stderr_.right(4000);
+    });
+    connect(&process_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) fail(tr("No se pudo iniciar el motor: %1").arg(process_.errorString()));
+    });
+    connect(&process_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+            [this](int, QProcess::ExitStatus) {
+        if (switching_) {
+            switching_ = false;
+            start(program_);
+            return;
+        }
+        if (cancelRequested_) {
+            cancelRequested_ = false;
+            fail(tr("Tarea cancelada. Pulsa Reintentar para volver a iniciar el motor."));
+            return;
+        }
+        const auto detail = QString::fromUtf8(stderr_).trimmed();
+        fail(detail.isEmpty() ? tr("El motor se ha detenido.") : tr("El motor se ha detenido: %1").arg(detail));
+    });
+}
+
+Backend::~Backend() {
+    if (process_.state() != QProcess::NotRunning) {
+        disconnect(&process_, nullptr, this, nullptr);
+        process_.write("{\"action\":\"quit\"}\n");
+        process_.waitForBytesWritten(500);
+        if (!process_.waitForFinished(1000)) {
+            process_.kill();
+            process_.waitForFinished(1000);
+        }
+    }
+}
+
+void Backend::start(const QString &program) {
+    if (process_.state() != QProcess::NotRunning) return;
+    ready_ = busy_ = false;
+    starting_ = true;
+    cppEngine_ = false;
+    program_ = program;
+    output_.clear(); stderr_.clear(); pending_.clear(); planId_.clear(); cancelRequested_ = false; indexPending_ = false;
+    auto environment = QProcessEnvironment::systemEnvironment();
+    if (!indexDirectory_.isEmpty() && !environment.contains("JULIA_CPP_INDEX_DIR"))
+        environment.insert("JULIA_CPP_INDEX_DIR", indexDirectory_);
+    if (!modelOverride_.isEmpty()) environment.insert("JULIA_CPP_MODEL", modelOverride_);
+    if (preserveConfig_) {
+        environment.insert("JULIA_CPP_PRESERVE_CONFIG", "1");
+        environment.insert("JULIA_N_GPU_LAYERS", QString::number(gpuLayers_));
+    }
+    process_.setProcessEnvironment(environment);
+    emit stateChanged();
+    emit statusChanged(tr("Iniciando el motor local…"));
+    process_.start(program, {});
+}
+
+bool Backend::indexProject(const QString &path) {
+    if (!supportsIndexing() || path.trimmed().isEmpty()) return false;
+    const QJsonObject request{{"action", "project"}, {"path", path}};
+    busy_ = indexPending_ = true;
+    if (!writeRequest(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n')) return false;
+    emit stateChanged();
+    emit statusChanged(tr("Indexando el proyecto…"));
+    return true;
+}
+
+bool Backend::switchModel(const QString &modelPath) {
+    if (!supportsModelSelection() || modelPath.isEmpty() || process_.state() != QProcess::Running) return false;
+    modelOverride_ = modelPath;
+    preserveConfig_ = true;
+    switching_ = true;
+    ready_ = starting_ = false;
+    emit statusChanged(tr("Cambiando de modelo…"));
+    emit stateChanged();
+    process_.write("{\"action\":\"quit\"}\n");
+    const auto pid = process_.processId();
+    QTimer::singleShot(2000, this, [this, pid] {
+        if (switching_ && process_.processId() == pid) process_.kill();
+    });
+    return true;
+}
+
+void Backend::cancel() {
+    if (!busy_ || process_.state() == QProcess::NotRunning) return;
+    cancelRequested_ = true;
+    process_.kill();
+}
+
+bool Backend::sendPlan(const QString &system, const QString &text, const QString &id) {
+    if (!ready_ || busy_ || id.isEmpty()) return false;
+    const QJsonObject request{{"action", "plan"}, {"system", system}, {"text", text}, {"id", id}, {"max_tokens", 1024}, {"temperature", 0.1}};
+    planId_ = id;
+    busy_ = true;
+    if (!writeRequest(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n')) return false;
+    emit stateChanged();
+    emit statusChanged(tr("Preparando propuesta de herramienta…"));
+    return true;
+}
+
+bool Backend::sendChat(const QString &text, const QJsonArray &history) {
+    if (!canSend() || text.trimmed().isEmpty()) return false;
+    QJsonArray textHistory;
+    for (const auto &entry : history) {
+        const auto message = entry.toObject();
+        const auto role = message.value("role").toString();
+        if ((role == "user" || role == "assistant" || role == "tool") && message.value("text").isString())
+            textHistory.append(QJsonObject{{"role", role}, {"text", message.value("text")}});
+    }
+    const QJsonObject request{{"action", "chat"}, {"text", text}, {"history", textHistory}};
+    const auto data = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
+    busy_ = true;
+    if (!ready_) {
+        pending_ = data;
+        emit stateChanged();
+        emit statusChanged(tr("Mensaje en cola; se enviará cuando el modelo esté listo."));
+        return true;
+    }
+    if (!writeRequest(data)) return false;
+    emit stateChanged();
+    return true;
+}
+
+bool Backend::writeRequest(const QByteArray &data) {
+    if (process_.write(data) != data.size()) {
+        fail(tr("No se pudo enviar el mensaje al motor."));
+        return false;
+    }
+    return true;
+}
+
+void Backend::readOutput() {
+    output_.append(process_.readAllStandardOutput());
+    qsizetype end;
+    while ((end = output_.indexOf('\n')) >= 0) {
+        const auto line = output_.left(end);
+        output_.remove(0, end + 1);
+        handleLine(line);
+    }
+    // Never let a malformed backend consume unbounded memory.
+    if (output_.size() > 8 * 1024 * 1024) {
+        process_.kill();
+        fail(tr("La respuesta del motor supera el límite permitido."));
+    }
+}
+
+void Backend::handleLine(const QByteArray &line) {
+    const auto document = QJsonDocument::fromJson(line);
+    if (!document.isObject()) return;
+    const auto event = document.object();
+    const auto type = event.value("type").toString();
+    const auto text = event.value("text").toString();
+    if (type == "ready") {
+        ready_ = true;
+        starting_ = false;
+        cppEngine_ = event.value("engine").toString() == "julia-cpp";
+        if (cppEngine_) gpuLayers_ = event.value("gpu_layers_requested").toInt();
+        if (!pending_.isEmpty()) {
+            const auto request = pending_;
+            pending_.clear();
+            if (!writeRequest(request)) return;
+            emit statusChanged(tr("Pensando…"));
+        } else {
+            emit statusChanged(text);
+        }
+        emit stateChanged();
+    } else if (type == "plan" && busy_ && !planId_.isEmpty() && event.value("id").toString() == planId_) {
+        planId_.clear();
+        busy_ = false;
+        emit planReceived(text);
+        emit stateChanged();
+    } else if (type == "done" && busy_ && indexPending_) {
+        busy_ = indexPending_ = false;
+        emit indexCompleted(text);
+        emit stateChanged();
+        emit statusChanged(tr("Lista"));
+    } else if (type == "answer" && busy_ && planId_.isEmpty() && !indexPending_) {
+        busy_ = false;
+        emit answerReceived(text);
+        emit stateChanged();
+        emit statusChanged(tr("Lista"));
+    } else if (type == "error") {
+        const bool wasBusy = busy_;
+        busy_ = false;
+        if (!ready_) starting_ = false;
+        pending_.clear();
+        planId_.clear();
+        indexPending_ = false;
+        if (wasBusy) emit requestFailed(text);
+        emit stateChanged();
+        emit statusChanged(text);
+    } else if (type == "status" || type == "warning") {
+        emit statusChanged(text);
+    } else if (type == "download") {
+        const auto total = event.value("total").toDouble();
+        const auto done = event.value("downloaded").toDouble();
+        emit statusChanged(total > 0 ? tr("Descargando modelo… %1 %").arg(qMin(100, int(done * 100 / total)))
+                                     : tr("Descargando modelo…"));
+    }
+}
+
+void Backend::fail(const QString &text) {
+    const bool wasBusy = busy_;
+    ready_ = busy_ = false;
+    starting_ = false;
+    cppEngine_ = false;
+    pending_.clear();
+    planId_.clear();
+    indexPending_ = false;
+    if (wasBusy) emit requestFailed(text);
+    emit statusChanged(text);
+    emit stateChanged();
+}

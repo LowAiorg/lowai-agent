@@ -556,7 +556,10 @@ fn run() -> Result<()> {
                 }
                 "title" => {
                     let text = request["text"].as_str().context("Falta el texto")?;
-                    let result = agent.complete_with_system(TITLE_PROMPT, text, 24, 0.3)?;
+                    // Reasoning models may spend a few hundred tokens on the
+                    // chain of thought before emitting the title. The previous
+                    // 24-token budget produced empty titles for LFM2.5.
+                    let result = agent.complete_with_system(TITLE_PROMPT, text, 512, 0.3)?;
                     let stats = usage(&result);
                     event(json!({
                         "type":"title",

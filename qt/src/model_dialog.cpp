@@ -1,0 +1,178 @@
+#include "model_dialog.h"
+
+#include <QComboBox>
+#include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QRegularExpression>
+#include <QTimer>
+#include <QVBoxLayout>
+
+ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate, QWidget *parent)
+    : QDialog(parent), downloader_(std::move(downloader)), directory_(std::move(directory)), canActivate_(canActivate) {
+    setWindowTitle("Modelos locales");
+    resize(520, 360);
+    auto *root = new QVBoxLayout(this);
+    root->addWidget(new QLabel("Elige un modelo del catálogo:"));
+    modelsBox_ = new QComboBox;
+    modelsBox_->setAccessibleName("Modelo del catálogo");
+    root->addWidget(modelsBox_);
+    details_ = new QLabel;
+    details_->setWordWrap(true);
+    root->addWidget(details_);
+    auto *folderRow = new QHBoxLayout;
+    directoryLabel_ = new QLabel;
+    directoryLabel_->setWordWrap(true);
+    browse_ = new QPushButton("Cambiar carpeta…");
+    folderRow->addWidget(directoryLabel_, 1); folderRow->addWidget(browse_);
+    root->addLayout(folderRow);
+    status_ = new QLabel("Cargando catálogo…"); status_->setWordWrap(true);
+    root->addWidget(status_);
+    progress_ = new QProgressBar; progress_->setRange(0, 100); progress_->setValue(0);
+    root->addWidget(progress_);
+    root->addStretch();
+    auto *actions = new QHBoxLayout;
+    download_ = new QPushButton("Descargar");
+    activate_ = new QPushButton("Verificar y usar");
+    cancel_ = new QPushButton("Cerrar");
+    actions->addWidget(download_); actions->addWidget(activate_); actions->addStretch(); actions->addWidget(cancel_);
+    root->addLayout(actions);
+    connect(modelsBox_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { updateUi(); });
+    connect(browse_, &QPushButton::clicked, this, [this] {
+        const auto directory = QFileDialog::getExistingDirectory(this, "Carpeta para modelos", directory_);
+        if (!directory.isEmpty()) { directory_ = directory; updateUi(); }
+    });
+    connect(download_, &QPushButton::clicked, this, [this] { startOperation(false); });
+    connect(activate_, &QPushButton::clicked, this, [this] { startOperation(true); });
+    connect(cancel_, &QPushButton::clicked, this, [this] { reject(); });
+    connect(&process_, &QProcess::readyReadStandardOutput, this, [this] {
+        stdout_.append(process_.readAllStandardOutput());
+        if (stdout_.size() > 2 * 1024 * 1024) {
+            stderr_ = "La respuesta del gestor de modelos es demasiado grande.";
+            process_.kill();
+        }
+    });
+    connect(&process_, &QProcess::readyReadStandardError, this, [this] {
+        stderr_.append(process_.readAllStandardError());
+        if (stderr_.size() > 8192) stderr_ = stderr_.right(8192);
+        const auto matches = QRegularExpression("(\\d{1,3})%").globalMatch(QString::fromUtf8(stderr_));
+        auto it = matches;
+        int percent = -1;
+        while (it.hasNext()) percent = it.next().captured(1).toInt();
+        if (percent >= 0) progress_->setValue(qBound(0, percent, 100));
+    });
+    connect(&process_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            mode_.clear(); status_->setText("No se pudo iniciar el gestor de modelos: " + process_.errorString());
+            updateUi();
+        }
+    });
+    connect(&process_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &ModelDialog::finished);
+    updateUi();
+    startList();
+}
+
+void ModelDialog::startList() {
+    mode_ = "list"; stderr_.clear(); stdout_.clear();
+    process_.start(downloader_, {"--list"});
+    updateUi();
+}
+
+QString ModelDialog::modelPath() const {
+    const auto index = modelsBox_->currentIndex();
+    if (index < 0 || index >= models_.size()) return {};
+    return QDir(directory_).filePath(models_[index].toObject().value("id").toString() + ".gguf");
+}
+
+void ModelDialog::startOperation(bool verify) {
+    if (process_.state() != QProcess::NotRunning || modelsBox_->currentIndex() < 0) return;
+    if (verify && !canActivate_) return;
+    if (!verify && !QDir().mkpath(directory_)) { status_->setText("No se pudo crear la carpeta de modelos."); return; }
+    const auto id = models_[modelsBox_->currentIndex()].toObject().value("id").toString();
+    QStringList args{"--id", id, "--directory", directory_};
+    if (verify) args << "--verify";
+    mode_ = verify ? "verify" : "download";
+    stderr_.clear(); stdout_.clear(); progress_->setValue(0);
+    status_->setText(verify ? "Verificando SHA-256…" : "Descargando y verificando el modelo…");
+    process_.start(downloader_, args);
+    updateUi();
+}
+
+void ModelDialog::finished(int exitCode, QProcess::ExitStatus exitStatus) {
+    const auto mode = mode_;
+    mode_.clear();
+    stdout_.append(process_.readAllStandardOutput());
+    const auto output = stdout_;
+    if (closeWhenDone_) { closeWhenDone_ = false; QDialog::reject(); return; }
+    if (exitStatus != QProcess::NormalExit || exitCode != 0) {
+        const auto detail = QString::fromUtf8(stderr_).trimmed();
+        status_->setText(detail.isEmpty() ? "No se pudo completar la operación." : detail.right(1000));
+    } else if (mode == "list") {
+        QJsonParseError error;
+        const auto doc = QJsonDocument::fromJson(output, &error);
+        if (error.error != QJsonParseError::NoError || !doc.isArray() || output.size() > 2 * 1024 * 1024) {
+            status_->setText("El catálogo recibido no es válido.");
+        } else {
+            const auto entries = doc.array();
+            bool valid = true;
+            const QRegularExpression idPattern("^[a-z0-9][a-z0-9.-]{0,80}$");
+            for (const auto &value : entries) {
+                const auto model = value.toObject();
+                if (!value.isObject() || !idPattern.match(model.value("id").toString()).hasMatch() || !model.value("name").isString()) {
+                    valid = false; break;
+                }
+            }
+            if (!valid) { status_->setText("El catálogo recibido contiene entradas inválidas."); updateUi(); return; }
+            models_ = entries;
+            for (const auto &value : models_) {
+                const auto model = value.toObject();
+                modelsBox_->addItem(model.value("name").toString(), model.value("id").toString());
+            }
+            status_->setText("Selecciona un modelo. Las descargas se verifican antes de guardarse.");
+        }
+    } else if (mode == "download") {
+        progress_->setValue(100);
+        status_->setText("Descarga verificada. Ya puedes usar el modelo.");
+    } else if (mode == "verify") {
+        emit modelSelected(modelPath());
+        accept();
+        return;
+    }
+    updateUi();
+}
+
+void ModelDialog::updateUi() {
+    const bool running = process_.state() != QProcess::NotRunning || !mode_.isEmpty();
+    const auto index = modelsBox_->currentIndex();
+    const bool selected = index >= 0 && index < models_.size();
+    const auto model = selected ? models_[index].toObject() : QJsonObject();
+    details_->setText(selected ? model.value("description").toString() + "\nTamaño aproximado: " + QString::number(model.value("size_mb").toInt()) + " MiB" : QString());
+    directoryLabel_->setText("Carpeta: " + directory_);
+    const bool exists = selected && QFileInfo::exists(modelPath());
+    modelsBox_->setEnabled(!running && selected); browse_->setEnabled(!running);
+    download_->setEnabled(!running && selected && !exists);
+    activate_->setEnabled(!running && selected && exists && canActivate_);
+    activate_->setToolTip(canActivate_ ? "Comprobar el archivo y reiniciar el motor C++." : "Disponible cuando el motor C++ está listo.");
+    cancel_->setText(running ? "Cancelar" : "Cerrar");
+}
+
+void ModelDialog::cancelProcess() {
+    if (process_.state() == QProcess::NotRunning) return;
+    status_->setText("Cancelando…");
+    process_.terminate();
+    const auto pid = process_.processId();
+    QTimer::singleShot(3000, this, [this, pid] {
+        if (process_.state() != QProcess::NotRunning && process_.processId() == pid) process_.kill();
+    });
+}
+
+void ModelDialog::reject() {
+    if (process_.state() != QProcess::NotRunning) { closeWhenDone_ = true; cancelProcess(); return; }
+    QDialog::reject();
+}

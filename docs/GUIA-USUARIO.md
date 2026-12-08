@@ -117,7 +117,7 @@ solo se abre al pulsar Hablar.
 
 ## 4. Modelos
 
-El catálogo contiene 21 GGUF Q4_K_M. El selector muestra tamaño y si el modelo
+El catálogo contiene 22 GGUF Q4_K_M. El selector muestra tamaño y si el modelo
 está descargado. Una entrada en el catálogo no implica que la inferencia se haya
 validado en tu hardware.
 
@@ -151,7 +151,7 @@ Notas:
 - `manual:*` usa la plantilla manual indicada.
 - Los modelos grandes pueden no caber en RAM/VRAM; el contexto y la caché
   consumen memoria adicional.
-- Las 21 URL fijan revisión y SHA-256; la descarga verifica firma GGUF y hash.
+- Las 22 URL fijan revisión y SHA-256; la descarga verifica firma GGUF y hash.
 - Un hash incorrecto conserva el archivo para revisión.
 - Los modelos personalizados fuera del catálogo aparecen como «Actual».
 

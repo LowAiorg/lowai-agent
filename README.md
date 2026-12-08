@@ -47,7 +47,7 @@ JULIA combina dos rutas:
 Capacidades principales:
 
 - Chat GTK en español, tema claro/oscuro y bloques de código.
-- Selector entre 21 modelos GGUF Q4_K_M, con descarga y verificación SHA-256.
+- Selector entre 22 modelos GGUF Q4_K_M, con descarga y verificación SHA-256.
 - Indicador en la barra superior, conversaciones independientes y copia completa.
 - Voz local con Vosk y respuesta hablada con Speech Dispatcher.
 - Memoria Memvid: conversaciones, proyectos y documentación aprendida.
@@ -163,7 +163,7 @@ También puedes preguntar «¿qué herramientas tienes?» o «ayuda».
 
 ### Modelos
 
-El catálogo incluye 21 modelos Q4_K_M, desde SmolLM2 360M hasta Phi-4 14B. La
+El catálogo incluye 22 modelos Q4_K_M, desde SmolLM2 360M hasta Phi-4 14B. La
 tabla completa está en [docs/GUIA-USUARIO.md#modelos](docs/GUIA-USUARIO.md#modelos).
 
 - Si el modelo ya está descargado, el motor se reinicia con él.
@@ -171,7 +171,7 @@ tabla completa está en [docs/GUIA-USUARIO.md#modelos](docs/GUIA-USUARIO.md#mode
 - Los modelos grandes pueden no caber en RAM o VRAM.
 - Los modelos personalizados fuera del catálogo aparecen como «Actual».
 
-Las 21 referencias fijan revisión y SHA-256. Las descargas comprueban la firma
+Las 22 referencias fijan revisión y SHA-256. Las descargas comprueban la firma
 GGUF y el hash antes de publicar el archivo definitivo; un hash incorrecto
 conserva el archivo para revisión. La publicación usa un temporal propio y
 requiere enlaces duros en el sistema de archivos.

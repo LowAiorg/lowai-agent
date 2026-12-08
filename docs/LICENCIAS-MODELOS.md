@@ -26,6 +26,7 @@ Esta tabla sirve como inventario para revisión; no sustituye la model card, los
 | `deepseek-coder-6.7b` | DeepSeek-Coder-6.7B-Instruct | other (revisar) | [Abrir](https://huggingface.co/TheBloke/deepseek-coder-6.7B-instruct-GGUF) | Pendiente; revisar términos |
 | `qwen2.5-coder-7b` | Qwen2.5-Coder-7B-Instruct | Apache-2.0 | [Abrir](https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF) | Pendiente de confirmar uso/redistribución |
 | `qwen3-8b` | Qwen3-8B-Instruct | Apache-2.0 | [Abrir](https://huggingface.co/Qwen/Qwen3-8B-GGUF) | Pendiente de confirmar uso/redistribución |
+| `lfm2.5-8b-a1b` | LFM2.5-8B-A1B | other (revisar) | [Abrir](https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF) | Pendiente; revisar LFM Open License 1.0 |
 | `mistral-7b` | Mistral-7B-Instruct-v0.3 | No declarada | [Abrir](https://huggingface.co/MaziyarPanahi/Mistral-7B-Instruct-v0.3-GGUF) | Pendiente; revisar términos |
 | `codellama-7b` | CodeLlama-7B-Instruct | Llama 2 | [Abrir](https://huggingface.co/TheBloke/CodeLlama-7B-Instruct-GGUF) | Pendiente de confirmar uso/redistribución |
 | `phi4-14b` | Phi-4-14B | MIT | [Abrir](https://huggingface.co/bartowski/phi-4-GGUF) | Pendiente de confirmar uso/redistribución |

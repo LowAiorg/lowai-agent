@@ -28,7 +28,7 @@
       "case": "T3 fallido rechazado",
       "kind": "injected",
       "passed": true,
-      "detail": "Evidencia T3 no aprobada: t3-mistral-7b-cpu-2026-12-06.json"
+      "detail": "Evidencia T3 no aprobada: t3-lfm2.5-8b-a1b-cpu-2026-12-08.json"
     },
     {
       "case": "URL sin revisión rechazada",

@@ -13,6 +13,12 @@ help: change this to
     |
 
 warning: `aten-ia` (build script) generated 1 warning
+warning: aten-ia@0.3.12: copied libggml-base.a (1312656 bytes)
+warning: aten-ia@0.3.12: copied libllama-common.a (12652314 bytes)
+warning: aten-ia@0.3.12: copied libllama.a (8634200 bytes)
+warning: aten-ia@0.3.12: copied libggml-cpu.a (1453468 bytes)
+warning: aten-ia@0.3.12: copied libggml.a (61948 bytes)
+warning: aten-ia@0.3.12: using local prebuilt llama libs from /home/x/JULIA/.build/libs-avx2
 warning: this `if` statement can be collapsed
    --> src/finetune.rs:162:5
     |
@@ -176,4 +182,4 @@ note: consider initializing the variable with `config::Config { data_dir: root.j
    = note: `#[warn(clippy::field_reassign_with_default)]` on by default
 
 warning: `aten-ia` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p aten-ia -- ` to apply 8 suggestions)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.20s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.36s

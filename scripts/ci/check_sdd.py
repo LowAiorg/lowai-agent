@@ -132,7 +132,7 @@ def validate_local_evidence(catalog, evidence_path):
     if data.get("schema_version") != 1 or data.get("status") != "ok":
         raise ValueError("Evidencia local no aprobada")
     if data.get("checked") != len(catalog) or data.get("ok") != len(catalog):
-        raise ValueError("Evidencia local no cubre los 21 modelos")
+        raise ValueError("Evidencia local no cubre todos los modelos del catálogo")
     entries = {entry.get("id"): entry for entry in data.get("entries") or []}
     if set(entries) != {entry["id"] for entry in catalog}:
         raise ValueError("Evidencia local con IDs distintos del catálogo")
@@ -176,7 +176,7 @@ def validate_hf_evidence(catalog, plan, evidence_path):
     if data.get("status") != "ok":
         raise ValueError("Evidencia HF no aprobada")
     if data.get("checked") != len(catalog) or data.get("ok") != len(catalog):
-        raise ValueError("Evidencia HF no cubre los 21 modelos")
+        raise ValueError("Evidencia HF no cubre todos los modelos del catálogo")
     if not isinstance(data.get("scope"), str) or not data["scope"].strip():
         raise ValueError("Evidencia HF sin alcance")
     entries = {}

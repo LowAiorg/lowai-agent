@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-12-07T02:08:28.378931+00:00",
-  "platform": "Linux-7.3.7-x64v3-xanmod1-x86_64-with-glibc2.39",
+  "created_at": "2026-12-08T09:53:40.770125+00:00",
+  "platform": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
   "status": "passed",
   "checks": [
     {
@@ -31,7 +31,7 @@
     {
       "name": "evidence_hashes",
       "passed": true,
-      "output": "  ok    7 logs íntegros, 21 modelos validados, 21 licencias contrastadas y 21 documentadas, 21 archivos locales verificados, 3 casos de almacenamiento, 18 evidencias T3, 59 archivos de evidencia y 36 fuentes con hash; 10 casos de integración y 9 fallos inyectados rechazados; smoke de Gemma 3 coherente\n"
+      "output": "  ok    7 logs íntegros, 22 modelos validados, 22 licencias contrastadas y 22 documentadas, 22 archivos locales verificados, 3 casos de almacenamiento, 19 evidencias T3, 60 archivos de evidencia y 36 fuentes con hash; 10 casos de integración y 9 fallos inyectados rechazados; smoke de Gemma 3 coherente\n"
     },
     {
       "name": "packaging_syntax_and_diff",
@@ -41,17 +41,17 @@
   ],
   "scope": "Archivos requeridos, enlaces locales, configuración de ejemplo, secretos en archivos versionados, parseo YAML y pasos JULIA, integridad de evidencias SDD, smoke coherente con el catálogo y sintaxis de empaquetado. No es una ejecución remota de CI ni una auditoría de secretos.",
   "source_sha256": {
-    "README.md": "22284f9c0f6d373bbf8734f95eb990e214199fce0cb1ed814e454b4f7e652e71",
-    "docs/README.md": "73ec7bd3a6c704d88138338256557f56ea7af0395b101f3c2af4634a40ab4db1",
-    "docs/GUIA-USUARIO.md": "9421c72948688047c34673beb817e2b0af4c2fbdce7449a419afa3453c818b72",
+    "README.md": "87d07594333790f797cdc947b4a8c4e305701f5a3a529ddc6d520ba080983d57",
+    "docs/README.md": "cd9a96948aca286d53dc2e10b804d50d31bb5a7d6a75b8f88b1dc6e64814a64d",
+    "docs/GUIA-USUARIO.md": "6be422aa8a78643b82f519b0da957fd145f8987f8fb5d9d3abd2546f514ce8e0",
     "docs/ARQUITECTURA.md": "e30e9c6bcbb0536e3fb066d2463db0c2d41d886538ac55f72dc38fb9fda6fe0a",
-    "docs/DESARROLLO.md": "ffa350bdbfd0ee68090d7f4f252974318d0903202dfa8497f1d5e4c81e685172",
+    "docs/DESARROLLO.md": "e504d026248f808d459bdb36deac33b3434a0982a9a6d0dfaf86a19d2dd3483a",
     "docs/CONTEXTO-MODELO.md": "7df8a9bd7d62329bac7dcc63274fe84cd69f7162af7e2ecf4f69fb74af9d883c",
-    "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md": "93ff914c431b02c8a22901e32ec94b8350114bb216566fc468a185dbbf581bd7",
-    "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md": "28f9ee022cf748de8bdb1d4e397f1bd043c0f73158ef712f9c832b2405ef4d37",
-    "docs/LICENCIAS-MODELOS.md": "84cc7bac1490a657a6e0d9f2e45273272a2596906aa5b6d8a4ae75bc5aebeaa6",
+    "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md": "e9a0dfb621af5951ba04f15107a509ddae88b7ea519be2a4f1db779a715da1cc",
+    "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md": "25d3c0beab21ded8d359ce8a66a51b4a109964f9434cefd81feaf167ff3be647",
+    "docs/LICENCIAS-MODELOS.md": "1652ff5b58caf2e1140523bdc0e673503be5be43e151e9ba96834644c704f7e6",
     "scripts/ci/check_docs.py": "9361f6b7b0cb9471b0020d930a35a38bc8b09b1b87551d1fa57153c0d09b5d46",
-    "scripts/ci/check_sdd.py": "5ed876727f64aa83945ca3ec6e179b3ec7bc99215390e016d5cd53909e8bc5ae",
+    "scripts/ci/check_sdd.py": "d992045222dfdce403395a4c142988058babd48606f4fd1c9441c77083d44120",
     "scripts/ci/check_deb_sdd.py": "501e0aadd51b88b0d633a641febe44a28c74bdf63d66785773d791969fcdeaf4",
     "scripts/ci/check_catalog_hf.py": "57a6be8437ea79e1f0428a2425ef939f8df7f3a0802572865067230e892347b9",
     "scripts/ci/check_local_models.py": "6acaf89aef4c6e23812fce735d8ba0c9bb5d3bd37bf2d65fe573224cedf1e823",

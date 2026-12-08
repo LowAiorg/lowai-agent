@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "utc": "2026-12-06T05:52:57.573979+00:00",
+  "utc": "2026-12-08T09:25:59.720686+00:00",
   "scope": "Revisión fijada, tamaño y SHA-256 LFS publicados por la API de Hugging Face. No descarga pesos ni demuestra inferencia; la licencia es metadato para revisión.",
-  "checked": 21,
-  "ok": 21,
+  "checked": 22,
+  "ok": 22,
   "status": "ok",
   "entries": [
     {
@@ -259,6 +259,21 @@
       "sha256_hf": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
       "sha256_ok": true,
       "license": "apache-2.0",
+      "status": "ok"
+    },
+    {
+      "id": "lfm2.5-8b-a1b",
+      "repo": "LiquidAI/LFM2.5-8B-A1B-GGUF",
+      "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
+      "file": "LFM2.5-8B-A1B-Q4_K_M.gguf",
+      "size_bytes": 5155564768,
+      "size_mb_catalog": 4917,
+      "size_mb_hf": 4917,
+      "size_ok": true,
+      "sha256_catalog": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+      "sha256_hf": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+      "sha256_ok": true,
+      "license": "other",
       "status": "ok"
     },
     {

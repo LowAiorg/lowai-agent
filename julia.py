@@ -1856,14 +1856,16 @@ class Julia:
             self.plan_event = event
             self.plan_result = None
         try:
+            # Reasoning models need room for the chain of thought before the
+            # JSON action; non-reasoning models still stop at EOG.
             self._write_backend({'action': 'plan', 'id': request_id, 'system': system,
-                                 'text': prompt, 'max_tokens': 320, 'temperature': 0.1})
+                                 'text': prompt, 'max_tokens': 1024, 'temperature': 0.1})
         except (OSError, RuntimeError) as exc:
             with self.plan_lock:
                 self.plan_event = None
                 self.plan_id = None
             raise RuntimeError(f'No puedo comunicarme con el motor: {exc}') from exc
-        deadline = time.monotonic() + 120
+        deadline = time.monotonic() + 300
         while not event.wait(timeout=0.2):
             if self.cancel_event and self.cancel_event.is_set():
                 with self.plan_lock:
@@ -2334,7 +2336,7 @@ class Julia:
         self.pending_code = False
         try:
             self._write_backend({'action': 'code', 'text': text,
-                                 'max_tokens': 512, 'temperature': 0.2})
+                                 'max_tokens': 1024, 'temperature': 0.2})
             self.set_status('Escribiendo código…')
         except (BrokenPipeError, OSError, AttributeError, RuntimeError, ValueError) as exc:
             self.handle({'type': 'error', 'text': 'No puedo comunicarme con el motor: ' + str(exc)})

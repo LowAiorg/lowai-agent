@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-08T09:37:50.012583+00:00",
+  "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos, texto no vacío, UTF-8 y marcadores; registra EOG heurístico, pero no evalúa calidad ni confirma el final de generación.",
+  "backend": "julia-backend",
+  "backend_sha256": "9a755ac15e71c016605458dff9a709a9f0feb82908e6618bc2166e09c960f48f",
+  "model": "lfm2.5-8b-a1b.gguf",
+  "model_sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+  "parameters": {
+    "context": 4096,
+    "max_tokens": 1024,
+    "threads": 8,
+    "batch": 256,
+    "gpu_layers": 0,
+    "kv_k": "f16",
+    "kv_v": "f16"
+  },
+  "steps": [
+    {
+      "action": "ready",
+      "event": {
+        "chat_template": "auto",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "n_batch": 256,
+        "n_ctx": 4096,
+        "text": "Lista · lfm2.5-8b-a1b.gguf",
+        "type": "ready"
+      },
+      "ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "El cielo parece azul porque la atmósfera dispersa más la luz de ondas cortas (azules) que las longas (rojas).",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 221,
+          "elapsed_ms": 9845,
+          "n_ctx": 4096,
+          "prompt_tokens": 47,
+          "tokens_per_second": 22.447943118334177
+        }
+      },
+      "text": "El cielo parece azul porque la atmósfera dispersa más la luz de ondas cortas (azules) que las longas (rojas).",
+      "elapsed_ms": 9864,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 1024,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Este fenómeno se debe a la dispersión de la luz solar por las moléculas de aire, fenómeno conocido como dispersión de Rayleigh.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 398,
+          "elapsed_ms": 17747,
+          "n_ctx": 4096,
+          "prompt_tokens": 96,
+          "tokens_per_second": 22.426325576153715
+        }
+      },
+      "text": "Este fenómeno se debe a la dispersión de la luz solar por las moléculas de aire, fenómeno conocido como dispersión de Rayleigh.",
+      "elapsed_ms": 17757,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 1024,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Claro, aquí tienes la información: pingüino, ñandú, 日本語.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 329,
+          "elapsed_ms": 14348,
+          "n_ctx": 4096,
+          "prompt_tokens": 50,
+          "tokens_per_second": 22.93002509060496
+        }
+      },
+      "text": "Claro, aquí tienes la información: pingüino, ñandú, 日本語.",
+      "elapsed_ms": 14357,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 1024,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "project",
+      "expected": "done",
+      "event": {
+        "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+        "type": "done"
+      },
+      "text": "Proyecto indexado: 1 archivos. Ya puedes preguntarme por él.",
+      "elapsed_ms": 379,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": null,
+      "eog_suspected": null,
+      "markers_ok": true
+    },
+    {
+      "action": "chat",
+      "expected": "answer",
+      "event": {
+        "text": "Según la guía, el cielo parece azul debido a la dispersión de Rayleigh, la cual dispersa más la luz azul que la luz roja.",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 205,
+          "elapsed_ms": 9568,
+          "n_ctx": 4096,
+          "prompt_tokens": 85,
+          "tokens_per_second": 21.42558528428094
+        }
+      },
+      "text": "Según la guía, el cielo parece azul debido a la dispersión de Rayleigh, la cual dispersa más la luz azul que la luz roja.",
+      "elapsed_ms": 9586,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 1024,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "code",
+      "expected": "answer",
+      "event": {
+        "text": "Esta función recibe dos valores numéricos y devuelve su suma; no se requieren importaciones adicionales. Ejemplo de uso:\n\n```python\ndef sum_two_numbers(a, b):\n    \"\"\"Devuelve la suma de los dos números proporcionados.\"\"\"\n    return a + b\n\n# Ejemplo de ejecución interactiva\nif __name__ == \"__main__\":\n    try:\n        num1 = float(input(\"Ingrese el primer número: \"))\n        num2 = float(input(\"Ingrese el segundo número: \"))\n        result = sum_two_numbers(num1, num2)\n        print(f\"La suma es: {result}\")\n    except ValueError:\n        print(\"Entrada no válida. Por favor, ingrese números.\")\n```",
+        "type": "answer",
+        "usage": {
+          "completion_tokens": 726,
+          "elapsed_ms": 33160,
+          "n_ctx": 4096,
+          "prompt_tokens": 191,
+          "tokens_per_second": 21.893848009650185
+        }
+      },
+      "text": "Esta función recibe dos valores numéricos y devuelve su suma; no se requieren importaciones adicionales. Ejemplo de uso:\n\n```python\ndef sum_two_numbers(a, b):\n    \"\"\"Devuelve la suma de los dos números proporcionados.\"\"\"\n    return a + b\n\n# Ejemplo de ejecución interactiva\nif __name__ == \"__main__\":\n    try:\n        num1 = float(input(\"Ingrese el primer número: \"))\n        num2 = float(input(\"Ingrese el segundo número: \"))\n        result = sum_two_numbers(num1, num2)\n        print(f\"La suma es: {result}\")\n    except ValueError:\n        print(\"Entrada no válida. Por favor, ingrese números.\")\n```",
+      "elapsed_ms": 33162,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 1024,
+      "eog_suspected": true,
+      "markers_ok": true
+    },
+    {
+      "action": "title",
+      "expected": "title",
+      "event": {
+        "id": "",
+        "text": "Color y dispersión del cielo",
+        "type": "title",
+        "usage": {
+          "completion_tokens": 370,
+          "elapsed_ms": 16669,
+          "n_ctx": 4096,
+          "prompt_tokens": 100,
+          "tokens_per_second": 22.19689243505909
+        }
+      },
+      "text": "Color y dispersión del cielo",
+      "elapsed_ms": 16670,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 24,
+      "eog_suspected": false,
+      "markers_ok": true
+    },
+    {
+      "action": "plan",
+      "expected": "plan",
+      "event": {
+        "id": "",
+        "text": "Paso 1: Abrir el archivo y revisar su estructura básica (tamaño, autor, fecha, palabras clave).  \nPaso 2: Leer y validar el contenido, detectando errores, inconsistencias o información esencial.",
+        "type": "plan",
+        "usage": {
+          "completion_tokens": 290,
+          "elapsed_ms": 12724,
+          "n_ctx": 4096,
+          "prompt_tokens": 45,
+          "tokens_per_second": 22.79157497642251
+        }
+      },
+      "text": "Paso 1: Abrir el archivo y revisar su estructura básica (tamaño, autor, fecha, palabras clave).  \nPaso 2: Leer y validar el contenido, detectando errores, inconsistencias o información esencial.",
+      "elapsed_ms": 12725,
+      "ok": true,
+      "utf8_ok": true,
+      "utf8_non_ascii": true,
+      "format_markers": [],
+      "requested_max_tokens": 1024,
+      "eog_suspected": true,
+      "markers_ok": true
+    }
+  ],
+  "errors": [],
+  "stderr_tail": "",
+  "peak_child_rss_kib": 9066236,
+  "status": "ok"
+}

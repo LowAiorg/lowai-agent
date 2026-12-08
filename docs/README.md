@@ -8,7 +8,7 @@
 | [Desarrollo](DESARROLLO.md) | Compilar, probar, SDD, empaquetar, CI y release |
 | [Contexto para modelos](CONTEXTO-MODELO.md) | Qué archivos pasar a un LLM y cómo generar el bundle |
 | [SDD de compatibilidad](SDD-COMPATIBILIDAD-Y-BENCHMARK.md) | Requisitos, decisiones y evidencias de modelos |
-| [Plan de pruebas](PLAN-PRUEBAS-Y-TRAZABILIDAD.md) | Matriz de 21 modelos y criterios de aceptación |
+| [Plan de pruebas](PLAN-PRUEBAS-Y-TRAZABILIDAD.md) | Matriz de 22 modelos y criterios de aceptación |
 | [Licencias de modelos](LICENCIAS-MODELOS.md) | Inventario y checklist legal |
 
 ## Documentos de evidencia
@@ -22,7 +22,7 @@ SDD. El validador `scripts/ci/check_sdd.py` comprueba sus hashes y referencias.
 `SDD-COMPATIBILIDAD-Y-BENCHMARK.md`, `PLAN-PRUEBAS-Y-TRAZABILIDAD.md` y
 `LICENCIAS-MODELOS.md` tienen un formato que consume el validador:
 
-- matriz de 21 modelos con SHA-256 y licencia,
+- matriz de 22 modelos con SHA-256 y licencia,
 - RF-01…RF-11,
 - referencias a todos los archivos de evidencia.
 

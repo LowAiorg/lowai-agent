@@ -1,7 +1,7 @@
 {
-  "utc": "2026-12-06T04:41:54.276077+00:00",
+  "utc": "2026-12-08T09:26:10.457267+00:00",
   "source": "Hugging Face model API, ?blobs=true",
-  "note": "Metadatos publicados: no sustituyen descargar y verificar cada GGUF; Gemma 3 y Llama 3.2 3B coinciden con los archivos locales probados.",
+  "note": "Metadatos publicados: no sustituyen descargar y verificar cada GGUF. Los 22 archivos locales se verifican por separado.",
   "results": [
     {
       "id": "smollm2-360m",
@@ -138,6 +138,14 @@
       "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
       "size": 5027783488,
       "repo": "Qwen/Qwen3-8B-GGUF"
+    },
+    {
+      "id": "lfm2.5-8b-a1b",
+      "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
+      "file": "LFM2.5-8B-A1B-Q4_K_M.gguf",
+      "sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+      "size": 5155564768,
+      "repo": "LiquidAI/LFM2.5-8B-A1B-GGUF"
     },
     {
       "id": "mistral-7b",
