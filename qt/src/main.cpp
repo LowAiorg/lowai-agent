@@ -4,11 +4,15 @@
 #include "file_tools.h"
 #include "tool_proposal.h"
 #include "model_dialog.h"
+#ifdef JULIA_UI_MV2
+#include "mv2_writer.h"
+#endif
 
+#include <QAction>
 #include <QApplication>
-#include <QCloseEvent>
 #include <QComboBox>
 #include <QBuffer>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -20,16 +24,22 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QLocale>
+#include <QMenuBar>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSaveFile>
 #include <QScrollBar>
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QStandardPaths>
 #include <QSet>
+#include <QStyle>
 #include <QTextBrowser>
 #include <QTextDocument>
+#include <QUrl>
 #include <QUuid>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -53,61 +63,106 @@ protected:
 class ChatWindow : public QWidget {
 public:
     ChatWindow() {
-        setWindowTitle("JULIA · Vista previa Qt");
-        resize(560, 740);
+        setWindowTitle("Julia");
+        resize(900, 760);
         setMinimumSize(360, 460);
         setObjectName("window");
         auto *root = new QVBoxLayout(this);
         root->setContentsMargins(22, 22, 22, 22);
         root->setSpacing(14);
+        auto *menuBar = new QMenuBar;
+        root->setMenuBar(menuBar);
+        auto *chatMenu = menuBar->addMenu("&Conversación");
+        auto *engineMenu = menuBar->addMenu("&Motor");
+        auto *projectMenu = menuBar->addMenu("&Proyecto");
+        auto *viewMenu = menuBar->addMenu("&Vista");
+        chatMenu->setIcon(style()->standardIcon(QStyle::SP_FileDialogListView));
+        engineMenu->setIcon(style()->standardIcon(QStyle::SP_ComputerIcon));
+        projectMenu->setIcon(style()->standardIcon(QStyle::SP_DirOpenIcon));
+        viewMenu->setIcon(style()->standardIcon(QStyle::SP_DesktopIcon));
+        auto addAction = [this](QMenu *menu, const QString &label, QStyle::StandardPixmap icon) {
+            return menu->addAction(style()->standardIcon(icon), label);
+        };
+        newConversation_ = addAction(chatMenu, "&Nueva conversación", QStyle::SP_FileIcon);
+        newConversation_->setShortcut(QKeySequence::New);
+        renameConversation_ = addAction(chatMenu, "&Renombrar…", QStyle::SP_FileDialogDetailedView);
+        importMvp_ = addAction(chatMenu, "&Importar conversaciones…", QStyle::SP_DialogOpenButton);
+#ifdef JULIA_UI_MV2
+        exportMv2_ = addAction(chatMenu, "&Exportar texto a una memoria MV2…", QStyle::SP_DialogSaveButton);
+        exportMv2_->setObjectName("export-mv2");
+        connect(exportMv2_, &QAction::triggered, this, [this] { exportConversationMv2(); });
+#endif
+        modelsButton_ = addAction(engineMenu, "&Modelos…", QStyle::SP_DriveHDIcon);
+        auto *retry = addAction(engineMenu, "&Reintentar inicio", QStyle::SP_BrowserReload);
+        cancelButton_ = addAction(engineMenu, "&Cancelar tarea", QStyle::SP_BrowserStop);
+        connect(cancelButton_, &QAction::triggered, this, [this] { backend_.cancel(); });
+        connect(retry, &QAction::triggered, this, [this] { backend_.start(backendPath()); });
+        folderButton_ = addAction(projectMenu, "&Ver carpeta…", QStyle::SP_DirOpenIcon);
+        folderButton_->setObjectName("select-project");
+        readButton_ = addAction(projectMenu, "&Leer archivo…", QStyle::SP_FileDialogContentsView);
+        createButton_ = addAction(projectMenu, "&Crear archivo…", QStyle::SP_DialogSaveButton);
+        indexButton_ = addAction(projectMenu, "&Indexar proyecto", QStyle::SP_FileDialogListView);
+        indexButton_->setObjectName("index-project");
+        projectMenu->addSeparator();
+        agentButton_ = addAction(projectMenu, "&Modo herramientas", QStyle::SP_ComputerIcon);
+        agentButton_->setObjectName("tool-mode");
+        agentButton_->setCheckable(true);
+        agentButton_->setToolTip("El modelo propone herramientas y tú confirmas cada operación.");
+        speechAction_ = addAction(viewMenu, "&Leer respuestas en voz alta", QStyle::SP_MediaVolume);
+        speechAction_->setObjectName("speak-answers");
+        speechAction_->setCheckable(true);
+        speechAction_->setToolTip("Lee las nuevas respuestas en español mediante Speech Dispatcher.");
+        speech_.setStandardOutputFile(QProcess::nullDevice());
+        speech_.setStandardErrorFile(QProcess::nullDevice());
+        connect(&speech_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+            if (error == QProcess::FailedToStart) speechFailed();
+        });
+        connect(&speech_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+                this, [this](int code, QProcess::ExitStatus result) {
+            if (code != 0 || result == QProcess::CrashExit) speechFailed();
+        });
+        auto *showThinking = addAction(viewMenu, "&Desplegar razonamiento", QStyle::SP_ArrowDown);
+        showThinking->setCheckable(true);
+        connect(showThinking, &QAction::toggled, this, [this](bool show) {
+            expandThinking_ = show;
+            thinkingOverrides_.clear();
+            render(true);
+        });
+
         auto *heading = new QHBoxLayout;
-        auto *badge = new QLabel("J");
-        badge->setObjectName("badge");
-        badge->setAlignment(Qt::AlignCenter);
-        badge->setFixedSize(44, 44);
+        avatar_ = new QLabel;
+        avatar_->setObjectName("avatar");
+        avatar_->setAlignment(Qt::AlignCenter);
+        avatar_->setFixedSize(72, 72);
         auto *titles = new QVBoxLayout;
-        auto *title = new QLabel("JULIA"); title->setObjectName("title");
-        auto *subtitle = new QLabel("Tu asistente local"); subtitle->setObjectName("muted");
-        titles->addWidget(title); titles->addWidget(subtitle);
-        auto *retry = new QPushButton("Reintentar");
-        modelsButton_ = new QPushButton("Modelos…");
-        modelsButton_->setToolTip("Consultar, descargar y seleccionar modelos");
-        cancelButton_ = new QPushButton("Cancelar");
-        cancelButton_->setToolTip("Cancelar la tarea y detener el motor; puedes reiniciarlo después");
-        connect(cancelButton_, &QPushButton::clicked, this, [this] { backend_.cancel(); });
-        retry->setToolTip("Volver a iniciar el motor local");
-        connect(retry, &QPushButton::clicked, this, [this] { backend_.start(backendPath()); });
-        heading->addWidget(badge); heading->addLayout(titles); heading->addStretch(); heading->addWidget(modelsButton_); heading->addWidget(cancelButton_); heading->addWidget(retry);
+        auto *title = new QLabel("Julia"); title->setObjectName("title");
+        status_ = new QLabel("Preparando Julia…");
+        status_->setObjectName("status");
+        status_->setTextFormat(Qt::PlainText);
+        status_->setWordWrap(true);
+        titles->addWidget(title);
+        titles->addWidget(status_);
+        heading->addWidget(avatar_);
+        heading->addLayout(titles, 1);
+        auto *stop = new QPushButton(cancelButton_->icon(), "Detener");
+        connect(stop, &QPushButton::clicked, cancelButton_, &QAction::trigger);
+        connect(cancelButton_, &QAction::changed, stop, [stop, this] {
+            stop->setVisible(cancelButton_->isEnabled());
+        });
+        heading->addWidget(stop);
         root->addLayout(heading);
-        auto *conversationsRow = new QHBoxLayout;
+
         conversations_ = new QComboBox;
         conversations_->setAccessibleName("Conversaciones");
-        newConversation_ = new QPushButton("Nueva");
-        renameConversation_ = new QPushButton("Renombrar");
-        conversationsRow->addWidget(conversations_, 1);
-        conversationsRow->addWidget(newConversation_);
-        conversationsRow->addWidget(renameConversation_);
-        root->addLayout(conversationsRow);
-        auto *toolsRow = new QHBoxLayout;
-        folderButton_ = new QPushButton("Ver carpeta…");
-        folderButton_->setToolTip("Seleccionar una carpeta y mostrar su contenido en la conversación");
-        readButton_ = new QPushButton("Leer archivo…");
-        createButton_ = new QPushButton("Crear archivo…");
-        indexButton_ = new QPushButton("Indexar proyecto");
-        indexButton_->setToolTip("Guardar un índice local del proyecto para consultar su contenido");
-        agentButton_ = new QPushButton("Modo herramientas");
-        agentButton_->setCheckable(true);
-        agentButton_->setToolTip("El modelo propone herramientas; debes confirmar cada operación");
-        toolsRow->addWidget(folderButton_); toolsRow->addWidget(readButton_); toolsRow->addWidget(createButton_); toolsRow->addStretch();
-        root->addLayout(toolsRow);
-        auto *modesRow = new QHBoxLayout;
-        modesRow->addWidget(indexButton_); modesRow->addWidget(agentButton_); modesRow->addStretch();
-        root->addLayout(modesRow);
-        status_ = new QLabel("Preparando JULIA…");
-        status_->setObjectName("status"); status_->setWordWrap(true);
-        root->addWidget(status_);
+        root->addWidget(conversations_);
         history_ = new QTextBrowser;
-        history_->setOpenExternalLinks(false);
+        history_->setOpenLinks(false);
+        connect(history_, &QTextBrowser::anchorClicked, this, [this](const QUrl &url) {
+            if (url.scheme() != "julia-thinking") return;
+            const auto id = url.path();
+            if (!thinkingOverrides_.remove(id)) thinkingOverrides_.insert(id);
+            render(true);
+        });
         history_->setObjectName("history");
         history_->setAccessibleName("Conversación");
         root->addWidget(history_, 1);
@@ -122,43 +177,95 @@ public:
         send_ = new QPushButton("Enviar"); send_->setObjectName("send");
         imageButton_ = new QPushButton("Imagen");
         imageButton_->setToolTip("Añadir imagen a la conversación; el modelo actual no puede analizarla");
-        composer->addWidget(input_, 1); composer->addWidget(imageButton_); composer->addWidget(send_);
+        dictationButton_ = new QPushButton(style()->standardIcon(QStyle::SP_MediaPlay), "Dictar");
+        dictationButton_->setToolTip("Captura voz localmente y añade la transcripción al borrador.");
+        connect(dictationButton_, &QPushButton::clicked, this, [this] { toggleDictation(); });
+        connect(&dictation_, &QProcess::stateChanged, this, [this] { updateSend(); });
+        connect(&dictation_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+            if (error == QProcess::FailedToStart)
+                status_->setText("No se pudo iniciar el dictado: " + dictation_.errorString());
+        });
+        connect(&dictation_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+                this, [this](int code, QProcess::ExitStatus result) {
+            if (code != 0 || result == QProcess::CrashExit) {
+                status_->setText(QString::fromUtf8(dictation_.readAllStandardError()).trimmed().right(500));
+                return;
+            }
+            const auto body = QJsonDocument::fromJson(dictation_.readAllStandardOutput()).object();
+            const auto words = body.value("text").toString().trimmed();
+            if (words.isEmpty()) {
+                status_->setText("No se detectó voz.");
+                return;
+            }
+            if (!input_->toPlainText().trimmed().isEmpty()) input_->insertPlainText(" ");
+            input_->insertPlainText(words);
+            input_->setFocus();
+            status_->setText("Dictado añadido al borrador.");
+        });
+        composer->addWidget(input_, 1);
+        composer->addWidget(imageButton_);
+        composer->addWidget(dictationButton_);
+        composer->addWidget(send_);
         root->addLayout(composer);
-        auto *note = new QLabel("Vista previa: el historial se guarda por separado del MVP.");
-        note->setObjectName("muted"); note->setWordWrap(true); root->addWidget(note);
+        metrics_ = new QLabel("Tokens/s: —");
+        metrics_->setObjectName("metrics");
+        root->addWidget(metrics_, 0, Qt::AlignRight);
         setStyleSheet(R"(
-            QWidget#window { background: #17191e; color: #f3f2f1; font-family: 'Ubuntu'; font-size: 14px; }
-            QLabel#badge { background: #e95420; border-radius: 14px; font-size: 23px; font-weight: bold; color: white; }
-            QLabel#title { font-size: 20px; font-weight: bold; letter-spacing: 1px; }
-            QLabel#muted { color: #acabb3; font-size: 12px; }
-            QLabel#status { color: #f5bb9e; background: #30231f; border-radius: 10px; padding: 9px 12px; }
-            QTextBrowser#history { background: #20232a; border: 1px solid #343740; border-radius: 14px; padding: 12px; }
-            QPlainTextEdit { background: #262932; color: #fff; border: 1px solid #444753; border-radius: 12px; padding: 10px; }
-            QPushButton { background: #353841; color: #f5f5f5; border: 0; border-radius: 10px; padding: 10px 14px; }
-            QPushButton:hover { background: #484b56; }
-            QPushButton#send { background: #e95420; font-weight: bold; }
-            QPushButton#send:hover { background: #fa6b35; }
-            QPushButton:disabled { background: #414047; color: #929096; }
+            QWidget#window { background: #141721; }
+            QLabel#avatar { background: white; border-radius: 12px; }
+            QLabel#title { color: #f7f5ff; font-size: 30px; font-weight: bold; }
+            QLabel#status, QLabel#metrics { color: #acb6ce; font-size: 13px; }
+            QMenuBar, QMenu { background: #202536; color: #eef0ff; }
+            QMenuBar::item { padding: 8px 12px; }
+            QMenu::item { padding: 8px 26px; }
+            QMenuBar::item:selected, QMenu::item:selected { background: #38385a; }
+            QMenu::item:disabled { color: #82889b; }
+            QComboBox { background: #202536; color: #eef0ff; border: 1px solid #3c4359;
+                        border-radius: 8px; padding: 8px 12px; }
+            QComboBox QAbstractItemView { background: #202536; color: #eef0ff; }
+            QTextBrowser#history { background: #1b2030; color: #eef0ff; border: 1px solid #394057;
+                                   border-radius: 14px; padding: 14px; font-size: 15px; }
+            QPlainTextEdit { background: #242a3d; color: #f4f4ff; border: 1px solid #434c66;
+                             border-radius: 10px; padding: 10px; }
+            QPlainTextEdit:focus { border-color: #b7a4ff; }
+            QPushButton { background: #333a51; color: #f5f5ff; border: 0;
+                          border-radius: 9px; padding: 10px 14px; }
+            QPushButton:hover { background: #434d69; }
+            QPushButton#send { background: #c6b7ff; color: #18132a; font-weight: bold; }
+            QPushButton#send:hover { background: #ddd4ff; }
+            QPushButton:disabled { background: #2a2f42; color: #898fa5; }
         )");
         connect(send_, &QPushButton::clicked, this, [this] { submit(); });
-        connect(modelsButton_, &QPushButton::clicked, this, [this] {
+        connect(modelsButton_, &QAction::triggered, this, [this] {
             auto base = qEnvironmentVariable("JULIA_HOME");
             if (base.isEmpty()) base = QDir::homePath() + "/.local/share/julia";
             auto directory = qEnvironmentVariable("JULIA_MODEL_DIR");
             if (directory.isEmpty()) directory = QDir(base).filePath("models");
-            ModelDialog dialog(modelDownloaderPath(), directory, backend_.supportsModelSelection(), this);
-            connect(&dialog, &ModelDialog::modelSelected, this, [this](const QString &path) {
-                if (!backend_.switchModel(path)) status_->setText("No se pudo cambiar de modelo; comprueba que el motor C++ esté listo.");
+            ModelDialog dialog(modelDownloaderPath(), directory, backend_.canChooseModel(),
+                               backend_.preferredBackend(), this);
+#ifndef JULIA_UI_INTELHD
+            dialog.useCpuOnly();
+#endif
+            connect(&dialog, &ModelDialog::modelSelected, this, [this, &dialog](const QString &path) {
+                const auto engine = dialog.selectedBackend();
+                backend_.setPreferredBackend(engine);
+                QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
+                saved.setValue("engine/backend", engine);
+                saved.setValue("engine/model", path);
+                saved.sync();
+                if (!backend_.switchModel(path)) status_->setText("No se pudo cambiar de modelo. Espera a que termine el arranque y vuelve a intentarlo.");
             });
+            showAvatar("models", "Julia señala los modelos disponibles");
             dialog.exec();
+            updateAvatar();
         });
         connect(imageButton_, &QPushButton::clicked, this, [this] { attachImage(); });
-        connect(indexButton_, &QPushButton::clicked, this, [this] {
+        connect(indexButton_, &QAction::triggered, this, [this] {
             if (!backend_.supportsIndexing() || !ensureProject()) return;
             if (!append("user", "Indexar proyecto: " + projectRoot_)) return;
             if (!backend_.indexProject(projectRoot_)) append("error", "No se pudo iniciar la indexación.");
         });
-        connect(folderButton_, &QPushButton::clicked, this, [this] {
+        connect(folderButton_, &QAction::triggered, this, [this] {
             if (!store_ || backend_.busy()) return;
             const auto directory = QFileDialog::getExistingDirectory(this, "Selecciona una carpeta");
             if (directory.isEmpty()) return;
@@ -167,7 +274,7 @@ public:
             if (!append("user", "Mostrar contenido de la carpeta: " + directory)) return;
             append(result.ok ? "tool" : "error", result.text);
         });
-        connect(readButton_, &QPushButton::clicked, this, [this] {
+        connect(readButton_, &QAction::triggered, this, [this] {
             if (!ensureProject()) return;
             const auto path = QFileDialog::getOpenFileName(this, "Leer archivo del proyecto", projectRoot_);
             if (path.isEmpty()) return;
@@ -176,7 +283,7 @@ public:
             if (!append("user", "Leer archivo: " + relative)) return;
             append(result.ok ? "tool" : "error", result.text);
         });
-        connect(createButton_, &QPushButton::clicked, this, [this] {
+        connect(createButton_, &QAction::triggered, this, [this] {
             if (!ensureProject()) return;
             bool accepted = false;
             const auto path = QInputDialog::getText(this, "Crear archivo", "Ruta relativa al proyecto:", QLineEdit::Normal, {}, &accepted);
@@ -191,7 +298,7 @@ public:
             const auto result = FileTools::createFile(projectRoot_, path, content);
             append(result.ok ? "tool" : "error", result.text);
         });
-        connect(newConversation_, &QPushButton::clicked, this, [this] {
+        connect(newConversation_, &QAction::triggered, this, [this] {
             QString error;
             if (!store_ || !store_->create("Nueva conversación", &error)) {
                 QMessageBox::warning(this, "Conversaciones", "No se pudo crear la conversación: " + error);
@@ -199,7 +306,7 @@ public:
             }
             refreshConversations(); render();
         });
-        connect(renameConversation_, &QPushButton::clicked, this, [this] {
+        connect(renameConversation_, &QAction::triggered, this, [this] {
             if (!store_) return;
             bool accepted = false;
             const auto title = QInputDialog::getText(this, "Renombrar conversación", "Título:", QLineEdit::Normal,
@@ -209,19 +316,66 @@ public:
             if (!store_->setTitle(title, &error)) QMessageBox::warning(this, "Conversaciones", error);
             refreshConversations();
         });
+        connect(importMvp_, &QAction::triggered, this, [this] {
+            if (!store_ || backend_.busy()) return;
+            const auto source = mvpConversationsDirectory();
+            if (!QFileInfo::exists(source)) {
+                QMessageBox::information(this, "Importar del MVP", "No se encontró la carpeta de conversaciones del MVP:\n" + source);
+                return;
+            }
+            const auto answer = QMessageBox::question(
+                this, "Importar del MVP",
+                "Se leerán las conversaciones de:\n" + source +
+                    "\n\nNo se modificarán los originales ni se sobrescribirán conversaciones existentes. ¿Continuar?",
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+            if (answer != QMessageBox::Yes) return;
+            Conversations::ImportSummary summary;
+            QString error;
+            if (!store_->importMvp(source, &summary, &error)) {
+                QMessageBox::warning(this, "Importar del MVP", "No se pudo completar la importación: " + error);
+                return;
+            }
+            refreshConversations();
+            render();
+            status_->setText(QString("Importación del MVP: %1 nuevas, %2 ya existentes, %3 no válidas.")
+                                 .arg(summary.imported).arg(summary.skipped).arg(summary.invalid));
+        });
         connect(conversations_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {
             if (store_ && index >= 0 && store_->select(conversations_->itemData(index).toString())) render();
         });
         connect(&backend_, &Backend::statusChanged, status_, &QLabel::setText);
         connect(&backend_, &Backend::stateChanged, this, [this] { updateSend(); });
-        connect(&backend_, &Backend::answerReceived, this, [this](const QString &text) { append("assistant", text); });
+        connect(&backend_, &Backend::generationMeasured, this, [this](qint64 tokens, double rate) {
+            metrics_->setText(QString("Última generación · %1 tokens/s · %2 tokens")
+                                  .arg(QLocale().toString(rate, 'f', 1), QLocale().toString(tokens)));
+        });
+        connect(&backend_, &Backend::answerReceived, this, [this](const QString &text) { appendAnswer(text); });
         connect(&backend_, &Backend::requestFailed, this, [this](const QString &text) { append("error", text); finishAgent(); });
         connect(&backend_, &Backend::planReceived, this, [this](const QString &text) { handlePlan(text); });
         connect(&backend_, &Backend::indexCompleted, this, [this](const QString &text) { append("tool", text); });
         load();
         updateSend();
+        QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
+        const auto environmentBackend = qEnvironmentVariable("JULIA_IH_BACKEND").trimmed();
+        backend_.setPreferredBackend(environmentBackend.isEmpty()
+                                         ? saved.value("engine/backend", "cpu").toString()
+                                         : environmentBackend);
+        const auto environmentModel = qEnvironmentVariable("JULIA_CPP_MODEL");
+        const auto savedModel = saved.value("engine/model").toString();
+        if (environmentModel.isEmpty() && !savedModel.isEmpty() && QFileInfo::exists(savedModel))
+            backend_.setInitialModel(savedModel);
         backend_.setIndexDirectory(previewDirectory() + "/index");
         backend_.start(backendPath());
+    }
+
+    ~ChatWindow() override {
+        if (dictation_.state() == QProcess::NotRunning) return;
+        dictation_.disconnect(this);
+        dictation_.closeWriteChannel();
+        if (!dictation_.waitForFinished(2500)) {
+            dictation_.kill();
+            dictation_.waitForFinished(500);
+        }
     }
 
 private:
@@ -233,7 +387,11 @@ private:
     }
     static QString backendPath() {
         const auto value = qEnvironmentVariable("JULIA_BACKEND");
-        return value.isEmpty() ? QStringLiteral("julia-backend") : value;
+        if (!value.isEmpty()) return value;
+        const auto base = QCoreApplication::applicationDirPath();
+        for (const auto &candidate : {base + "/engine/julia-engine-cpp", base + "/julia-engine-cpp"})
+            if (QFileInfo(candidate).isExecutable()) return candidate;
+        return QStringLiteral("julia-engine-cpp");
     }
     static QString modelDownloaderPath() {
         const auto configured = qEnvironmentVariable("JULIA_MODEL_DOWNLOADER");
@@ -249,6 +407,11 @@ private:
         QDir().mkpath(dir);
         QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
         return dir;
+    }
+    static QString mvpConversationsDirectory() {
+        auto base = qEnvironmentVariable("JULIA_HOME");
+        if (base.isEmpty()) base = QDir::homePath() + "/.local/share/julia";
+        return QDir(base).filePath("conversations");
     }
     void load() {
         store_ = std::make_unique<Conversations>(previewDirectory() + "/conversations");
@@ -278,6 +441,64 @@ private:
         refreshConversations();
         render();
     }
+#ifdef JULIA_UI_MV2
+    void exportConversationMv2() {
+        if (!store_ || backend_.busy() || agentActive_) return;
+        const auto active = store_->active();
+        const auto now = QDateTime::currentDateTimeUtc();
+        const auto timestamp = now.toString(Qt::ISODateWithMs);
+        QJsonArray messages;
+        for (const auto &value : active.value("messages").toArray()) {
+            const auto entry = value.toObject();
+            const auto role = entry.value("role").toString();
+            const auto content = entry.value("text").toString();
+            if ((role != "user" && role != "assistant") || content.trimmed().isEmpty()) continue;
+            const auto date = QDateTime::fromString(entry.value("timestamp").toString(), Qt::ISODate);
+            messages.append(QJsonObject{{"role", role == "user" ? "User" : "Assistant"},
+                {"content", content}, {"timestamp", date.isValid() ? date.toUTC().toString(Qt::ISODateWithMs) : timestamp},
+                {"tokens", QJsonValue::Null}});
+        }
+        if (messages.isEmpty()) {
+            status_->setText("La conversación no tiene texto para exportar.");
+            return;
+        }
+        const auto path = QFileDialog::getSaveFileName(this, "Crear directorio para la memoria MV2",
+                                                       QDir::home().filePath("julia-memory"));
+        if (path.isEmpty()) return;
+        const auto frame = [time = now.toSecsSinceEpoch()](const QJsonObject &payload, const QJsonArray &tags) {
+            const auto bytes = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+            return QJsonObject{{"timestamp", time}, {"etiquetas", tags},
+                               {"contenido_base64", QString::fromLatin1(bytes.toBase64())}};
+        };
+        const auto core = frame({{"agent", "Julia"}, {"version", "1.0.0"}, {"created_at", timestamp}},
+                                {"type=core", "section=identity"});
+        const auto conversation = frame({{"id", active.value("id")}, {"timestamp", timestamp},
+                                         {"messages", messages}, {"model_used", QString()}, {"tokens_used", 0}},
+                                        {"type=conversation"});
+        const QJsonArray segments{QJsonObject{{"segmento", "core"}, {"frames", QJsonArray{core}}},
+            QJsonObject{{"segmento", "conversation_segments/chat.mv2"}, {"frames", QJsonArray{conversation}}}};
+        const auto error = recreateMv2Memory(path, {{"ok", true}, {"segmentos", segments}});
+        if (!error.isEmpty()) {
+            QMessageBox::warning(this, "Exportar memoria MV2", error);
+            return;
+        }
+        status_->setText("Memoria MV2 exportada a " + path);
+    }
+#endif
+    void appendAnswer(const QString &text) {
+        const auto reply = MessageContent::splitModelReply(text);
+        auto blocks = MessageContent::fromText(reply.answer);
+        if (!reply.thinking.isEmpty())
+            blocks.prepend(QJsonObject{{"type", "thinking"}, {"text", reply.thinking}});
+        if (appendBlocks("assistant", reply.answer, blocks) && speechAction_->isChecked() &&
+            !reply.answer.trimmed().isEmpty() && speech_.state() == QProcess::NotRunning) {
+            speech_.start("spd-say", {"-l", "es", "--", reply.answer.left(4000)});
+        }
+    }
+    void speechFailed() {
+        speechAction_->setChecked(false);
+        status_->setText("La lectura en voz alta requiere Speech Dispatcher operativo.");
+    }
     bool append(const QString &role, const QString &text) {
         return appendBlocks(role, text, MessageContent::fromText(text));
     }
@@ -301,30 +522,44 @@ private:
         }
         conversations_->setCurrentIndex(conversations_->findData(activeId));
     }
-    void render() {
-        QString html;
+    void render(bool preserveScroll = false) {
+        auto *scroll = history_->verticalScrollBar();
+        const int position = scroll->value();
+        QString html = "<html><body><div style='color:#eef0ff'>";
         const auto messages = store_ ? store_->active().value("messages").toArray() : QJsonArray();
-        if (messages.isEmpty()) html = "<p style='color:#aaa'>Hola, soy JULIA. ¿En qué puedo ayudarte?</p>";
+        if (messages.isEmpty()) html += "<p style='color:#b4bdd5'>Hola, soy Julia. ¿En qué puedo ayudarte?</p>";
         for (const auto &value : messages) {
             const auto item = value.toObject();
             const auto role = item.value("role").toString();
             const auto name = role == "user" ? "Tú" : role == "error" ? "Aviso" : "JULIA";
             const auto color = role == "user" ? "#ffab80" : role == "error" ? "#ff8b8b" : "#d8c8ff";
             const auto blocks = item.value("blocks").isArray() ? item.value("blocks").toArray() : MessageContent::fromText(item.value("text").toString());
+            html += QString("<p style='margin-top:16px'><b style='color:%1'>%2</b></p>").arg(color, name);
+            QJsonArray visible;
             for (const auto &value : blocks) {
                 const auto block = value.toObject();
-                if (block.value("type").toString() != "image") continue;
+                const auto type = block.value("type").toString();
+                if (type == "thinking") {
+                    const auto id = item.value("id").toString();
+                    const bool open = expandThinking_ != thinkingOverrides_.contains(id);
+                    html += QString("<p><a style='color:#c6b7ff' href='julia-thinking:%1'>%2 razonamiento</a></p>")
+                                .arg(id.toHtmlEscaped(), open ? "▾ Ocultar" : "▸ Mostrar");
+                    if (open) html += "<p style='color:#b4bdd5'>" +
+                        block.value("text").toString().toHtmlEscaped().replace('\n', "<br>") + "</p>";
+                    continue;
+                }
+                visible.append(value);
+                if (type != "image") continue;
                 const auto encoded = block.value("data").toString().toLatin1();
                 if (encoded.size() > 7 * 1024 * 1024) continue;
                 const auto image = decodeImage(QByteArray::fromBase64(encoded));
                 if (!image.isNull()) history_->document()->addResource(QTextDocument::ImageResource,
                     QUrl("julia-image:" + block.value("id").toString()), image);
             }
-            html += QString("<p style='margin-top:16px'><b style='color:%1'>%2</b></p>").arg(color, name);
-            html += MessageContent::asHtml(blocks);
+            html += MessageContent::asHtml(visible);
         }
-        history_->setHtml(html);
-        history_->verticalScrollBar()->setValue(history_->verticalScrollBar()->maximum());
+        history_->setHtml(html + "</div></body></html>");
+        scroll->setValue(preserveScroll ? position : scroll->maximum());
     }
     static QImage decodeImage(const QByteArray &bytes) {
         if (bytes.size() > 5 * 1024 * 1024) return {};
@@ -362,7 +597,7 @@ private:
         submitText(text, true);
     }
     void submitText(const QString &text, bool clearInput) {
-        if (text.isEmpty() || !store_ || backend_.busy()) return;
+        if (text.isEmpty() || !store_ || backend_.busy() || dictation_.state() != QProcess::NotRunning) return;
         if (agentButton_->isChecked()) {
             if (!backend_.ready()) { status_->setText("Espera a que el motor esté listo para usar herramientas."); return; }
             if (!ensureProject()) return;
@@ -385,7 +620,7 @@ private:
         agentActive_ = false;
         agentSteps_ = {};
         agentSignatures_.clear();
-        if (backend_.ready()) status_->setText("Lista");
+        if (backend_.ready()) status_->setText(backend_.readyStatus());
         updateSend();
     }
     void requestPlan() {
@@ -410,7 +645,7 @@ private:
             finishAgent(); return;
         }
         if (proposal.final) {
-            append("assistant", proposal.text);
+            appendAnswer(proposal.text);
             finishAgent(); return;
         }
         const auto signature = QJsonDocument(QJsonObject{{"tool", proposal.name}, {"args", proposal.args}}).toJson(QJsonDocument::Compact);
@@ -437,35 +672,81 @@ private:
         agentSteps_.append(QJsonObject{{"tool", proposal.name}, {"ok", result.ok}, {"resultado", result.text.left(8000)}});
         requestPlan();
     }
+    void toggleDictation() {
+        if (dictation_.state() != QProcess::NotRunning) {
+            dictation_.write("stop\n");
+            dictation_.closeWriteChannel();
+            dictationButton_->setEnabled(false);
+            status_->setText("Terminando el dictado…");
+            return;
+        }
+        status_->setText("Escuchando… Pulsa Terminar dictado cuando acabes.");
+        dictation_.start(QCoreApplication::applicationDirPath() + "/julia-dictate", QStringList{});
+    }
+    void showAvatar(const QString &asset, const QString &description) {
+        if (avatar_->property("asset").toString() == asset) return;
+        avatar_->setProperty("asset", asset);
+        avatar_->setAccessibleName(description);
+        const auto ratio = avatar_->devicePixelRatioF();
+        auto image = QPixmap(":/julia/" + asset).scaled(avatar_->size() * ratio, Qt::KeepAspectRatio,
+                                                       Qt::SmoothTransformation);
+        image.setDevicePixelRatio(ratio);
+        avatar_->setPixmap(image);
+    }
+    void updateAvatar() {
+        switch (backend_.activity()) {
+        case Backend::Activity::Offline: showAvatar("offline", "Julia está desconectada"); break;
+        case Backend::Activity::Loading: showAvatar("app", "Julia está cargando"); break;
+        case Backend::Activity::Ready: showAvatar("ready", "Julia está lista"); break;
+        case Backend::Activity::Generating: showAvatar("thinking", "Julia está generando"); break;
+        case Backend::Activity::Indexing: showAvatar("working", "Julia está indexando el proyecto"); break;
+        }
+    }
     void updateSend() {
+        updateAvatar();
         const bool available = store_ && !backend_.busy() && !agentActive_;
-        send_->setEnabled(available && backend_.canSend());
+        const bool dictating = dictation_.state() != QProcess::NotRunning;
+#ifdef JULIA_UI_MV2
+        exportMv2_->setEnabled(available && !dictating);
+#endif
+        send_->setEnabled(available && backend_.canSend() && !dictating);
+        dictationButton_->setText(dictating ? "Terminar dictado" : "Dictar");
+        dictationButton_->setEnabled(dictating || available);
         conversations_->setEnabled(available);
         newConversation_->setEnabled(available);
         renameConversation_->setEnabled(available);
+        importMvp_->setEnabled(available);
         imageButton_->setEnabled(available);
         folderButton_->setEnabled(available);
         readButton_->setEnabled(available);
         createButton_->setEnabled(available);
         indexButton_->setEnabled(available && backend_.supportsIndexing());
         agentButton_->setEnabled(available);
-        modelsButton_->setEnabled(!backend_.busy() && !agentActive_);
+        modelsButton_->setEnabled(!backend_.busy() && !agentActive_ && backend_.activity() != Backend::Activity::Loading);
         cancelButton_->setEnabled(backend_.busy());
     }
     Backend backend_;
     std::unique_ptr<Conversations> store_;
     QComboBox *conversations_ = nullptr;
-    QPushButton *newConversation_ = nullptr;
-    QPushButton *renameConversation_ = nullptr;
+    QAction *newConversation_ = nullptr;
+    QAction *renameConversation_ = nullptr;
+    QAction *importMvp_ = nullptr;
     QPushButton *imageButton_ = nullptr;
-    QPushButton *folderButton_ = nullptr;
-    QPushButton *readButton_ = nullptr;
-    QPushButton *createButton_ = nullptr;
-    QPushButton *indexButton_ = nullptr;
+    QPushButton *dictationButton_ = nullptr;
+    QProcess dictation_;
+    QAction *folderButton_ = nullptr;
+    QAction *readButton_ = nullptr;
+    QAction *createButton_ = nullptr;
+    QAction *indexButton_ = nullptr;
     QString projectRoot_;
-    QPushButton *agentButton_ = nullptr;
-    QPushButton *cancelButton_ = nullptr;
-    QPushButton *modelsButton_ = nullptr;
+    QAction *agentButton_ = nullptr;
+    QAction *cancelButton_ = nullptr;
+#ifdef JULIA_UI_MV2
+    QAction *exportMv2_ = nullptr;
+#endif
+    QAction *modelsButton_ = nullptr;
+    QAction *speechAction_ = nullptr;
+    QProcess speech_;
     bool agentActive_ = false;
     QString agentTask_;
     QJsonArray agentSteps_;
@@ -474,11 +755,16 @@ private:
     QPlainTextEdit *input_ = nullptr;
     QPushButton *send_ = nullptr;
     QLabel *status_ = nullptr;
+    QLabel *avatar_ = nullptr;
+    QLabel *metrics_ = nullptr;
+    bool expandThinking_ = false;
+    QSet<QString> thinkingOverrides_;
 };
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
-    QApplication::setApplicationName("JULIA Qt preview");
+    QApplication::setApplicationName("Julia");
+    QApplication::setWindowIcon(QIcon(":/julia/app"));
     ChatWindow window;
     window.show();
     return app.exec();

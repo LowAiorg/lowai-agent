@@ -16,53 +16,22 @@ OUTPUT="${2:-$ROOT/dist/contexto-julia-$MODE.md}"
 files=()
 case "$MODE" in
   minimal)
-    files=(
-      README.md docs/GUIA-USUARIO.md docs/ARQUITECTURA.md docs/DESARROLLO.md
-      docs/CONTEXTO-MODELO.md
-      Cargo.toml src/main.rs
-      julia.py system_tools.py agent_loop.py conversation_store.py voz.py
-      memvid-agent-core/Cargo.toml memvid-agent-core/config.example.json
-    )
+    files=(docs/SDD-MAESTRO.md iniciar.sh qt/CMakeLists.txt qt/engine/CMakeLists.txt)
     ;;
   app)
-    files=(
-      README.md docs/GUIA-USUARIO.md docs/ARQUITECTURA.md docs/DESARROLLO.md
-      docs/CONTEXTO-MODELO.md
-      Cargo.toml src/main.rs
-      julia.py system_tools.py agent_loop.py conversation_store.py voz.py
-      benchmark_models.py recopilar-licencias.py
-      memvid-agent-core/Cargo.toml memvid-agent-core/config.example.json
-      tests/*.py
-      scripts/ci/*.py scripts/ci/*.sh
-      scripts/export-context.sh
-      compilar-gpu.sh compilar-portable.sh crear-deb.sh descargar-modelo.sh
-      iniciar.sh instalar.sh preparar-voz.sh
-      .github/workflows/*.yml .gitea/workflows/*.yml
-    )
+    files=(docs/SDD-MAESTRO.md iniciar.sh instalar.sh qt/CMakeLists.txt qt/src/*.h qt/src/*.cpp qt/tests/*.cpp)
     ;;
   engine)
-    files=(
-      memvid-agent-core/Cargo.toml memvid-agent-core/build.rs
-      memvid-agent-core/wrapper.h memvid-agent-core/config.example.json
-      memvid-agent-core/rustfmt.toml
-      memvid-agent-core/src/*.rs
-      memvid-agent-core/src/*/*.rs
-      memvid-agent-core/tests/*.rs
-    )
+    files=(docs/SDD-MAESTRO.md qt/engine/CMakeLists.txt qt/engine/*.h qt/engine/*.cpp
+           memvid-agent-core/src/models_catalog.json)
     ;;
   docs)
-    files=(
-      README.md docs/README.md
-      docs/GUIA-USUARIO.md docs/ARQUITECTURA.md docs/DESARROLLO.md
-      docs/CONTEXTO-MODELO.md
-      docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md
-      docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md
-      docs/LICENCIAS-MODELOS.md
-    )
+    files=(docs/SDD-MAESTRO.md)
     ;;
   full)
+    files=(docs/SDD-MAESTRO.md)
     while IFS= read -r -d '' file; do
-      files+=("$file")
+      [[ "$file" == docs/SDD-MAESTRO.md ]] || files+=("$file")
     done < <(git ls-files -z -- . | grep -zvE '(^|/)(llama-cpp-turboquant|evidencias)/')
     ;;
   *)

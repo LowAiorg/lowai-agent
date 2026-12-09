@@ -12,7 +12,7 @@ output="${JULIA_DEB_OUTPUT:-$project_dir/dist}"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$project_dir/Cargo.toml" | head -1)"
 arch="$(dpkg --print-architecture)"
 [[ "$arch" == amd64 ]] || { echo 'Este paquete incluye la biblioteca Vosk amd64; se necesita una compilación Vosk para otra arquitectura.' >&2; exit 1; }
-[[ -f "$backend" && -f "$backend_avx2" && -f "$vosk_lib" && -f "$vosk_model/am/final.mdl" ]] || { echo 'Faltan el backend, libvosk o el modelo español. Consulta README.md.' >&2; exit 1; }
+[[ -f "$backend" && -f "$backend_avx2" && -f "$vosk_lib" && -f "$vosk_model/am/final.mdl" ]] || { echo 'Faltan el backend, libvosk o el modelo español. Consulta docs/SDD-MAESTRO.md.' >&2; exit 1; }
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 stage="$work/stage"
@@ -63,9 +63,6 @@ Terminal=false
 Categories=Utility;
 StartupNotify=false
 DESKTOP
-readme="$project_dir/README.md"
-[[ -f "$readme" ]] || readme="$repo_dir/README.md"
-install -m644 "$readme" "$stage/usr/share/doc/julia-voz/README.md"
 mkdir -p "$stage/usr/share/doc/julia-voz/docs/evidencias"
 install -m644 "$project_dir"/docs/*.md "$stage/usr/share/doc/julia-voz/docs/"
 cp -a "$project_dir/docs/evidencias/." "$stage/usr/share/doc/julia-voz/docs/evidencias/"
@@ -143,9 +140,7 @@ package="$output/julia-voz_${version}_${arch}.deb"
 dpkg-deb --build --root-owner-group -Zxz "$stage" "$package"
 listing="$(dpkg-deb -c "$package")"
 for required in \
-  usr/share/doc/julia-voz/docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md \
-  usr/share/doc/julia-voz/docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md \
-  usr/share/doc/julia-voz/docs/LICENCIAS-MODELOS.md \
+  usr/share/doc/julia-voz/docs/SDD-MAESTRO.md \
   usr/share/doc/julia-voz/docs/evidencias/continuacion-sdd-verificacion.json \
   usr/share/doc/julia-voz/docs/evidencias/integracion-sdd-checks.json \
   usr/bin/julia-benchmark \

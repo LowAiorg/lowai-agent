@@ -14,7 +14,9 @@ private slots:
     void historyDoesNotTransmitBlocks();
     void planRequiresMatchingId();
     void cancelsPendingRequest();
+    void passesPreferredBackendAndInitialModel();
     void switchesVerifiedModelOnCppEngine();
+    void choosesFirstModelAfterStartupFailure();
     void indexesProjectAndWaitsForDone();
     void reportsStartFailure();
 };
@@ -24,16 +26,20 @@ void BackendTest::chatProtocol() {
     QVERIFY(directory.isValid());
     QFile script(directory.filePath("backend"));
     QVERIFY(script.open(QIODevice::WriteOnly));
-    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"text\":\"Lista\"}\\n'\nIFS= read -r request\ncase \"$request\" in *'\"action\":\"chat\"'*'\"text\":\"hola\"'*) printf '{\"type\":\"answer\",\"text\":\"Buenas\"}\\n';; *) printf '{\"type\":\"error\",\"text\":\"Solicitud incorrecta\"}\\n';; esac\n");
+    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"text\":\"Lista\"}\\n'\nIFS= read -r request\ncase \"$request\" in *'\"action\":\"chat\"'*'\"text\":\"hola\"'*) printf '{\"type\":\"answer\",\"text\":\"Buenas\",\"generated_tokens\":8,\"generation_seconds\":0.5}\\n';; *) printf '{\"type\":\"error\",\"text\":\"Solicitud incorrecta\"}\\n';; esac\n");
     script.close();
     QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
     Backend backend;
     QSignalSpy answers(&backend, &Backend::answerReceived);
+    QSignalSpy metrics(&backend, &Backend::generationMeasured);
     backend.start(script.fileName());
     QTRY_VERIFY(backend.ready());
     QVERIFY(backend.sendChat("hola", {}));
     QTRY_COMPARE(answers.size(), 1);
     QCOMPARE(answers.first().first().toString(), QString("Buenas"));
+    QCOMPARE(metrics.size(), 1);
+    QCOMPARE(metrics.first().at(0).toLongLong(), 8);
+    QCOMPARE(metrics.first().at(1).toDouble(), 16.0);
 }
 
 void BackendTest::indexesProjectAndWaitsForDone() {
@@ -66,6 +72,41 @@ void BackendTest::switchesVerifiedModelOnCppEngine() {
     QVERIFY(!backend.canSend());
     QTRY_VERIFY_WITH_TIMEOUT(!statuses.isEmpty() && statuses.last().first().toString() == "/tmp/julia-modelo.gguf", 10000);
     QVERIFY(backend.supportsModelSelection());
+}
+
+void BackendTest::choosesFirstModelAfterStartupFailure() {
+    QTemporaryDir directory;
+    QFile script(directory.filePath("backend"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+[ "${JULIA_CPP_MODEL:-}" = "/tmp/primer-modelo.gguf" ] || exit 1
+printf '%s\n' '{"type":"ready","engine":"julia-cpp"}'
+while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+
+    Backend backend;
+    backend.start(script.fileName());
+    QTRY_COMPARE(backend.activity(), Backend::Activity::Offline);
+    QVERIFY(backend.canChooseModel());
+    QVERIFY(backend.switchModel("/tmp/primer-modelo.gguf"));
+    QTRY_VERIFY(backend.ready());
+}
+
+void BackendTest::passesPreferredBackendAndInitialModel() {
+    QTemporaryDir directory;
+    QFile script(directory.filePath("backend")); QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"julia-cpp\",\"text\":\"%s|%s\"}\\n' \"${JULIA_IH_BACKEND:-none}\" \"${JULIA_CPP_MODEL:-none}\"\nwhile IFS= read -r line; do case \"$line\" in *quit*) break;; esac; done\n");
+    script.close(); QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    Backend backend;
+    QSignalSpy statuses(&backend, &Backend::statusChanged);
+    backend.setPreferredBackend("opencl_gen9");
+    backend.setInitialModel("/tmp/modelo-elegido.gguf");
+    backend.start(script.fileName());
+    QTRY_VERIFY(backend.ready());
+    QVERIFY(!statuses.isEmpty());
+    QCOMPARE(statuses.last().first().toString(), QString("opencl_gen9|/tmp/modelo-elegido.gguf"));
 }
 
 void BackendTest::cancelsPendingRequest() {

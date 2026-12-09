@@ -150,7 +150,7 @@ def validate_local_evidence(catalog, evidence_path):
 def validate_license_doc(root, catalog, evidence_path):
     data = json.loads(evidence_path.read_text())
     licenses = {entry["id"]: entry.get("license") for entry in data["entries"]}
-    text = (root / "docs/LICENCIAS-MODELOS.md").read_text()
+    text = (root / "docs/SDD-MAESTRO.md").read_text().split("## Inventario histórico de licencias de los pesos", 1)[1]
     rows = {}
     for line in text.splitlines():
         parts = line.split("|")
@@ -331,11 +331,12 @@ def validate(root, strict_sources=False):
     catalog = json.loads(
         (root / "memvid-agent-core/src/models_catalog.json").read_text()
     )
-    plan = (root / "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md").read_text()
-    sdd = (root / "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md").read_text()
+    sdd = (root / "docs/SDD-MAESTRO.md").read_text()
+    requirements, plan = sdd.split("## Matriz histórica de pruebas", 1)
+    plan = plan.split("## Inventario histórico de licencias de los pesos", 1)[0]
     models = validate_catalog(catalog, plan)
     for number in range(1, 12):
-        if f"RF-{number:02}" not in sdd:
+        if f"RF-{number:02}" not in requirements:
             raise ValueError(f"Falta RF-{number:02} en el SDD")
     licenses = validate_hf_evidence(
         catalog, plan, evidence / "catalogo-hf-verificacion.json"
@@ -350,7 +351,7 @@ def validate(root, strict_sources=False):
         evidence / "almacenamiento-fallos-2026-12-06.json"
     )
     t3_models = validate_t3_evidence(catalog, evidence)
-    evidence_files = validate_references(evidence, manifest, plan + "\n" + sdd)
+    evidence_files = validate_references(evidence, manifest, sdd)
     return {
         "logs": len(checks),
         "models": models,
@@ -391,19 +392,9 @@ def self_test(root):
         (tmp / "memvid-agent-core/src").mkdir(parents=True)
         (tmp / "docs").mkdir(parents=True, exist_ok=True)
         catalog_path = tmp / "memvid-agent-core/src/models_catalog.json"
-        plan_path = tmp / "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md"
-        sdd_path = tmp / "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md"
+        plan_path = tmp / "docs/SDD-MAESTRO.md"
         shutil.copyfile(root / "memvid-agent-core/src/models_catalog.json", catalog_path)
-        shutil.copyfile(
-            root / "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md", plan_path
-        )
-        shutil.copyfile(
-            root / "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md", sdd_path
-        )
-        shutil.copyfile(
-            root / "docs/LICENCIAS-MODELOS.md",
-            tmp / "docs/LICENCIAS-MODELOS.md",
-        )
+        shutil.copyfile(root / "docs/SDD-MAESTRO.md", plan_path)
         catalog_text = catalog_path.read_text()
         plan_text = plan_path.read_text()
         cases = [

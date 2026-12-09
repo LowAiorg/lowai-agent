@@ -1,4 +1,5 @@
 #include "mv2_preflight.h"
+#include "mv2_frames.h"
 #include <blake3.h>
 
 #include <QCryptographicHash>
@@ -9,6 +10,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QtEndian>
+#include <cerrno>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -35,8 +37,65 @@ bool safeName(const QString &name) {
     return !name.isEmpty() && name != "." && name != ".." && name.size() <= 255 &&
            !name.contains('/') && !name.contains('\\') && !name.contains(QChar('\0')) && name.endsWith(".mv2");
 }
+QByteArray blake3Region(QFile &file, quint64 length) {
+    blake3_hasher hasher;
+    blake3_hasher_init(&hasher);
+    while (length > 0) {
+        const auto part = file.read(qint64(qMin<quint64>(length, 256 * 1024)));
+        if (part.isEmpty()) return {};
+        blake3_hasher_update(&hasher, part.constData(), size_t(part.size()));
+        length -= quint64(part.size());
+    }
+    unsigned char hash[BLAKE3_OUT_LEN];
+    blake3_hasher_finalize(&hasher, hash, sizeof(hash));
+    return QByteArray(reinterpret_cast<const char *>(hash), sizeof(hash));
+}
+
+// On-disk record layout of memvid-core (src/io/wal.rs). The sequence
+// in the file header is the committed sequence; checkpoint_pos is a byte offset.
+QString scanWal(QFile &file, quint64 offset, quint64 size, quint64 checkpointSequence, int *pending) {
+    constexpr quint64 recordHeaderSize = 48;
+    for (quint64 cursor = 0; size - cursor >= recordHeaderSize;) {
+        if (!file.seek(qint64(offset + cursor))) return "No se pudo acceder al WAL.";
+        const auto header = file.read(recordHeaderSize);
+        if (header.size() != recordHeaderSize) return "Cabecera de registro WAL incompleta.";
+        const auto *raw = reinterpret_cast<const uchar *>(header.constData());
+        const auto sequence = qFromLittleEndian<quint64>(raw);
+        const auto length = qFromLittleEndian<quint32>(raw + 8);
+        if (sequence == 0 && length == 0) return {};
+        if (sequence == 0 || length == 0 || length > size - cursor - recordHeaderSize)
+            return "Registro WAL con secuencia o longitud fuera de rango.";
+        if (blake3Region(file, length) != header.mid(16, 32))
+            return "El BLAKE3 del registro WAL no coincide.";
+        if (sequence > checkpointSequence) ++*pending;
+        cursor += recordHeaderSize + length;
+    }
+    return {};
+}
+// The inspected memvid-core variants encode the checksum as the last 32
+// bytes. Verify the canonical encoding with that field zeroed.
+bool verifiesTocChecksum(QFile &file, quint64 offset, quint64 length, const QByteArray &expected) {
+    constexpr quint64 digestSize = BLAKE3_OUT_LEN;
+    if (length < digestSize || !file.seek(qint64(offset))) return false;
+    blake3_hasher hasher;
+    blake3_hasher_init(&hasher);
+    quint64 remaining = length - digestSize;
+    while (remaining > 0) {
+        const auto part = file.read(qint64(qMin<quint64>(remaining, 256 * 1024)));
+        if (part.isEmpty()) return false;
+        blake3_hasher_update(&hasher, part.constData(), size_t(part.size()));
+        remaining -= quint64(part.size());
+    }
+    const auto stored = file.read(digestSize);
+    if (stored != expected) return false;
+    const unsigned char zeros[digestSize] = {};
+    blake3_hasher_update(&hasher, zeros, digestSize);
+    unsigned char hash[digestSize];
+    blake3_hasher_finalize(&hasher, hash, digestSize);
+    return stored == QByteArray(reinterpret_cast<const char *>(hash), digestSize);
+}
 QString scanSegment(int parent, const QString &name, const QString &expectedHash, qint64 expectedSize,
-                    qint64 *scannedBytes, bool *hashVerified) {
+                    qint64 *scannedBytes, bool *hashVerified, int *pending, qint64 *exportedBytes, QJsonArray *frames) {
     if (!safeName(name)) return "Nombre de segmento inválido.";
     const auto encoded = QFile::encodeName(name);
     Fd fd(::openat(parent, encoded.constData(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
@@ -66,19 +125,14 @@ QString scanSegment(int parent, const QString &name, const QString &expectedHash
     const auto tocLength = qFromLittleEndian<quint64>(reinterpret_cast<const uchar *>(footer.constData()) + 8);
     if (tocLength < 24 || tocLength != length - tocOffset - footerSize) return "La longitud de la tabla MV2 no coincide con el pie.";
     if (!file.seek(qint64(tocOffset))) return "No se pudo leer la tabla MV2.";
-    blake3_hasher tocHasher;
-    blake3_hasher_init(&tocHasher);
-    quint64 remaining = tocLength;
-    while (remaining > 0) {
-        const auto part = file.read(qint64(qMin<quint64>(remaining, 256 * 1024)));
-        if (part.isEmpty()) return "No se pudo leer la tabla MV2 completa.";
-        blake3_hasher_update(&tocHasher, part.constData(), size_t(part.size()));
-        remaining -= quint64(part.size());
-    }
-    unsigned char tocHash[BLAKE3_OUT_LEN];
-    blake3_hasher_finalize(&tocHasher, tocHash, sizeof(tocHash));
-    if (QByteArray(reinterpret_cast<const char *>(tocHash), sizeof(tocHash)) != footer.mid(16, 32))
+    if (blake3Region(file, tocLength) != footer.mid(16, 32))
         return "El BLAKE3 de la tabla MV2 no coincide con el pie.";
+    if (!verifiesTocChecksum(file, tocOffset, tocLength, header.mid(48, BLAKE3_OUT_LEN)))
+        return "El BLAKE3 interno de la tabla MV2 no coincide con su contenido o su cabecera.";
+    if (qFromLittleEndian<quint64>(raw + 32) >= walSize)
+        return "El punto de control WAL queda fuera de su región.";
+    const auto walError = scanWal(file, walOffset, walSize, qFromLittleEndian<quint64>(raw + 40), pending);
+    if (!walError.isEmpty()) return walError;
     if (!expectedHash.isEmpty()) {
         if (!QRegularExpression("^[0-9a-f]{64}$").match(expectedHash).hasMatch()) return "El SHA-256 del manifiesto no es válido.";
         if (!file.seek(0)) return "No se pudo verificar el segmento.";
@@ -91,14 +145,21 @@ QString scanSegment(int parent, const QString &name, const QString &expectedHash
         if (digest.result().toHex() != expectedHash.toLatin1()) return "El SHA-256 no coincide con el manifiesto.";
         *hashVerified = true;
     }
+    if (frames && *pending > 0) return "El segmento tiene cambios pendientes en el WAL.";
+    if (frames) {
+        const auto error = readMv2Frames(file, tocOffset, tocLength, walOffset + walSize, exportedBytes, frames);
+        if (!error.isEmpty()) return error;
+    }
     if (::fstat(fd.value, &after) != 0 || !unchanged(before, after)) return "El segmento cambió durante la comprobación.";
     return {};
 }
 }
 
-QJsonObject inspectMv2Memory(const QString &directory) {
+QJsonObject inspectMv2Memory(const QString &directory, bool exportFrames) {
     QJsonArray issues;
-    int checked = 0, verified = 0;
+    int checked = 0, verified = 0, walRecordsPending = 0;
+    QJsonArray pendingSegments, exported;
+    qint64 exportedBytes = 0;
     qint64 scannedBytes = 0;
     const auto fail = [&](const QString &where, const QString &message) {
         issues.append(QJsonObject{{"segmento", where}, {"error", message}});
@@ -121,8 +182,25 @@ QJsonObject inspectMv2Memory(const QString &directory) {
         return {{"ok", false}, {"error", "Versión o estructura de manifiesto no admitida."}};
     bool coreHash = false;
     const auto coreName = data.value("core_segment").toString();
-    const auto coreError = scanSegment(root.value, coreName, {}, -1, &scannedBytes, &coreHash);
-    if (coreError.isEmpty()) ++checked; else fail("core", coreError);
+    const auto inspect = [&](int parent, const QString &name, const QString &label, const QString &hash,
+                             qint64 size, bool *hashVerified) {
+        int pending = 0;
+        QJsonArray frames;
+        const auto error = scanSegment(parent, name, hash, size, &scannedBytes, hashVerified, &pending,
+                                       &exportedBytes, exportFrames ? &frames : nullptr);
+        if (!error.isEmpty()) {
+            fail(label, error);
+            return;
+        }
+        ++checked;
+        if (exportFrames) exported.append(QJsonObject{{"segmento", label}, {"frames", frames}});
+        if (*hashVerified) ++verified;
+        if (pending > 0) {
+            walRecordsPending += pending;
+            pendingSegments.append(QJsonObject{{"segmento", label}, {"registros_pendientes", pending}});
+        }
+    };
+    inspect(root.value, coreName, "core", {}, -1, &coreHash);
     const struct { const char *field; const char *folder; } groups[] = {
         {"conversation_segments", "conversations"}, {"knowledge_segments", "knowledge"}, {"archived_segments", "archive"}};
     for (const auto &group : groups) {
@@ -145,14 +223,44 @@ QJsonObject inspectMv2Memory(const QString &directory) {
             }
             seen.insert(name);
             bool hashVerified = false;
-            const auto result = scanSegment(dir.value, name, hash, qint64(size.toDouble()), &scannedBytes, &hashVerified);
-            if (result.isEmpty()) { ++checked; if (hashVerified) ++verified; }
-            else fail(QString::fromLatin1(group.field) + "/" + name, result);
+            inspect(dir.value, name, QString::fromLatin1(group.field) + "/" + name, hash, size.toInteger(), &hashVerified);
+        }
+    }
+    QJsonObject sidecars;
+    if (exportFrames && issues.isEmpty()) {
+        for (const auto *name : {"knowledge_index.jsonl", "knowledge_tombstones.jsonl"}) {
+            Fd fd(::openat(root.value, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
+            if (fd.value < 0 && errno == ENOENT) continue;
+            struct stat before {}, after {};
+            if (fd.value < 0 || ::fstat(fd.value, &before) != 0 || !S_ISREG(before.st_mode) ||
+                before.st_size < 0 || before.st_size > 16 * 1024 * 1024 ||
+                before.st_size > 64 * 1024 * 1024 - exportedBytes) {
+                fail(name, "Archivo auxiliar MV2 no accesible o demasiado grande.");
+                continue;
+            }
+            QFile file;
+            if (!file.open(fd.value, QIODevice::ReadOnly, QFileDevice::DontCloseHandle)) {
+                fail(name, "No se pudo leer el archivo auxiliar MV2.");
+                continue;
+            }
+            const auto bytes = file.read(before.st_size + 1);
+            if (bytes.size() != before.st_size || ::fstat(fd.value, &after) != 0 || !unchanged(before, after)) {
+                fail(name, "El archivo auxiliar MV2 cambió durante la lectura.");
+                continue;
+            }
+            exportedBytes += bytes.size();
+            sidecars.insert(QString::fromLatin1(name), QString::fromLatin1(bytes.toBase64()));
         }
     }
     if (::fstat(manifestFd.value, &manifestAfter) != 0 || !unchanged(manifestBefore, manifestAfter))
         fail("manifest.json", "El manifiesto cambió durante la comprobación.");
-    return {{"ok", issues.isEmpty()}, {"segmentos_comprobados", checked}, {"sha256_verificados", verified},
-            {"bytes_comprobados", double(scannedBytes)}, {"errores", issues},
-            {"alcance", "Cabecera, límites, BLAKE3 del pie y SHA-256 del manifiesto; no decodifica frames ni interpreta WAL."}};
+    QJsonObject report{{"ok", issues.isEmpty()}, {"segmentos_comprobados", checked}, {"sha256_verificados", verified},
+            {"bytes_comprobados", scannedBytes}, {"errores", issues},
+            {"wal_registros_pendientes", walRecordsPending}, {"wal_segmentos_pendientes", pendingSegments},
+            {"alcance", "Verifica cabecera, tabla, WAL y SHA-256 del manifiesto sin modificar el origen."}};
+    if (exportFrames && issues.isEmpty()) {
+        report.insert("segmentos", exported);
+        if (!sidecars.isEmpty()) report.insert("archivos_indice", sidecars);
+    }
+    return report;
 }

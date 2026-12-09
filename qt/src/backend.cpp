@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QTimer>
+#include <cmath>
 
 Backend::Backend(QObject *parent) : QObject(parent) {
     connect(&process_, &QProcess::readyReadStandardOutput, this, &Backend::readOutput);
@@ -24,6 +25,10 @@ Backend::Backend(QObject *parent) : QObject(parent) {
         if (cancelRequested_) {
             cancelRequested_ = false;
             fail(tr("Tarea cancelada. Pulsa Reintentar para volver a iniciar el motor."));
+            return;
+        }
+        if (!startupError_.isEmpty()) {
+            fail(startupError_);
             return;
         }
         const auto detail = QString::fromUtf8(stderr_).trimmed();
@@ -50,10 +55,13 @@ void Backend::start(const QString &program) {
     cppEngine_ = false;
     program_ = program;
     output_.clear(); stderr_.clear(); pending_.clear(); planId_.clear(); cancelRequested_ = false; indexPending_ = false;
+    readyStatus_.clear();
+    startupError_.clear();
     auto environment = QProcessEnvironment::systemEnvironment();
     if (!indexDirectory_.isEmpty() && !environment.contains("JULIA_CPP_INDEX_DIR"))
         environment.insert("JULIA_CPP_INDEX_DIR", indexDirectory_);
     if (!modelOverride_.isEmpty()) environment.insert("JULIA_CPP_MODEL", modelOverride_);
+    if (!preferredBackend_.isEmpty()) environment.insert("JULIA_IH_BACKEND", preferredBackend_);
     if (preserveConfig_) {
         environment.insert("JULIA_CPP_PRESERVE_CONFIG", "1");
         environment.insert("JULIA_N_GPU_LAYERS", QString::number(gpuLayers_));
@@ -75,9 +83,16 @@ bool Backend::indexProject(const QString &path) {
 }
 
 bool Backend::switchModel(const QString &modelPath) {
-    if (!supportsModelSelection() || modelPath.isEmpty() || process_.state() != QProcess::Running) return false;
+    if (modelPath.isEmpty() || !canChooseModel()) return false;
+    if (process_.state() == QProcess::NotRunning && !program_.isEmpty()) {
+        setInitialModel(modelPath);
+        start(program_);
+        return true;
+    }
+    if (!supportsModelSelection() || process_.state() != QProcess::Running) return false;
+    preserveConfig_ = preserveConfig_ ||
+        (modelOverride_.isEmpty() && qEnvironmentVariableIsEmpty("JULIA_CPP_MODEL"));
     modelOverride_ = modelPath;
-    preserveConfig_ = true;
     switching_ = true;
     ready_ = starting_ = false;
     emit statusChanged(tr("Cambiando de modelo…"));
@@ -113,7 +128,8 @@ bool Backend::sendChat(const QString &text, const QJsonArray &history) {
     for (const auto &entry : history) {
         const auto message = entry.toObject();
         const auto role = message.value("role").toString();
-        if ((role == "user" || role == "assistant" || role == "tool") && message.value("text").isString())
+        if ((role == "user" || role == "assistant" || role == "tool") &&
+            message.value("text").isString() && !message.value("text").toString().isEmpty())
             textHistory.append(QJsonObject{{"role", role}, {"text", message.value("text")}});
     }
     const QJsonObject request{{"action", "chat"}, {"text", text}, {"history", textHistory}};
@@ -153,6 +169,21 @@ void Backend::readOutput() {
     }
 }
 
+Backend::Activity Backend::activity() const {
+    if (starting_ || switching_) return Activity::Loading;
+    if (indexPending_) return Activity::Indexing;
+    if (busy_) return Activity::Generating;
+    return ready_ ? Activity::Ready : Activity::Offline;
+}
+
+void Backend::reportMetrics(const QJsonObject &event) {
+    const auto tokens = event.value("generated_tokens").toInteger();
+    const auto seconds = event.value("generation_seconds").toDouble();
+    if (tokens <= 0 || seconds <= 0) return;
+    const auto rate = tokens / seconds;
+    if (std::isfinite(rate)) emit generationMeasured(tokens, rate);
+}
+
 void Backend::handleLine(const QByteArray &line) {
     const auto document = QJsonDocument::fromJson(line);
     if (!document.isObject()) return;
@@ -161,6 +192,7 @@ void Backend::handleLine(const QByteArray &line) {
     const auto text = event.value("text").toString();
     if (type == "ready") {
         ready_ = true;
+        readyStatus_ = text.isEmpty() ? tr("Lista") : text;
         starting_ = false;
         cppEngine_ = event.value("engine").toString() == "julia-cpp";
         if (cppEngine_) gpuLayers_ = event.value("gpu_layers_requested").toInt();
@@ -170,28 +202,33 @@ void Backend::handleLine(const QByteArray &line) {
             if (!writeRequest(request)) return;
             emit statusChanged(tr("Pensando…"));
         } else {
-            emit statusChanged(text);
+            emit statusChanged(readyStatus_);
         }
         emit stateChanged();
     } else if (type == "plan" && busy_ && !planId_.isEmpty() && event.value("id").toString() == planId_) {
         planId_.clear();
         busy_ = false;
+        reportMetrics(event);
         emit planReceived(text);
         emit stateChanged();
     } else if (type == "done" && busy_ && indexPending_) {
         busy_ = indexPending_ = false;
         emit indexCompleted(text);
         emit stateChanged();
-        emit statusChanged(tr("Lista"));
+        emit statusChanged(readyStatus_);
     } else if (type == "answer" && busy_ && planId_.isEmpty() && !indexPending_) {
         busy_ = false;
+        reportMetrics(event);
         emit answerReceived(text);
         emit stateChanged();
-        emit statusChanged(tr("Lista"));
+        emit statusChanged(readyStatus_);
     } else if (type == "error") {
         const bool wasBusy = busy_;
         busy_ = false;
-        if (!ready_) starting_ = false;
+        if (!ready_) {
+            startupError_ = text;
+            starting_ = false;
+        }
         pending_.clear();
         planId_.clear();
         indexPending_ = false;

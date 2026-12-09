@@ -8,24 +8,48 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QPixmap>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QTimer>
 #include <QVBoxLayout>
 
-ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate, QWidget *parent)
+ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate,
+                         const QString &backend, QWidget *parent)
     : QDialog(parent), downloader_(std::move(downloader)), directory_(std::move(directory)), canActivate_(canActivate) {
     setWindowTitle("Modelos locales");
-    resize(520, 360);
+    resize(520, 400);
     auto *root = new QVBoxLayout(this);
-    root->addWidget(new QLabel("Elige un modelo del catálogo:"));
+    auto *intro = new QHBoxLayout;
+    const QPixmap illustration(":/julia/models");
+    if (!illustration.isNull()) {
+        auto *picture = new QLabel;
+        picture->setPixmap(illustration.scaled(76, 76, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        intro->addWidget(picture);
+    }
+    intro->addWidget(new QLabel("Elige un modelo del catálogo o abre un GGUF local."), 1);
+    root->addLayout(intro);
     modelsBox_ = new QComboBox;
+    modelsBox_->setObjectName("models");
     modelsBox_->setAccessibleName("Modelo del catálogo");
     root->addWidget(modelsBox_);
     details_ = new QLabel;
     details_->setWordWrap(true);
     root->addWidget(details_);
+    auto *engineRow = new QHBoxLayout;
+    engineRow->addWidget(new QLabel("Motor de inferencia:"));
+    backendBox_ = new QComboBox;
+    backendBox_->setObjectName("backend");
+    backendBox_->setAccessibleName("Motor de inferencia");
+    backendBox_->addItem("CPU cuantizada", "cpu");
+    backendBox_->addItem("OpenCL (GPU Intel)", "opencl_gen9");
+    backendBox_->addItem("Automático", "auto");
+    backendBox_->setToolTip("El motor C++ usa CPU cuantizada por defecto; OpenCL requiere el driver Intel.");
+    const int backendIndex = qMax(0, backendBox_->findData(backend));
+    backendBox_->setCurrentIndex(backendIndex);
+    engineRow->addWidget(backendBox_, 1);
+    root->addLayout(engineRow);
     auto *folderRow = new QHBoxLayout;
     directoryLabel_ = new QLabel;
     directoryLabel_->setWordWrap(true);
@@ -41,7 +65,17 @@ ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate
     download_ = new QPushButton("Descargar");
     activate_ = new QPushButton("Verificar y usar");
     cancel_ = new QPushButton("Cerrar");
-    actions->addWidget(download_); actions->addWidget(activate_); actions->addStretch(); actions->addWidget(cancel_);
+    auto *localModel = new QPushButton("Abrir GGUF…");
+    actions->addWidget(download_); actions->addWidget(activate_); actions->addWidget(localModel);
+    actions->addStretch(); actions->addWidget(cancel_);
+    localModel_ = localModel;
+    connect(localModel, &QPushButton::clicked, this, [this] {
+        if (process_.state() != QProcess::NotRunning) return;
+        const auto path = QFileDialog::getOpenFileName(this, "Abrir un modelo local", directory_, "Modelo GGUF (*.gguf)");
+        if (path.isEmpty()) return;
+        emit modelSelected(path);
+        accept();
+    });
     root->addLayout(actions);
     connect(modelsBox_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { updateUi(); });
     connect(browse_, &QPushButton::clicked, this, [this] {
@@ -82,6 +116,16 @@ void ModelDialog::startList() {
     mode_ = "list"; stderr_.clear(); stdout_.clear();
     process_.start(downloader_, {"--list"});
     updateUi();
+}
+
+void ModelDialog::useCpuOnly() {
+    backendBox_->clear();
+    backendBox_->addItem("llama.cpp (según la configuración del motor)", "cpu");
+    backendBox_->setToolTip({});
+}
+
+QString ModelDialog::selectedBackend() const {
+    return backendBox_ ? backendBox_->currentData().toString() : QStringLiteral("cpu");
 }
 
 QString ModelDialog::modelPath() const {
@@ -156,9 +200,11 @@ void ModelDialog::updateUi() {
     directoryLabel_->setText("Carpeta: " + directory_);
     const bool exists = selected && QFileInfo::exists(modelPath());
     modelsBox_->setEnabled(!running && selected); browse_->setEnabled(!running);
+    backendBox_->setEnabled(!running && backendBox_->count() > 1);
+    localModel_->setEnabled(!running && canActivate_);
     download_->setEnabled(!running && selected && !exists);
     activate_->setEnabled(!running && selected && exists && canActivate_);
-    activate_->setToolTip(canActivate_ ? "Comprobar el archivo y reiniciar el motor C++." : "Disponible cuando el motor C++ está listo.");
+    activate_->setToolTip(canActivate_ ? "Comprobar el archivo y reiniciar el motor C++." : "Disponible cuando termine la tarea del motor.");
     cancel_->setText(running ? "Cancelar" : "Cerrar");
 }
 

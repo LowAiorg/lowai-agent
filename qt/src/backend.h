@@ -5,27 +5,35 @@
 #include <QProcess>
 #include <QString>
 
-// Temporary adapter to the existing newline-delimited JSON backend.
+// Client for the local JSON Lines inference process.
 class Backend : public QObject {
     Q_OBJECT
 public:
     explicit Backend(QObject *parent = nullptr);
     ~Backend() override;
     void start(const QString &program);
+    void setPreferredBackend(const QString &backend) { preferredBackend_ = backend; }
+    QString preferredBackend() const { return preferredBackend_; }
+    void setInitialModel(const QString &modelPath) { modelOverride_ = modelPath; preserveConfig_ = false; }
     bool sendChat(const QString &text, const QJsonArray &history);
     bool sendPlan(const QString &system, const QString &text, const QString &id);
     bool indexProject(const QString &path);
     void setIndexDirectory(const QString &path) { indexDirectory_ = path; }
     bool switchModel(const QString &modelPath);
     void cancel();
+    enum class Activity { Offline, Loading, Ready, Generating, Indexing };
+    Activity activity() const;
+    QString readyStatus() const { return readyStatus_; }
     bool ready() const { return ready_; }
     bool busy() const { return busy_; }
     bool canSend() const { return !switching_ && (starting_ || ready_) && !busy_; }
     bool supportsModelSelection() const { return ready_ && !busy_ && !switching_ && cppEngine_; }
+    bool canChooseModel() const { return activity() == Activity::Offline || supportsModelSelection(); }
     bool supportsIndexing() const { return supportsModelSelection(); }
 
 signals:
     void statusChanged(const QString &text);
+    void generationMeasured(qint64 generatedTokens, double tokensPerSecond);
     void answerReceived(const QString &text);
     void planReceived(const QString &text);
     void indexCompleted(const QString &text);
@@ -34,6 +42,7 @@ signals:
 
 private:
     void readOutput();
+    void reportMetrics(const QJsonObject &event);
     void handleLine(const QByteArray &line);
     bool writeRequest(const QByteArray &data);
     void fail(const QString &text);
@@ -42,8 +51,11 @@ private:
     QByteArray stderr_;
     QByteArray pending_;
     QString planId_;
+    QString readyStatus_;
+    QString startupError_;
     QString program_;
     QString modelOverride_;
+    QString preferredBackend_;
     QString indexDirectory_;
     int gpuLayers_ = 0;
     bool preserveConfig_ = false;

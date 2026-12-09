@@ -130,15 +130,7 @@ def load_module(name, path):
 
 
 DOC_SOURCES = [
-    "README.md",
-    "docs/README.md",
-    "docs/GUIA-USUARIO.md",
-    "docs/ARQUITECTURA.md",
-    "docs/DESARROLLO.md",
-    "docs/CONTEXTO-MODELO.md",
-    "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md",
-    "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md",
-    "docs/LICENCIAS-MODELOS.md",
+    "docs/SDD-MAESTRO.md",
     "scripts/ci/check_docs.py",
     "scripts/ci/check_sdd.py",
     "scripts/ci/check_deb_sdd.py",

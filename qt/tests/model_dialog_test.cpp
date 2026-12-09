@@ -12,6 +12,7 @@ class ModelDialogTest : public QObject {
 private slots:
     void verifiesBeforeSelecting();
     void rejectsUnsafeCatalogId();
+    void selectsBackend();
 };
 
 void ModelDialogTest::verifiesBeforeSelecting() {
@@ -24,7 +25,9 @@ void ModelDialogTest::verifiesBeforeSelecting() {
     ModelDialog dialog(script.fileName(), directory.path(), true);
     QSignalSpy selected(&dialog, &ModelDialog::modelSelected);
     dialog.show();
-    QTRY_COMPARE(dialog.findChild<QComboBox *>()->count(), 1);
+    auto *models = dialog.findChild<QComboBox *>("models");
+    QVERIFY(models);
+    QTRY_COMPARE(models->count(), 1);
     QPushButton *use = nullptr;
     for (auto *button : dialog.findChildren<QPushButton *>()) if (button->text() == "Verificar y usar") use = button;
     QVERIFY(use); QTRY_VERIFY(use->isEnabled());
@@ -41,7 +44,24 @@ void ModelDialogTest::rejectsUnsafeCatalogId() {
     ModelDialog dialog(script.fileName(), directory.path(), true);
     dialog.show();
     QTest::qWait(300);
-    QCOMPARE(dialog.findChild<QComboBox *>()->count(), 0);
+    auto *models = dialog.findChild<QComboBox *>("models");
+    QVERIFY(models);
+    QCOMPARE(models->count(), 0);
+}
+
+void ModelDialogTest::selectsBackend() {
+    QTemporaryDir directory;
+    QFile script(directory.filePath("gestor")); QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write("#!/bin/sh\nprintf '[]\\n'\n");
+    script.close(); QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    ModelDialog dialog(script.fileName(), directory.path(), true, "opencl_gen9");
+    auto *backend = dialog.findChild<QComboBox *>("backend");
+    QVERIFY(backend);
+    QCOMPARE(dialog.selectedBackend(), QString("opencl_gen9"));
+    const int cpu = backend->findData("cpu");
+    QVERIFY(cpu >= 0);
+    backend->setCurrentIndex(cpu);
+    QCOMPARE(dialog.selectedBackend(), QString("cpu"));
 }
 
 QTEST_MAIN(ModelDialogTest)

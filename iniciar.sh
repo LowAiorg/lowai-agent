@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
 julia_dir="$(cd "$(dirname "$0")" && pwd)"
-backend="$julia_dir/target/debug/julia-backend"
-# Cargo's incremental build is cheap when current and prevents an existing
-# debug executable from masking source changes.
-(cd "$julia_dir" && CARGO_TARGET_DIR="$julia_dir/target" cargo build --manifest-path "$julia_dir/Cargo.toml" --locked)
-export JULIA_CPU_BACKEND="$backend"
-export JULIA_CUDA_BACKEND="$julia_dir/.build/julia-backend-cuda"
-exec /usr/bin/python3 "$julia_dir/julia.py"
+engine_src="${JULIA_IH_ENGINE_DIR-$julia_dir/../intelhd-ia/inference engine}"
+if [[ ! -v JULIA_IH_ENGINE_DIR && ! -f "$engine_src/CMakeLists.txt" ]]; then
+    engine_src=""
+fi
+variant=qt-cpp
+if [[ -n "$engine_src" ]]; then
+    variant=qt-ih-system
+fi
+build="${JULIA_QT_BUILD:-$julia_dir/.build/$variant}"
+cmake -S "$julia_dir/qt" -B "$build" \
+    -DJULIA_IH_ENGINE_DIR="$engine_src" -DJULIA_BUILD_CPP_ENGINE=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build "$build" --target julia-qt --parallel "${JULIA_BUILD_JOBS:-4}"
+exec "$build/julia-qt" "$@"

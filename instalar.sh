@@ -8,15 +8,15 @@ escaped=${julia_dir//\\/\\\\}
 escaped=${escaped//\"/\\\"}
 escaped=${escaped//\$/\\\$}
 escaped=${escaped//\`/\\\`}
-cat > "$app_dir/julia-voz.desktop" <<DESKTOP
+cat > "$app_dir/julia-qt.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=JULIA
-Comment=Asistente de voz local con memoria
+Comment=Asistente local con inferencia en C++
 Exec="$escaped/iniciar.sh"
-Icon=audio-input-microphone
+Icon=$escaped/qt/assets/Julia1.jpg
 Terminal=false
 Categories=Utility;
 StartupNotify=false
 DESKTOP
-printf 'Lanzador creado: %s\n' "$app_dir/julia-voz.desktop"
+printf 'Lanzador creado: %s\n' "$app_dir/julia-qt.desktop"

@@ -3,6 +3,17 @@
 #include <QRegularExpression>
 
 namespace MessageContent {
+ModelReply splitModelReply(const QString &text) {
+    const auto trimmed = text.trimmed();
+    const QString opening = "<think>";
+    const QString closing = "</think>";
+    if (!trimmed.startsWith(opening)) return {text, {}};
+    const auto end = trimmed.indexOf(closing, opening.size());
+    if (end < 0) return {{}, trimmed.mid(opening.size()).trimmed()};
+    return {trimmed.mid(end + closing.size()).trimmed(),
+            trimmed.mid(opening.size(), end - opening.size()).trimmed()};
+}
+
 QJsonArray fromText(const QString &text) {
     QJsonArray blocks;
     // Code fences are presentation only: never execute or interpret their content.

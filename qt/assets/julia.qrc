@@ -1,0 +1,10 @@
+<RCC>
+  <qresource prefix="/julia">
+    <file alias="app">Julia1.jpg</file>
+    <file alias="offline">Julia2.jpeg</file>
+    <file alias="thinking">Julia pensando.jpeg</file>
+    <file alias="models">Julia señalando izquierda.jpeg</file>
+    <file alias="working">Julia sonriendo sentada en un escritorio.jpeg</file>
+    <file alias="ready">Julia sonriendo.jpeg</file>
+  </qresource>
+</RCC>

@@ -6,6 +6,7 @@
 
 #include <QByteArray>
 #include <QFile>
+#include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -24,7 +25,12 @@ using Model = std::unique_ptr<llama_model, decltype(&llama_model_free)>;
 using Context = std::unique_ptr<llama_context, decltype(&llama_free)>;
 using Sampler = std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)>;
 
-struct Generation { bool ok; QString text; };
+struct Generation {
+    bool ok;
+    QString text;
+    int generatedTokens = 0;
+    double generationSeconds = 0;
+};
 
 Generation generate(llama_model *model, const QJsonObject &request, const EngineSettings &settings) {
     const auto action = request.value("action").toString();
@@ -119,25 +125,39 @@ Generation generate(llama_model *model, const QJsonObject &request, const Engine
     }
     const int limit = qMin(requested, settings.context - int(prompt.size()));
     QByteArray output;
+    QElapsedTimer timer;
+    timer.start();
+    int generated = 0;
     for (int i = 0; i < limit; ++i) {
         llama_token token = llama_sampler_sample(sampler.get(), context.get(), -1);
         if (llama_vocab_is_eog(vocab, token)) break;
-        char buffer[256];
-        int n = llama_token_to_piece(vocab, token, buffer, sizeof(buffer), 0, false);
-        if (n < 0) {
-            if (n == INT32_MIN || -n > 1024 * 1024) return {false, "Token de salida demasiado grande."};
-            QByteArray piece(-n, Qt::Uninitialized);
-            n = llama_token_to_piece(vocab, token, piece.data(), piece.size(), 0, false);
-            if (n < 0) return {false, "No se pudo decodificar la salida."};
-            output.append(piece.constData(), n);
-        } else output.append(buffer, n);
+        ++generated;
+        if (const auto *piece = llama_vocab_get_text(vocab, token);
+            piece && (qstrcmp(piece, "<think>") == 0 || qstrcmp(piece, "</think>") == 0)) {
+            output.append(piece);
+        } else {
+            char buffer[256];
+            int n = llama_token_to_piece(vocab, token, buffer, sizeof(buffer), 0, false);
+            if (n < 0) {
+                if (n == INT32_MIN || -n > 1024 * 1024) return {false, "Token de salida demasiado grande."};
+                QByteArray piece(-n, Qt::Uninitialized);
+                n = llama_token_to_piece(vocab, token, piece.data(), piece.size(), 0, false);
+                if (n < 0) return {false, "No se pudo decodificar la salida."};
+                output.append(piece.constData(), n);
+            } else output.append(buffer, n);
+        }
         if (i + 1 < limit && llama_decode(context.get(), llama_batch_get_one(&token, 1)) != 0)
             return {false, "Falló la generación de la respuesta."};
     }
-    const auto answer = QString::fromUtf8(output).trimmed();
+    const auto generationSeconds = timer.nsecsElapsed() / 1e9;
+    auto answer = QString::fromUtf8(output).trimmed();
     if (answer.isEmpty()) return {false, "El modelo no generó una respuesta."};
     if (answer.contains(QChar::ReplacementCharacter)) return {false, "La respuesta del modelo contiene UTF-8 incompleto o no válido."};
-    return {true, answer};
+    if (action == "chat" && QByteArray::fromRawData(formatted.data(), length).trimmed().endsWith("<think>") &&
+        !answer.startsWith("<think>")) {
+        answer.prepend("<think>");
+    }
+    return {true, answer, generated, generationSeconds};
 }
 }
 
@@ -190,11 +210,15 @@ int main() {
             event({{"type", "status"}, {"text", "Generando respuesta…"}});
             const auto result = generate(model.get(), request, settings);
             if (!result.ok) { event({{"type", "error"}, {"text", result.text}}); continue; }
-            if (request.value("action").toString() == "plan")
-                event({{"type", "plan"}, {"id", request.value("id").toString()}, {"text", result.text}});
-            else if (request.value("action").toString() == "title")
-                event({{"type", "title"}, {"id", request.value("id").toString()}, {"text", result.text}});
-            else event({{"type", "answer"}, {"text", result.text}});
+            const auto action = request.value("action").toString();
+            QJsonObject response{{"type", "answer"}, {"text", result.text},
+                                 {"generated_tokens", result.generatedTokens},
+                                 {"generation_seconds", result.generationSeconds}};
+            if (action == "plan" || action == "title") {
+                response.insert("type", action);
+                response.insert("id", request.value("id"));
+            }
+            event(response);
         }
     }
     llama_backend_free();

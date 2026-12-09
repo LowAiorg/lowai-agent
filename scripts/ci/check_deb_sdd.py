@@ -26,9 +26,6 @@ def default_deb():
 DEFAULT_DEB = default_deb()
 
 REQUIRED = [
-    "usr/share/doc/julia-voz/docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md",
-    "usr/share/doc/julia-voz/docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md",
-    "usr/share/doc/julia-voz/docs/LICENCIAS-MODELOS.md",
     "usr/share/doc/julia-voz/docs/evidencias/continuacion-sdd-verificacion.json",
     "usr/share/doc/julia-voz/docs/evidencias/integracion-sdd-checks.json",
     "usr/bin/julia-benchmark",
@@ -41,7 +38,7 @@ COMPARE = [
     ("usr/bin/julia-smoke", "scripts/ci/run_model_smoke.py"),
     ("usr/lib/julia/julia.py", "julia.py"),
     ("usr/lib/julia/models_catalog.json", "memvid-agent-core/src/models_catalog.json"),
-    ("usr/share/doc/julia-voz/README.md", "README.md"),
+    ("usr/share/doc/julia-voz/docs/SDD-MAESTRO.md", "docs/SDD-MAESTRO.md"),
 ]
 
 BACKENDS = [

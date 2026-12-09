@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QUuid>
@@ -55,6 +56,75 @@ bool Conversations::load(QString *error) {
     activeId_.clear();
     const auto sorted = list();
     if (!sorted.isEmpty()) activeId_ = sorted.first().value("id").toString();
+    return true;
+}
+
+bool Conversations::importMvp(const QString &sourceDirectory, ImportSummary *summary,
+                              QString *error) {
+    if (!summary) { setError(error, "Falta el resumen de importación."); return false; }
+    *summary = ImportSummary{};
+    const auto source = QDir::cleanPath(QFileInfo(sourceDirectory).absoluteFilePath());
+    const auto destination = QDir::cleanPath(QFileInfo(directory_).absoluteFilePath());
+    if (source == destination) {
+        setError(error, "La carpeta de origen y la de la vista previa son la misma.");
+        return false;
+    }
+    const QFileInfo sourceInfo(source);
+    if (!sourceInfo.exists() || !sourceInfo.isDir()) {
+        setError(error, "No existe la carpeta de conversaciones del MVP.");
+        return false;
+    }
+    constexpr qint64 maxFile = 16 * 1024 * 1024;
+    constexpr int maxFiles = 2000;
+    constexpr const char *roles[] = {"user", "assistant", "tool", "error"};
+    QDir dir(source);
+    const auto files = dir.entryInfoList({"*.json"}, QDir::Files | QDir::NoSymLinks, QDir::Name);
+    if (files.size() > maxFiles) {
+        setError(error, "La carpeta del MVP contiene demasiados archivos para importar.");
+        return false;
+    }
+    for (const auto &info : files) {
+        if (info.size() > maxFile) { ++summary->invalid; continue; }
+        QFile file(info.absoluteFilePath());
+        if (!file.open(QIODevice::ReadOnly)) {
+            setError(error, "No se pudo leer " + info.fileName() + ": " + file.errorString());
+            return false;
+        }
+        const auto doc = QJsonDocument::fromJson(file.readAll());
+        if (!doc.isObject()) { ++summary->invalid; continue; }
+        auto item = doc.object();
+        const auto id = item.value("id").toString();
+        const auto messages = item.value("messages");
+        if (item.value("version").toInt() != 1 || !validId(id) ||
+            info.fileName() != id + ".json" || !messages.isArray()) {
+            ++summary->invalid;
+            continue;
+        }
+        bool valid = true;
+        for (const auto &value : messages.toArray()) {
+            if (!value.isObject()) { valid = false; break; }
+            const auto message = value.toObject();
+            bool knownRole = false;
+            for (const char *role : roles)
+                if (message.value("role").toString() == QLatin1String(role)) knownRole = true;
+            if (!knownRole || !message.value("text").isString()) { valid = false; break; }
+        }
+        if (!valid) { ++summary->invalid; continue; }
+        // No sobrescribir ni una conversación cargada ni un archivo previo,
+        // aunque el archivo previo sea inválido y load() lo haya ignorado.
+        if (items_.contains(id) || QFileInfo::exists(QDir(directory_).filePath(id + ".json"))) {
+            ++summary->skipped;
+            continue;
+        }
+        if (!item.value("title").isString()) item.insert("title", "Importada del MVP");
+        if (!item.value("created").isString()) item.insert("created", now());
+        if (!item.value("updated").isString()) item.insert("updated", item.value("created"));
+        if (!save(item, error)) return false;
+        items_.insert(id, item);
+        ++summary->imported;
+    }
+    if (activeId_.isEmpty() && !items_.isEmpty())
+        activeId_ = list().first().value("id").toString();
     return true;
 }
 

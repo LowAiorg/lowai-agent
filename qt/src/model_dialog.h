@@ -12,7 +12,10 @@ class QPushButton;
 class ModelDialog : public QDialog {
     Q_OBJECT
 public:
-    ModelDialog(QString downloader, QString directory, bool canActivate, QWidget *parent = nullptr);
+    ModelDialog(QString downloader, QString directory, bool canActivate,
+                const QString &backend = QStringLiteral("cpu"), QWidget *parent = nullptr);
+    QString selectedBackend() const;
+    void useCpuOnly();
 signals:
     void modelSelected(const QString &path);
 protected:
@@ -34,10 +37,12 @@ private:
     bool closeWhenDone_ = false;
     QProcess process_;
     QComboBox *modelsBox_ = nullptr;
+    QComboBox *backendBox_ = nullptr;
     QLabel *details_ = nullptr;
     QLabel *directoryLabel_ = nullptr;
     QLabel *status_ = nullptr;
     QProgressBar *progress_ = nullptr;
+    QPushButton *localModel_ = nullptr;
     QPushButton *download_ = nullptr;
     QPushButton *activate_ = nullptr;
     QPushButton *browse_ = nullptr;

@@ -2,6 +2,9 @@
 #include "../src/main.cpp"
 #undef main
 
+#ifdef JULIA_UI_MV2
+#include "mv2_preflight.h"
+#endif
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QtTest>
@@ -10,6 +13,10 @@ class ChatRenderTest : public QObject {
     Q_OBJECT
 private slots:
     void rendersPersistedImageAndCode();
+    void togglesPersistedThinking();
+#ifdef JULIA_UI_MV2
+    void exportsVisibleConversationToMv2();
+#endif
     void rejectedModelProposalDoesNotWrite();
     void composerHandlesEnterAndShiftEnter();
     void indexesSelectedProjectFromChat();
@@ -39,6 +46,76 @@ void ChatRenderTest::rendersPersistedImageAndCode() {
     QVERIFY(!browser->document()->resource(QTextDocument::ImageResource, QUrl("julia-image:" + id)).isNull());
 }
 
+void ChatRenderTest::togglesPersistedThinking() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
+    qputenv("JULIA_BACKEND", "/bin/cat");
+    Conversations store(directory.filePath("conversations"));
+    QVERIFY(store.load());
+    QVERIFY(store.create("Prueba"));
+    QJsonArray blocks{QJsonObject{{"type", "thinking"}, {"text", "Texto <literal>"}},
+                      QJsonObject{{"type", "text"}, {"text", "Respuesta visible"}}};
+    QVERIFY(store.appendBlocks("assistant", "Respuesta visible", blocks));
+
+    ChatWindow window;
+    auto *browser = window.findChild<QTextBrowser *>();
+    QVERIFY(browser);
+    QVERIFY(browser->toPlainText().contains("Respuesta visible"));
+    QVERIFY(!browser->toPlainText().contains("Texto <literal>"));
+    const auto link = browser->document()->find("Mostrar razonamiento");
+    QVERIFY(link.charFormat().isAnchor());
+    const QUrl url(link.charFormat().anchorHref());
+    emit browser->anchorClicked(url);
+    QVERIFY(browser->toPlainText().contains("Texto <literal>"));
+    emit browser->anchorClicked(url);
+    QVERIFY(!browser->toPlainText().contains("Texto <literal>"));
+}
+
+#ifdef JULIA_UI_MV2
+void ChatRenderTest::exportsVisibleConversationToMv2() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
+    qputenv("JULIA_BACKEND", "/bin/cat");
+    Conversations store(directory.filePath("conversations"));
+    QVERIFY(store.load());
+    QVERIFY(store.create("Prueba"));
+    QVERIFY(store.appendBlocks("assistant", "Respuesta visible",
+                               {QJsonObject{{"type", "thinking"}, {"text", "razonamiento privado"}}}));
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+    ChatWindow window;
+    window.show();
+    auto *action = window.findChild<QAction *>("export-mv2");
+    QVERIFY(action && action->isEnabled());
+    const auto target = directory.filePath("memoria");
+    QTimer chooser;
+    connect(&chooser, &QTimer::timeout, &window, [&] {
+        auto *dialog = qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
+        if (!dialog) return;
+        chooser.stop();
+        dialog->selectFile(target);
+        QMetaObject::invokeMethod(dialog, "accept");
+    });
+    QTimer deadline;
+    deadline.setSingleShot(true);
+    connect(&deadline, &QTimer::timeout, &window, [] {
+        if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) dialog->reject();
+    });
+    deadline.start(2000);
+    chooser.start(20);
+    action->trigger();
+
+    const auto report = inspectMv2Memory(target, true);
+    QVERIFY2(report.value("ok").toBool(), qPrintable(QString::fromUtf8(QJsonDocument(report).toJson())));
+    const auto segment = report.value("segmentos").toArray().last().toObject();
+    const auto exported = segment.value("frames").toArray().first().toObject();
+    const auto data = QByteArray::fromBase64(exported.value("contenido_base64").toString().toLatin1());
+    QVERIFY(data.contains("Respuesta visible"));
+    QVERIFY(!data.contains("razonamiento privado"));
+}
+#endif
+
 void ChatRenderTest::indexesSelectedProjectFromChat() {
     QTemporaryDir directory;
     const auto project = directory.filePath("proyecto"); QVERIFY(QDir().mkdir(project));
@@ -48,11 +125,8 @@ void ChatRenderTest::indexesSelectedProjectFromChat() {
     qputenv("JULIA_QT_HOME", directory.filePath("datos").toUtf8());
     qputenv("JULIA_BACKEND", script.fileName().toUtf8());
     ChatWindow window; window.show();
-    QPushButton *folder = nullptr, *index = nullptr;
-    for (auto *button : window.findChildren<QPushButton *>()) {
-        if (button->text() == "Ver carpeta…") folder = button;
-        if (button->text() == "Indexar proyecto") index = button;
-    }
+    auto *folder = window.findChild<QAction *>("select-project");
+    auto *index = window.findChild<QAction *>("index-project");
     QVERIFY(folder && index);
     QTimer chooser;
     connect(&chooser, &QTimer::timeout, &window, [&] {
@@ -66,10 +140,10 @@ void ChatRenderTest::indexesSelectedProjectFromChat() {
         for (auto *widget : QApplication::topLevelWidgets())
             if (auto *dialog = qobject_cast<QFileDialog *>(widget); dialog && dialog->isVisible()) dialog->reject();
     });
-    QTest::mouseClick(folder, Qt::LeftButton);
+    folder->trigger();
     QVERIFY(!chooser.isActive());
     QTRY_VERIFY(index->isEnabled());
-    QTest::mouseClick(index, Qt::LeftButton);
+    index->trigger();
     QTRY_VERIFY(window.findChild<QTextBrowser *>()->toPlainText().contains("Indexación terminada"));
 }
 
@@ -97,12 +171,9 @@ void ChatRenderTest::rejectedModelProposalDoesNotWrite() {
     qputenv("JULIA_BACKEND", script.fileName().toUtf8());
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     ChatWindow window; window.show();
-    QPushButton *folder = nullptr, *agent = nullptr, *send = nullptr;
-    for (auto *button : window.findChildren<QPushButton *>()) {
-        if (button->text() == "Ver carpeta…") folder = button;
-        if (button->text() == "Modo herramientas") agent = button;
-        if (button->text() == "Enviar") send = button;
-    }
+    auto *folder = window.findChild<QAction *>("select-project");
+    auto *agent = window.findChild<QAction *>("tool-mode");
+    auto *send = window.findChild<QPushButton *>("send");
     QVERIFY(folder && agent && send);
     QTimer chooser;
     connect(&chooser, &QTimer::timeout, &window, [&] {
@@ -117,10 +188,10 @@ void ChatRenderTest::rejectedModelProposalDoesNotWrite() {
             if (auto *dialog = qobject_cast<QFileDialog *>(widget); dialog && dialog->isVisible()) dialog->reject();
         }
     });
-    QTest::mouseClick(folder, Qt::LeftButton);
+    folder->trigger();
     QVERIFY(!chooser.isActive());
     QTRY_VERIFY(window.findChild<QLabel *>("status")->text().contains("Motor simulado listo"));
-    QTest::mouseClick(agent, Qt::LeftButton);
+    agent->trigger();
     window.findChild<QPlainTextEdit *>()->setPlainText("Crea salida.txt");
     QTimer deny;
     bool sawConfirmation = false;

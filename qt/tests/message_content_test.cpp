@@ -6,6 +6,7 @@ class MessageContentTest : public QObject {
     Q_OBJECT
 private slots:
     void parsesCodeAndEscapesHtml();
+    void splitsModelThinking();
     void unknownBlocksAndRemoteImagesAreInert();
 };
 
@@ -18,6 +19,18 @@ void MessageContentTest::parsesCodeAndEscapesHtml() {
     QVERIFY(html.contains("&lt;b&gt;"));
     QVERIFY(html.contains("int x = 1 &lt; 2;"));
     QVERIFY(!html.contains("<b>"));
+}
+
+void MessageContentTest::splitsModelThinking() {
+    const auto reply = MessageContent::splitModelReply(" <think> Paso 1 </think>\nRespuesta");
+    QCOMPARE(reply.answer, QString("Respuesta"));
+    QCOMPARE(reply.thinking, QString("Paso 1"));
+    const auto truncated = MessageContent::splitModelReply("<think>Texto truncado");
+    QVERIFY(truncated.answer.isEmpty());
+    QCOMPARE(truncated.thinking, QString("Texto truncado"));
+    const QString code = "```xml\n<think>literal</think>\n```";
+    QCOMPARE(MessageContent::splitModelReply(code).answer, code);
+    QVERIFY(MessageContent::splitModelReply(code).thinking.isEmpty());
 }
 
 void MessageContentTest::unknownBlocksAndRemoteImagesAreInert() {

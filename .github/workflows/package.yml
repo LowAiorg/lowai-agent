@@ -1,83 +1,50 @@
-name: Package .deb
+name: Package Julia Qt .deb
 
 on:
   workflow_dispatch:
-    inputs:
-      build_cuda:
-        description: "Compilar también el backend CUDA"
-        type: boolean
-        default: true
   push:
     tags: ["v*"]
 
 permissions:
   contents: write
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  CARGO_TERM_COLOR: always
-  JULIA_HOME: ${{ github.workspace }}/.julia-home
-
 jobs:
   package:
-    name: Empaquetar julia-voz (.deb)
+    name: Empaquetar Julia Qt para CPU
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install system dependencies
+      - name: Instalar dependencias
         run: |
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake libssl-dev clang libclang-dev pkg-config \
-            python3 python3-pip unzip curl dpkg-dev file
+            build-essential cmake ninja-build qt6-base-dev libzstd-dev dpkg-dev ca-certificates openssl
 
-      - name: Install Rust 1.100.0
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.100.0
-
-      - name: Rust cache
-        uses: Swatinem/rust-cache@v2
-
-      - name: Build portable backends (generic + AVX2)
-        run: ./compilar-portable.sh
-
-      - name: Install CUDA toolkit
-        if: ${{ github.event.inputs.build_cuda == 'true' || startsWith(github.ref, 'refs/tags/') }}
+      - name: Compilar Julia Qt y su motor
         run: |
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            nvidia-cuda-toolkit g++-12
+          cmake -S qt -B .build/qt-package -G Ninja -DCMAKE_BUILD_TYPE=Release -DJULIA_ENABLE_DEB=ON
+          cmake --build .build/qt-package --parallel 2
+          ctest --test-dir .build/qt-package --output-on-failure --timeout 60
 
-      - name: Build CUDA backend
-        if: ${{ github.event.inputs.build_cuda == 'true' || startsWith(github.ref, 'refs/tags/') }}
-        run: ./compilar-gpu.sh
+      - name: Construir y comprobar el paquete
+        run: |
+          cpack --config .build/qt-package/CPackConfig.cmake -B dist/qt-deb
+          scripts/ci/check-qt-deb.sh dist/qt-deb/julia-qt_*.deb
 
-      - name: Prepare Vosk and the Spanish model
-        run: ./preparar-voz.sh
-
-      - name: Build .deb
-        run: ./crear-deb.sh
-
-      - name: Validate .deb payload
-        run: python3 scripts/ci/check_deb_sdd.py dist/julia-voz_*_amd64.deb
-
-      - name: Upload artifact
+      - name: Subir artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: julia-voz-deb
+          name: julia-qt-deb
           path: |
-            dist/julia-voz_*_amd64.deb
-            dist/julia-voz_*_amd64.deb.sha256
+            dist/qt-deb/julia-qt_*.deb
+            dist/qt-deb/julia-qt_*.deb.sha256
           if-no-files-found: error
 
-      - name: Attach to GitHub release
+      - name: Adjuntar al lanzamiento en GitHub
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/julia-voz_*_amd64.deb
-            dist/julia-voz_*_amd64.deb.sha256
+            dist/qt-deb/julia-qt_*.deb
+            dist/qt-deb/julia-qt_*.deb.sha256

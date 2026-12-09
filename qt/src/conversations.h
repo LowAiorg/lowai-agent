@@ -9,8 +9,18 @@
 // The caller chooses an isolated directory and must enforce single-writer use.
 class Conversations {
 public:
+    struct ImportSummary {
+        int imported = 0;
+        int skipped = 0;
+        int invalid = 0;
+    };
     explicit Conversations(QString directory);
     bool load(QString *error = nullptr);
+    // Copies valid conversations from the MVP directory without modifying the
+    // source. Existing identifiers are skipped, so repeating the import does
+    // not duplicate or overwrite conversations.
+    bool importMvp(const QString &sourceDirectory, ImportSummary *summary,
+                   QString *error = nullptr);
     bool create(const QString &title, QString *error = nullptr);
     bool importPreview(const QJsonArray &messages, QString *error = nullptr);
     bool select(const QString &id);

@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover - reported as a lighter structural check
     yaml = None
 
 REQUIRED = [
-    "README.md",
+    "docs/SDD-MAESTRO.md",
     "LICENSE",
     "Cargo.toml",
     "Cargo.lock",
@@ -38,33 +38,16 @@ REQUIRED = [
     "src/main.rs",
     "memvid-agent-core/Cargo.toml",
     "memvid-agent-core/config.example.json",
-    "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md",
-    "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md",
-    "docs/LICENCIAS-MODELOS.md",
-    "docs/README.md",
-    "docs/GUIA-USUARIO.md",
-    "docs/ARQUITECTURA.md",
-    "docs/DESARROLLO.md",
-    "docs/CONTEXTO-MODELO.md",
     "scripts/ci/check_sdd.py",
     "scripts/ci/check_deb_sdd.py",
     "scripts/ci/record_julia_evidence.py",
     "scripts/ci/verify.sh",
     "scripts/ci/check-docs.sh",
+    "scripts/ci/check-qt-deb.sh",
     "scripts/export-context.sh",
 ]
 
-DOC_FILES = [
-    "README.md",
-    "docs/README.md",
-    "docs/GUIA-USUARIO.md",
-    "docs/ARQUITECTURA.md",
-    "docs/DESARROLLO.md",
-    "docs/CONTEXTO-MODELO.md",
-    "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md",
-    "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md",
-    "docs/LICENCIAS-MODELOS.md",
-]
+DOC_FILES = ["docs/SDD-MAESTRO.md"]
 
 WORKFLOWS = {
     ".github/workflows/ci.yml": [
@@ -78,13 +61,11 @@ WORKFLOWS = {
     ".github/workflows/verify.yml": ["scripts/ci/verify.sh"],
     ".gitea/workflows/verify.yml": ["scripts/ci/verify.sh"],
     ".github/workflows/package.yml": [
-        "compilar-portable.sh", "compilar-gpu.sh", "preparar-voz.sh",
-        "crear-deb.sh", "check_deb_sdd.py", "upload-artifact",
+        "JULIA_ENABLE_DEB=ON", "cpack", "check-qt-deb.sh", "upload-artifact",
         "softprops/action-gh-release",
     ],
     ".gitea/workflows/package.yml": [
-        "compilar-portable.sh", "compilar-gpu.sh", "preparar-voz.sh",
-        "crear-deb.sh", "check_deb_sdd.py", "upload-artifact",
+        "JULIA_ENABLE_DEB=ON", "cpack", "check-qt-deb.sh", "upload-artifact",
     ],
 }
 

@@ -14,6 +14,7 @@ private slots:
     void corruptAndInvalidFilesStayUntouched();
     void failedSaveDoesNotChangeMemory();
     void importsPreviewAtomically();
+    void importsMvpIdempotently();
 };
 
 void ConversationsTest::persistsAndSelects() {
@@ -111,6 +112,54 @@ void ConversationsTest::importsPreviewAtomically() {
     Conversations restored(directory.path());
     QVERIFY(restored.load());
     QCOMPARE(restored.list().size(), 1);
+}
+
+void ConversationsTest::importsMvpIdempotently() {
+    QTemporaryDir sourceDirectory, destinationDirectory, freshDirectory;
+    QVERIFY(sourceDirectory.isValid() && destinationDirectory.isValid() && freshDirectory.isValid());
+    const QString id = "a0f27c75-4af7-4e31-af61-b5f1a4d5e617";
+    const QByteArray original = R"({"version":1,"id":"a0f27c75-4af7-4e31-af61-b5f1a4d5e617","title":"MVP","created":"2026-01-01T10:00:00+00:00","updated":"2026-01-01T10:00:01+00:00","messages":[{"id":"m1","role":"user","text":"hola","timestamp":"2026-01-01T10:00:00+00:00","source":"original"}]})";
+    QFile source(sourceDirectory.filePath(id + ".json")); QVERIFY(source.open(QIODevice::WriteOnly));
+    source.write(original); source.close();
+    QFile invalid(sourceDirectory.filePath("invalido.json")); QVERIFY(invalid.open(QIODevice::WriteOnly));
+    invalid.write("{"); invalid.close();
+
+    const QByteArray existingContent = R"({"version":1,"id":"a0f27c75-4af7-4e31-af61-b5f1a4d5e617","title":"Propia","created":"2026-01-02T10:00:00+00:00","updated":"2026-01-02T10:00:01+00:00","messages":[]})";
+    QFile existing(destinationDirectory.filePath(id + ".json")); QVERIFY(existing.open(QIODevice::WriteOnly));
+    existing.write(existingContent); existing.close();
+    Conversations store(destinationDirectory.path());
+    QVERIFY(store.load());
+    Conversations::ImportSummary summary;
+    QString error;
+    QVERIFY2(store.importMvp(sourceDirectory.path(), &summary, &error), qPrintable(error));
+    QCOMPARE(summary.imported, 0);
+    QCOMPARE(summary.skipped, 1);
+    QCOMPARE(summary.invalid, 1);
+    QVERIFY(existing.open(QIODevice::ReadOnly));
+    QCOMPARE(existing.readAll(), existingContent);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), original);
+
+    Conversations fresh(freshDirectory.path());
+    QVERIFY(fresh.load());
+    QVERIFY2(fresh.importMvp(sourceDirectory.path(), &summary, &error), qPrintable(error));
+    QCOMPARE(summary.imported, 1);
+    QCOMPARE(summary.skipped, 0);
+    QCOMPARE(summary.invalid, 1);
+    QVERIFY(fresh.select(id));
+    QCOMPARE(fresh.active().value("title").toString(), QString("MVP"));
+    QCOMPARE(fresh.active().value("messages").toArray().first().toObject().value("source").toString(), QString("original"));
+    const auto imported = freshDirectory.filePath(id + ".json");
+    QCOMPARE(QFile::permissions(imported) & (QFileDevice::ReadGroup | QFileDevice::ReadOther), QFileDevice::Permissions());
+    QVERIFY2(fresh.importMvp(sourceDirectory.path(), &summary, &error), qPrintable(error));
+    QCOMPARE(summary.imported, 0);
+    QCOMPARE(summary.skipped, 1);
+    QCOMPARE(summary.invalid, 1);
+
+    Conversations same(sourceDirectory.path());
+    QVERIFY(same.load());
+    QVERIFY(!same.importMvp(sourceDirectory.path(), &summary, &error));
+    QVERIFY(!error.isEmpty());
 }
 
 QTEST_MAIN(ConversationsTest)
