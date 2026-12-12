@@ -474,6 +474,7 @@ struct Session::Impl {
     std::string backend = "cpu";
     std::string device;
     std::string decodeVariant = "vec";
+    std::string kvType = "f32";
     bool gpuProfiling = true;
     std::string family;
     std::string templateName;
@@ -629,9 +630,12 @@ struct Session::Impl {
                 const bool vec = decodeVariant != "scalar";
                 const bool sg = decodeVariant == "sg";
                 const bool fuseKv = envFlag("JULIA_OPENCL_FUSE_KV", false);
+                kvType = envString("JULIA_OPENCL_KV_TYPE", "f32");
+                if (kvType != "f16" && kvType != "f32") kvType = "f32";
+                const auto kv = kvType == "f16" ? ih::KvType::f16 : ih::KvType::f32;
                 gpu = std::make_unique<ih::OpenCLModel>(
                     *model, spec, context, deviceFilter, gpuProfiling, true, true,
-                    true, true, fuseKv, vec, sg, true, true, false, 4);
+                    true, true, fuseKv, vec, sg, true, true, false, 4, kv);
                 opencl = true;
             } else {
                 weights = ih::load_llama_weights(*model, spec, true);
@@ -975,5 +979,6 @@ int64_t Session::vocabSize() const { return impl_->spec.vocab_size; }
 bool Session::opencl() const { return impl_->opencl; }
 bool Session::openclProfiling() const { return impl_->gpuProfiling; }
 const std::string &Session::decodeVariant() const { return impl_->decodeVariant; }
+const std::string &Session::kvType() const { return impl_->kvType; }
 
 }  // namespace julia_ih

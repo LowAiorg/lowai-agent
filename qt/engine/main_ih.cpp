@@ -228,6 +228,7 @@ int main() {
     if (session.opencl()) {
         ready.insert("opencl_profiling", session.openclProfiling());
         ready.insert("decode_variant", fromUtf8(session.decodeVariant()));
+        ready.insert("kv_type", fromUtf8(session.kvType()));
     }
     event(ready);
 

@@ -82,6 +82,8 @@ def verify(engine, backend):
                 raise RuntimeError(f"OpenCL profiling must be off by default: {ready}")
             if ready.get("decode_variant") not in ("sg", "vec", "scalar"):
                 raise RuntimeError(f"Missing decode variant: {ready}")
+            if ready.get("kv_type") not in ("f32", "f16"):
+                raise RuntimeError(f"Missing KV type: {ready}")
         replies = [e["text"] for e in events if e["type"] == "answer"]
         streamed = "".join(e["text"] for e in events if e["type"] == "delta")
         if replies != ["AA", "BB"] or streamed != "AABB":

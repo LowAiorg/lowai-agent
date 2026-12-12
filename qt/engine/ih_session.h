@@ -98,6 +98,7 @@ public:
     bool opencl() const;
     bool openclProfiling() const;
     const std::string &decodeVariant() const;
+    const std::string &kvType() const;
 
 private:
     struct Impl;

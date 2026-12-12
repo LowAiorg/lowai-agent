@@ -1,0 +1,121 @@
+{
+ "created_at": "2026-12-12T18:00:00+01:00",
+ "base_commit": "e4b79af0d55dc928ccc24967f179ada9d4a5ae07",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+  "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+  "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "73c5a477e628fa87dce9279ea09f70022e38b2cb295d7e823b7904f599466710"
+ },
+ "source_sha256": {
+  "qt/engine/ih_session.cpp": "a0620bd0131e2d0498d4c2d71acfe581ea91b4ff73cbbd987cf859187c31fca3",
+  "qt/engine/ih_session.h": "5b72e57aed416009cbc0f628ac19dd439fe26ed28eb76ee43b6ff859d5954d20",
+  "qt/engine/main_ih.cpp": "81f465a83805b0ddf5fb9a5d78ebaffc90fd193b2e066a3e4ca151f941419f55",
+  "qt/tests/gpu_tuning.py": "9ab9bb2e5aaf85c5a5d10c28b7288d9058e3bf5a2f09633db2407b849ff35749"
+ },
+ "long_prompt": {
+  "context": 2048,
+  "prompt_bytes": 6000,
+  "max_tokens": 16,
+  "runs_per_variant": 2,
+  "variants": {
+   "base": {
+    "runs": 2,
+    "first_delta_median": 14.778,
+    "prefill_median": 14.75,
+    "generation_median": 0.793,
+    "same_text": true
+   },
+   "kv-f16": {
+    "runs": 2,
+    "first_delta_median": 16.845,
+    "prefill_median": 16.813,
+    "generation_median": 0.961,
+    "same_text": true
+   },
+   "sg8": {
+    "runs": 2,
+    "first_delta_median": 17.964,
+    "prefill_median": 17.932,
+    "generation_median": 1.006,
+    "same_text": true
+   },
+   "batch32": {
+    "runs": 2,
+    "first_delta_median": 18.262,
+    "prefill_median": 18.231,
+    "generation_median": 0.945,
+    "same_text": true
+   },
+   "batch64": {
+    "runs": 2,
+    "first_delta_median": 15.639,
+    "prefill_median": 15.615,
+    "generation_median": 0.752,
+    "same_text": true
+   },
+   "fuse-kv": {
+    "runs": 2,
+    "first_delta_median": 16.488,
+    "prefill_median": 16.464,
+    "generation_median": 0.973,
+    "same_text": true
+   }
+  }
+ },
+ "short_prompt_20_sessions": {
+  "f32": {
+   "turn1": {
+    "first_delta_median": 0.366,
+    "generation_median": 0.078,
+    "prefill_median": 0.364
+   },
+   "turn2": {
+    "first_delta_median": 0.11,
+    "generation_median": 0.082,
+    "prefill_median": 0.108
+   },
+   "turn3": {
+    "first_delta_median": 0.119,
+    "generation_median": 0.089,
+    "prefill_median": 0.116
+   },
+   "peak_rss_kib_median": 442238
+  },
+  "f16": {
+   "turn1": {
+    "first_delta_median": 0.406,
+    "generation_median": 0.097,
+    "prefill_median": 0.404
+   },
+   "turn2": {
+    "first_delta_median": 0.127,
+    "generation_median": 0.1,
+    "prefill_median": 0.124
+   },
+   "turn3": {
+    "first_delta_median": 0.142,
+    "generation_median": 0.108,
+    "prefill_median": 0.138
+   },
+   "peak_rss_kib_median": 425234
+  }
+ },
+ "command": "taskset -c 4-7 python3 qt/tests/gpu_tuning.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --runs 2",
+ "conclusion": "En prefill largo, base (f32, SG16, lote 128) dio la mediana más baja (14,76 s). KV f16 fue más lento (16,85 s) y ahorró ~17 MiB de RSS. SG8 fue más lento (17,95 s). Lote 32 fue claramente peor (18,24 s); lote 64 quedó en 15,61 s. El KV fusionado no mostró una ventaja estable. En contexto 512, f16 fue ~10-15 % más lento que f32. Se mantiene f32, SG16 y lote 128 como valores por defecto, con las variantes accesibles por entorno.",
+ "suite": {
+  "ctest": "25/25",
+  "check_docs": "OK"
+ }
+}

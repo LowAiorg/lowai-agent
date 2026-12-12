@@ -558,6 +558,7 @@ En equipos sin el SDK se conserva CPU. Se puede verificar esta variante en
 un directorio de compilación nuevo con `-DCMAKE_DISABLE_FIND_PACKAGE_OpenCL=ON`.
 `JULIA_OPENCL_PROFILING=1` reactiva la traza por kernel.
 `JULIA_OPENCL_DECODE_VARIANT=sg|vec|scalar` elige la variante de decode.
+`JULIA_OPENCL_KV_TYPE=f16|f32` cambia el tipo de la caché KV.
 `JULIA_OPENCL_FUSE_KV=1` activa la escritura fusionada de K/V como experimento.
 
 ```bash
@@ -730,6 +731,24 @@ KV fusionado se probó de forma exploratoria y no se adoptó por resultados
 mixtos. La evidencia completa está en
 [la optimización OpenCL](evidencias/gpu-optimizacion-2026-12-12.json).
 
+Para el prefill largo se envió un prompt de 6.000 bytes con contexto 2.048 y se
+compararon las variantes sobre la misma GPU. Dos repeticiones por variante:
+
+| Variante | Primer fragmento, mediana (s) | Generación, mediana (s) |
+|---|---:|---:|
+| **Base: f32, SG16, lote 128** | **14,78** | **0,79** |
+| KV f16 | 16,85 | 0,96 |
+| SG8 (`IH_DECODE_SG16=0`) | 17,96 | 1,01 |
+| Lote 32 | 18,26 | 0,95 |
+| Lote 64 | 15,64 | 0,75 |
+| KV fusionado | 16,49 | 0,97 |
+
+En contexto 512, KV f16 fue un 10–15 % más lento que f32 y ahorró unos 17 MiB
+de RSS. Por eso el valor predeterminado sigue siendo **f32, SG16 y lote 128**;
+las variantes quedan accesibles para equipos con poca memoria o para comparar
+en otra GPU. Evidencia:
+[tunado OpenCL](evidencias/gpu-tunado-2026-12-12.json).
+
 ### 9.3 Matriz de aceptación
 
 | Caso | Criterio | Estado |
@@ -763,6 +782,10 @@ mixtos. La evidencia completa está en
 | Decode OpenCL | `sg` por defecto con caída a `vec`/`scalar` | Verificado |
 | Turno 2 OpenCL | Primer fragmento mediano < 0,2 s | Medido: 0,110 s (antes 0,403 s) |
 | Turno 1 OpenCL | Primer fragmento mediano < 0,5 s | Medido: 0,366 s (antes 0,954 s) |
+| KV OpenCL | f32 por defecto; f16 disponible y medido | f16 más lento en contexto 512 y prefill largo; ahorra ~17 MiB |
+| Decode SG | SG16 por defecto, SG8 como control | SG8 más lento: 17,96 s frente a 14,78 s en prefill largo |
+| Lote OpenCL | 128 por defecto | Lote 32: 18,26 s; lote 64: 15,64 s |
+| KV fusionado | Opt-in, sin ventaja estable | 16,49 s frente a 14,78 s en prefill largo |
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
 | Aislamiento de puntos | Otra conversación no reutiliza los tokens de A | Verificado: 0 tokens en caché y misma salida que sesión limpia |
@@ -844,6 +867,7 @@ Prioridades:
 - [Latencia LFM2.5/Qwen 2026-12-09](evidencias/latencia-2026-12-09.jsonl)
 - [Latencia OpenCL UHD 620 2026-12-09](evidencias/latencia-opencl-2026-12-09.jsonl)
 - [Optimización OpenCL UHD 620 2026-12-12](evidencias/gpu-optimizacion-2026-12-12.json)
+- [Tunado OpenCL UHD 620 2026-12-12](evidencias/gpu-tunado-2026-12-12.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Evidencias históricas](evidencias/)
 
@@ -1072,6 +1096,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [gemma3-cuda-turbo3-final-1800.json](evidencias/gemma3-cuda-turbo3-final-1800.json)
 - [gpu-inferencia-larga.json](evidencias/gpu-inferencia-larga.json)
 - [gpu-optimizacion-2026-12-12.json](evidencias/gpu-optimizacion-2026-12-12.json)
+- [gpu-tunado-2026-12-12.json](evidencias/gpu-tunado-2026-12-12.json)
 - [incompatible-codellama-7b-2026-12-06.json](evidencias/incompatible-codellama-7b-2026-12-06.json)
 - [incompatible-deepseek-coder-6.7b-2026-12-06.json](evidencias/incompatible-deepseek-coder-6.7b-2026-12-06.json)
 - [integracion-sdd-checks.json](evidencias/integracion-sdd-checks.json)
