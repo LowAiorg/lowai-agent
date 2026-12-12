@@ -163,6 +163,12 @@ bool loadModel(Model &model, const std::string &path, int64_t context,
         }
         model.tokenizer = ih::GgufTokenizer::from_gguf(model.gguf->metadata());
         model.chat = ih::ChatTemplate::from_metadata(model.gguf->metadata());
+        if (model.spec.architecture == "dflash") {
+            *error =
+                "DSpark/dflash reconocido y validado, pero el forward del draft y "
+                "la captura de estados ocultos del objetivo aún no están integrados.";
+            return false;
+        }
         const int64_t effective = std::max<int64_t>(
             32, std::min<int64_t>(context, model.spec.context_length > 0
                                               ? model.spec.context_length

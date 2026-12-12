@@ -306,9 +306,10 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
 6. **Generación especulativa.** Implementada como modo experimental con
    `JULIA_SPECULATIVE_MODEL`. Verifica bloques de draft y restaura la instantánea
    del objetivo si hay rechazo. El par 230M → 1.2B produce el mismo texto pero no
-   acelera porque la aceptación es baja. Falta un draft compatible con el
-   vocabulario de 128k del 8B; el DSpark usa la arquitectura `dflash`, aún no
-   soportada.
+   acelera porque la aceptación es baja. El DSpark del 8B (`dflash`) ya está
+   reconocido y validado por el motor: 5 capas, bloque 9, `target_layers`, rank
+   256 y conjunto de tensores. Falta implementar su forward, la captura de
+   estados ocultos del objetivo y el bucle DSpark.
 
 ### 5.5 Observabilidad
 
@@ -843,7 +844,8 @@ en otra GPU. Evidencia:
 | Draft compatible | Mismo tokenizer y vocabulario | Verificado: 230M y 1.2B, 65.536 tokens |
 | Texto especulativo | Idéntico al objetivo greedy | Verificado con dos prompts |
 | Aceleración especulativa | Debe superar al objetivo | Pendiente: 230M → 1.2B es más lento (6,1-8,6 s frente a 3,9 s) |
-| Draft 8B | 128k y arquitectura soportada | Pendiente: DSpark usa `dflash`, no soportada |
+| Arquitectura dflash | DSpark reconocido y tensores validados | Verificado: 5 capas, bloque 9, 128k, rank 256 |
+| Forward dflash | Ejecutar el draft DSpark | Pendiente: captura de hidden del objetivo y forward del bloque |
 | Fallback de atención | KV cuantizada y GPU sin SG32 conservan la ruta anterior | Sin cambios de texto |
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
@@ -937,6 +939,7 @@ Prioridades:
 - [Atención f16 SG32 2026-12-12](evidencias/gpu-attention-f16-sg-2026-12-12.json)
 - [Atención cuantizada SG32 2026-12-12](evidencias/gpu-attention-quant-sg-2026-12-12.json)
 - [Generación especulativa 2026-12-12](evidencias/gpu-speculative-2026-12-12.json)
+- [Reconocimiento dflash/DSpark 2026-12-12](evidencias/dflash-2026-12-12.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Evidencias históricas](evidencias/)
 
@@ -1168,6 +1171,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [gpu-attention-f16-sg-2026-12-12.json](evidencias/gpu-attention-f16-sg-2026-12-12.json)
 - [gpu-attention-quant-sg-2026-12-12.json](evidencias/gpu-attention-quant-sg-2026-12-12.json)
 - [gpu-attention-sg-2026-12-12.json](evidencias/gpu-attention-sg-2026-12-12.json)
+- [dflash-2026-12-12.json](evidencias/dflash-2026-12-12.json)
 - [gpu-speculative-2026-12-12.json](evidencias/gpu-speculative-2026-12-12.json)
 - [gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json)
 - [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json)

@@ -64,6 +64,14 @@ struct ArchitectureSpec {
     bool no_rope_dense_first = false;
     std::optional<int64_t> file_type;
     std::optional<int64_t> quantization_version;
+    // DFlash / DSpark draft model. These fields are metadata-only until the
+    // block-parallel draft forward and target hidden capture are wired in.
+    int64_t dflash_block_size = 0;
+    int64_t markov_rank = 0;
+    int64_t mask_token_id = -1;
+    bool dflash_confidence_head = false;
+    std::vector<int64_t> dflash_target_layers;
+    int64_t dflash_num_target_layers = 0;
 
     int64_t head_dim() const { return key_length; }
     bool layer_has_rope(int64_t layer) const {

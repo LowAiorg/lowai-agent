@@ -218,12 +218,12 @@ ArchitectureSpec resolve_architecture(const GgufModel & model) {
         *architecture != "mixtral" && *architecture != "qwen3moe" &&
         *architecture != "gemma3" && *architecture != "lfm2" &&
         *architecture != "lfm2moe" && *architecture != "smallthinker" &&
-        *architecture != "mamba3") {
+        *architecture != "mamba3" && *architecture != "dflash") {
         throw UnsupportedModelError("architecture '" + *architecture +
                                     "' is not supported by the engine; supported: "
                                     "[llama, qwen2, qwen3, smollm3, granitemoe, olmoe, "
                                     "mixtral, qwen3moe, gemma3, lfm2, lfm2moe, "
-                                    "smallthinker, mamba3]");
+                                    "smallthinker, mamba3, dflash]");
     }
     const Metadata & metadata = model.metadata();
     const std::string prefix = *architecture + ".";
@@ -292,6 +292,50 @@ ArchitectureSpec resolve_architecture(const GgufModel & model) {
                               : vocab_from_tokens;
         spec.file_type = optional_int(metadata, "general.file_type");
         spec.quantization_version = optional_int(metadata, "general.quantization_version");
+        return spec;
+    }
+    if (spec.architecture == "dflash") {
+        spec.head_count.assign(static_cast<size_t>(spec.block_count),
+                               require_int(metadata, prefix + "attention.head_count"));
+        spec.head_count_kv.assign(
+            static_cast<size_t>(spec.block_count),
+            require_int(metadata, prefix + "attention.head_count_kv"));
+        spec.key_length = require_int(metadata, prefix + "attention.key_length");
+        spec.value_length = require_int(metadata, prefix + "attention.value_length");
+        spec.rms_epsilon =
+            metadata.at(prefix + "attention.layer_norm_rms_epsilon")
+                .as_double(prefix + "attention.layer_norm_rms_epsilon");
+        spec.rope_freq_base =
+            metadata.at(prefix + "rope.freq_base").as_double(prefix + "rope.freq_base");
+        spec.dflash_block_size = require_int(metadata, prefix + "block_size");
+        const auto target_layers = metadata.find(prefix + "target_layers");
+        if (target_layers != metadata.end() && target_layers->second.is_array()) {
+            for (const auto & value : target_layers->second.array_values)
+                spec.dflash_target_layers.push_back(
+                    value.as_int(prefix + "target_layers"));
+        }
+        spec.dflash_num_target_layers =
+            static_cast<int64_t>(spec.dflash_target_layers.size());
+        spec.markov_rank = optional_int(metadata, prefix + "markov_rank")
+                               .value_or(256);
+        spec.mask_token_id = optional_int(metadata, prefix + "mask_token_id")
+                                 .value_or(-1);
+        const auto confidence = metadata.find(prefix + "enable_confidence_head");
+        spec.dflash_confidence_head =
+            confidence == metadata.end() || confidence->second.boolean_value;
+        int64_t vocab_from_tokens = 0;
+        const auto tokens_position = metadata.find("tokenizer.ggml.tokens");
+        if (tokens_position != metadata.end() && tokens_position->second.is_array())
+            vocab_from_tokens =
+                static_cast<int64_t>(tokens_position->second.array_values.size());
+        spec.vocab_size = metadata.find(prefix + "vocab_size") != metadata.end()
+                              ? metadata.at(prefix + "vocab_size").as_int(prefix + "vocab_size")
+                              : vocab_from_tokens;
+        spec.file_type = optional_int(metadata, "general.file_type");
+        spec.quantization_version = optional_int(metadata, "general.quantization_version");
+        if (spec.dflash_block_size < 1 || spec.dflash_block_size > 32 ||
+            spec.markov_rank <= 0 || spec.dflash_target_layers.empty())
+            throw ModelFormatError("invalid dflash draft metadata");
         return spec;
     }
     if (spec.context_length <= 0) {
@@ -1128,8 +1172,90 @@ TensorValidation validate_lfm2moe_tensors(const GgufModel & model,
     return validation;
 }
 
+TensorValidation validate_dflash_tensors(const GgufModel & model,
+                                         const ArchitectureSpec & spec) {
+    TensorValidation validation;
+    validation.spec = spec;
+    const uint64_t embd = static_cast<uint64_t>(spec.embedding_length);
+    const uint64_t ff = static_cast<uint64_t>(spec.feed_forward_length);
+    const uint64_t vocab = static_cast<uint64_t>(spec.vocab_size);
+    const uint64_t rank = static_cast<uint64_t>(spec.markov_rank);
+    expect_tensor(model, "fc.weight", {5 * embd, embd}, "DFlash context projection",
+                  validation);
+    expect_tensor(model, "enc.output_norm.weight", {embd},
+                  "DFlash context norm", validation);
+    expect_tensor(model, "output_norm.weight", {embd}, "DFlash output norm", validation);
+    expect_tensor(model, "markov_w1.weight", {rank, vocab},
+                  "Markov token embedding", validation);
+    expect_tensor(model, "markov_w2.weight", {rank, vocab},
+                  "Markov token projection", validation);
+    expect_tensor(model, "conf_proj.weight", {2304}, "confidence projection",
+                  validation, false);
+    expect_tensor(model, "conf_proj.bias", {1}, "confidence bias", validation, false);
+    std::set<std::string> known = {"fc.weight", "enc.output_norm.weight",
+                                   "output_norm.weight", "markov_w1.weight",
+                                   "markov_w2.weight", "conf_proj.weight",
+                                   "conf_proj.bias"};
+    for (int64_t layer = 0; layer < spec.block_count; ++layer) {
+        const std::string prefix = "blk." + std::to_string(layer) + ".";
+        const std::string label = "DFlash layer " + std::to_string(layer);
+        const uint64_t q_dim = static_cast<uint64_t>(spec.q_heads_for(layer)) *
+                               static_cast<uint64_t>(spec.key_length);
+        const uint64_t kv_dim = static_cast<uint64_t>(spec.kv_heads_for(layer)) *
+                                static_cast<uint64_t>(spec.value_length);
+        expect_tensor(model, prefix + "attn_norm.weight", {embd},
+                      label + " attention norm", validation);
+        expect_tensor(model, prefix + "ffn_norm.weight", {embd},
+                      label + " FFN norm", validation);
+        expect_tensor(model, prefix + "attn_q.weight", {embd, q_dim},
+                      label + " query", validation);
+        expect_tensor(model, prefix + "attn_k.weight", {embd, kv_dim},
+                      label + " key", validation);
+        expect_tensor(model, prefix + "attn_v.weight", {embd, kv_dim},
+                      label + " value", validation);
+        expect_tensor(model, prefix + "attn_output.weight", {q_dim, embd},
+                      label + " attention output", validation);
+        expect_tensor(model, prefix + "attn_q_norm.weight",
+                      {static_cast<uint64_t>(spec.key_length)}, label + " Q norm",
+                      validation);
+        expect_tensor(model, prefix + "attn_k_norm.weight",
+                      {static_cast<uint64_t>(spec.key_length)}, label + " K norm",
+                      validation);
+        expect_tensor(model, prefix + "ffn_gate.weight", {embd, ff},
+                      label + " FFN gate", validation);
+        expect_tensor(model, prefix + "ffn_up.weight", {embd, ff},
+                      label + " FFN up", validation);
+        expect_tensor(model, prefix + "ffn_down.weight", {ff, embd},
+                      label + " FFN down", validation);
+        for (const char * suffix : {"attn_norm.weight", "ffn_norm.weight",
+                                    "attn_q.weight", "attn_k.weight", "attn_v.weight",
+                                    "attn_output.weight", "attn_q_norm.weight",
+                                    "attn_k_norm.weight", "ffn_gate.weight",
+                                    "ffn_up.weight", "ffn_down.weight"})
+            known.insert(prefix + suffix);
+    }
+    for (const auto & tensor : model.tensors())
+        if (known.count(tensor.name) == 0)
+            validation.extra_tensors.push_back(tensor.name);
+    std::sort(validation.extra_tensors.begin(), validation.extra_tensors.end());
+    if (!validation.extra_tensors.empty()) {
+        std::string names;
+        for (size_t index = 0; index < validation.extra_tensors.size() && index < 8;
+             ++index)
+            names += (index ? ", " : "") + validation.extra_tensors[index];
+        if (validation.extra_tensors.size() > 8) names += " ...";
+        validation.errors.push_back(
+            "tensor set contains entries the dflash path does not account for: " + names);
+    }
+    validation.output_tied = true;
+    return validation;
+}
+
 TensorValidation validate_model(const GgufModel & model) {
     const ArchitectureSpec spec = resolve_architecture(model);
+    if (spec.architecture == "dflash") {
+        return validate_dflash_tensors(model, spec);
+    }
     if (spec.architecture == "lfm2moe") {
         return validate_lfm2moe_tensors(model, spec);
     }

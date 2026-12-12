@@ -1,0 +1,49 @@
+{
+ "created_at": "2026-12-12T21:20:00+01:00",
+ "base_commit": "bbb0a0c9333e76b80fe3d5d708a0502b923879d2",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "model": {
+  "id": "lfm2.5-8b-a1b-dspark",
+  "path": "/home/x/.local/share/julia/models/LFM2.5-8B-A1B-DSpark-Q4_K_M.gguf",
+  "sha256": "017278ec4409671890f2722a690a52dba59f5f02eff604f0c1e79cf52f7c4ae8",
+  "architecture": "dflash",
+  "layers": 5,
+  "block_size": 9,
+  "vocab": 128000,
+  "target_layers": [
+   3,
+   7,
+   11,
+   15,
+   19
+  ],
+  "markov_rank": 256
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/ihengine/ihengine",
+  "sha256": "8afab334178f8d4146822a14bdf7178cdb169d26ac7c173451843f8fb695ec19"
+ },
+ "source_sha256": {
+  "qt/third_party/inference-engine/src/architecture.cpp": "7052b2a12fb64d27f1cf1984bec2d33749c3a052bd441ad38d47ea4b3c62aa5a",
+  "qt/third_party/inference-engine/src/architecture.hpp": "85fb85215b6a8764d0bb6535ff06cf57070f81262e1ec424d7d9513060380e00",
+  "qt/engine/speculative.cpp": "8c59d2346f15feff00b4e2bcde439dba0f2e9ad444e97653050291fa1cf12930"
+ },
+ "inspect": {
+  "architecture": "pass",
+  "metadata": "pass",
+  "tensor_headers": "pass",
+  "tensor_ranges": "pass",
+  "tensor_set": "pass",
+  "tokenizer": "parsed"
+ },
+ "compatibility": {
+  "target": "lfm2.5-8b-a1b (128k vocab)",
+  "draft": "dflash/vocab 128k",
+  "status": "metadata compatibility accepted; forward pending"
+ },
+ "suite": {
+  "ctest": "26/26",
+  "check_docs": "OK"
+ },
+ "conclusion": "dflash queda reconocido y validado por el motor: metadatos, 5 capas, block 9, target_layers, markov_rank y conjunto de tensores. La ejecución no está integrada: falta exponer los estados ocultos del objetivo, implementar el forward DFlash y el bucle de verificación DSpark. El modo especulativo devuelve ahora un error específico en vez de \"arquitectura no soportada\"."
+}
