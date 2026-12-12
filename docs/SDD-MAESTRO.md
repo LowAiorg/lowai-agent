@@ -636,6 +636,18 @@ MV2 y este SDD. No incluye pesos. `julia-inference-engine` queda enlazado con
 probó con `JULIA_INFERENCE_BACKEND=auto` en la UHD 620 y respondió «Hola! ¿Cómo
 estás?» desde la GPU.
 
+La actualización y desinstalación se prueban con dos paquetes consecutivos:
+
+```bash
+scripts/ci/check-qt-deb-lifecycle.sh \
+  dist/qt-deb/julia-qt_0.1.4_amd64.deb \
+  dist/qt-deb-2/julia-qt_0.1.5_amd64.deb
+```
+
+La prueba extrae el paquete anterior, aplica el nuevo, comprueba binarios y SDD,
+y elimina los 102 archivos propietarios. No quedan archivos ni se incluyen pesos
+ni scripts del MVP. También se ejecuta `check-qt-deb.sh` sobre el paquete nuevo.
+
 ## 9. Verificación y criterios de aceptación
 
 ### 9.1 Suite automática
@@ -841,6 +853,8 @@ en otra GPU. Evidencia:
 | Estado vacío | Ilustración y texto accesible | Render Qt |
 | Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M en CPU, 80 turnos. Las demás configuraciones siguen pendientes. |
 | Afinidad de CPU | No usar más hilos que núcleos disponibles | Verificado con `sched_getaffinity` |
+| Paquete Debian | Contenido, motores y SDD | `check-qt-deb.sh` OK |
+| Actualización y desinstalación | 0.1.4 → 0.1.5 sin restos | 102 archivos; `check-qt-deb-lifecycle.sh` OK |
 | Dos y ocho hilos | Confirmar el tope de cuatro | 2 hilos → 2,49 s; 4 hilos → 1,03 s; 0-7 también 4 hilos |
 | GPU real | Dispositivo, contexto y generación registrados | Verificado en UHD 620 con LFM2.5 |
 | Perfilado OpenCL | Desactivado por defecto y declarado en `ready` | Verificado |
@@ -919,7 +933,8 @@ Prioridades:
    GPU/controladores; conservar UHD 620 como referencia.
 5. Generación especulativa: implementada y correcta; falta un draft compatible
    con aceptación suficiente (el DSpark del 8B usa `dflash`, aún no soportada).
-6. Empaquetado limpio y pruebas de actualización/desinstalación.
+6. Empaquetado limpio y pruebas de actualización/desinstalación: completado
+   con 0.1.4 → 0.1.5 y comprobación de 102 archivos.
 
 ## 11. Evidencia y referencias
 
@@ -963,6 +978,8 @@ Prioridades:
 - [Reconocimiento dflash/DSpark 2026-12-12](evidencias/dflash-2026-12-12.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Hilos y afinidad 2/4/8 2026-12-12](evidencias/cpu-hilos-2-8-2026-12-12.json)
+- [Ciclo de vida del paquete Debian 2026-12-12](evidencias/paquete-lifecycle-2026-12-12.json)
+- [Prueba de ciclo de vida](../scripts/ci/check-qt-deb-lifecycle.sh)
 - [Evidencias históricas](evidencias/)
 
 [Resumen CPU](evidencias/latencia-2026-12-09-resumen.json) · [Mediciones OpenCL](evidencias/latencia-opencl-2026-12-09.jsonl) · [Resumen OpenCL](evidencias/latencia-opencl-2026-12-09-resumen.json)
@@ -1208,6 +1225,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [marcadores-smollm3-3b-2026-12-06.json](evidencias/marcadores-smollm3-3b-2026-12-06.json)
 - [modelos-locales-verificacion.json](evidencias/modelos-locales-verificacion.json)
 - [paquete-cpu-generico.json](evidencias/paquete-cpu-generico.json)
+- [paquete-lifecycle-2026-12-12.json](evidencias/paquete-lifecycle-2026-12-12.json)
 - [paquete-cuda-turbo3.json](evidencias/paquete-cuda-turbo3.json)
 - [paquete-sdd-2026-12-06.json](evidencias/paquete-sdd-2026-12-06.json)
 - [cambio-conversacion-lfm2-2026-12-12.json](evidencias/cambio-conversacion-lfm2-2026-12-12.json)

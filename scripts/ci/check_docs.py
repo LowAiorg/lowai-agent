@@ -85,6 +85,8 @@ PACKAGING_SCRIPTS = [
     "instalar.sh",
     "preparar-voz.sh",
     "scripts/export-context.sh",
+    "scripts/ci/check-qt-deb.sh",
+    "scripts/ci/check-qt-deb-lifecycle.sh",
 ]
 
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
