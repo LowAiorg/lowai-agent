@@ -77,6 +77,11 @@ def verify(engine, backend):
         ready, = [e for e in events if e["type"] == "ready"]
         if ready["inference_engine"] != "inference-engine" or ready["backend"] != backend:
             raise RuntimeError(f"Unexpected engine: {ready}")
+        if backend == "opencl_gen9":
+            if ready.get("opencl_profiling") is not False:
+                raise RuntimeError(f"OpenCL profiling must be off by default: {ready}")
+            if ready.get("decode_variant") not in ("sg", "vec", "scalar"):
+                raise RuntimeError(f"Missing decode variant: {ready}")
         replies = [e["text"] for e in events if e["type"] == "answer"]
         streamed = "".join(e["text"] for e in events if e["type"] == "delta")
         if replies != ["AA", "BB"] or streamed != "AABB":

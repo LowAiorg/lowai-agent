@@ -1,0 +1,138 @@
+{
+ "created_at": "2026-12-12T17:30:00+01:00",
+ "base_commit": "31476a9057d6290a7bff44bdde78bd46fbbca9db",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+  "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+  "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
+ },
+ "binaries": {
+  "baseline": {
+   "path": "/tmp/opencode/julia-inference-engine-baseline",
+   "sha256": "0e57e9921d3feb7ad2098c07d1c7d6e38a59838a005b4af8ff404fec40b9e637"
+  },
+  "optimized": {
+   "path": "/tmp/opencode/julia-inference-engine-optimized",
+   "sha256": "74015650a4d654b1865f2480dd3370c483b1141c1dc9f92dfa1968482b4fedc2"
+  }
+ },
+ "source_sha256": {
+  "qt/engine/ih_session.cpp": "0240b5bb3faee2d4e1ab6330987d2a2fb01d644407991339005b82edc5a6b8c4",
+  "qt/engine/ih_session.h": "47eac0d08a9eb62ea0ff9d7fa715e0d0b023bb1d6a2911002c1a861f26dd0672",
+  "qt/engine/main_ih.cpp": "33458766137ff6af399cff7cde51e063a4a9ae61ddba08b15d041bc2d0909174",
+  "qt/tests/inference_engine_smoke.py": "dd2a1285bcceedfa854311a02a94c9094e6b3e39a5d793ffaa2d1966986d67f5",
+  "qt/tests/chat_latency.py": "12e25d478c9af17fa1708aacf7a1b471756ae2e16629393199db705d6ad615ca"
+ },
+ "configuration": {
+  "baseline": "profiling=true, decode_variant=vec",
+  "optimized": "profiling=false, decode_variant=sg",
+  "context": 512,
+  "max_tokens": 16,
+  "temperature": 0.0,
+  "sessions": 20,
+  "prompt": "cuatro turnos: dato, frase, frase con caché, memoria directa"
+ },
+ "command": "taskset -c 4-7 python3 qt/tests/chat_latency.py --sessions 20 --backend opencl_gen9 BINARIO MODELO",
+ "baseline": {
+  "sessions": 20,
+  "turn1": {
+   "first_delta_median": 0.954,
+   "first_delta_p95": 1.155,
+   "wall_median": 1.176,
+   "wall_p95": 1.419,
+   "prefill_median": 0.951,
+   "generation_median": 0.195
+  },
+  "turn2": {
+   "first_delta_median": 0.403,
+   "first_delta_p95": 0.461,
+   "wall_median": 0.617,
+   "wall_p95": 0.701,
+   "prefill_median": 0.401,
+   "generation_median": 0.191
+  },
+  "turn3": {
+   "first_delta_median": 0.407,
+   "first_delta_p95": 0.46,
+   "wall_median": 0.634,
+   "wall_p95": 0.748,
+   "prefill_median": 0.404,
+   "generation_median": 0.201
+  },
+  "peak_rss_kib_median": 442852
+ },
+ "optimized": {
+  "sessions": 20,
+  "turn1": {
+   "first_delta_median": 0.366,
+   "first_delta_p95": 0.406,
+   "wall_median": 0.462,
+   "wall_p95": 0.534,
+   "prefill_median": 0.364,
+   "generation_median": 0.078
+  },
+  "turn2": {
+   "first_delta_median": 0.11,
+   "first_delta_p95": 0.134,
+   "wall_median": 0.209,
+   "wall_p95": 0.261,
+   "prefill_median": 0.108,
+   "generation_median": 0.082
+  },
+  "turn3": {
+   "first_delta_median": 0.119,
+   "first_delta_p95": 0.146,
+   "wall_median": 0.229,
+   "wall_p95": 0.286,
+   "prefill_median": 0.116,
+   "generation_median": 0.089
+  },
+  "peak_rss_kib_median": 442238
+ },
+ "attribution": {
+  "profiling_on_vec": {
+   "sessions": 3,
+   "turn2_first_delta_median": 0.345,
+   "turn2_generation_median": 0.149
+  },
+  "profiling_off_vec": {
+   "sessions": 3,
+   "turn2_first_delta_median": 0.319,
+   "turn2_generation_median": 0.118
+  },
+  "profiling_on_sg": {
+   "sessions": 3,
+   "turn2_first_delta_median": 0.133,
+   "turn2_generation_median": 0.113
+  },
+  "profiling_off_sg": {
+   "sessions": 20,
+   "turn2_first_delta_median": 0.11,
+   "turn2_generation_median": 0.082
+  }
+ },
+ "correctness": {
+  "smoke_cpu": "OK",
+  "smoke_opencl": "OK",
+  "memory_opencl": "OK",
+  "conversation_switch_opencl": "OK",
+  "cancel_opencl": "OK",
+  "rewind_opencl": "OK",
+  "full_context_opencl": "OK",
+  "rewind_matrix_opencl": "OK"
+ },
+ "scope": "Medición del cliente de protocolo de Julia en la UHD 620. El prefijo y la decodificación se separan con las cuatro combinaciones de perfilado y variante. No se probaron otras GPU ni otros modelos.",
+ "conclusion": "Desactivar el perfilado y usar el GEMV por subgrupos redujo el primer fragmento del turno 2 de 0,403 s a 0,110 s (mediana, -73 %) y el tiempo completo de 0,617 s a 0,209 s. En el turno 1, el primer fragmento pasó de 0,954 s a 0,366 s (-62 %). La generación por token bajó de 0,191 s a 0,082 s. La atribución muestra que la variante sg es la mejora dominante; desactivar el perfilado añade una ganancia menor. El KV fusionado no se adoptó por resultados mixtos.",
+ "suite": {
+  "ctest": "25/25",
+  "check_docs": "OK"
+ }
+}

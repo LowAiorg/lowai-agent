@@ -68,6 +68,18 @@ std::string factAfter(const std::string &text, const std::string &prefix) {
     return value;
 }
 
+bool envFlag(const char *name, bool fallback) {
+    const char *value = std::getenv(name);
+    if (value == nullptr || *value == '\0') return fallback;
+    const auto text = lowerAscii(value);
+    return text != "0" && text != "false" && text != "no" && text != "off";
+}
+
+std::string envString(const char *name, const std::string &fallback) {
+    const char *value = std::getenv(name);
+    return value == nullptr || *value == '\0' ? fallback : std::string(value);
+}
+
 std::string nowUtc() {
     const auto now = std::chrono::system_clock::now();
     const auto seconds = std::chrono::system_clock::to_time_t(now);
@@ -461,6 +473,8 @@ struct Session::Impl {
     int64_t context = 0;
     std::string backend = "cpu";
     std::string device;
+    std::string decodeVariant = "vec";
+    bool gpuProfiling = true;
     std::string family;
     std::string templateName;
     bool opencl = false;
@@ -603,7 +617,21 @@ struct Session::Impl {
             if (backend == "opencl_gen9") {
                 const auto selected = ih::select_opencl_device(deviceFilter);
                 device = selected.name;
-                gpu = std::make_unique<ih::OpenCLModel>(*model, spec, context, deviceFilter);
+                // Julia's default mirrors the promotion benchmark: profiling
+                // events and per-launch waits are disabled, and decode uses the
+                // subgroup GEMV when the device advertises it. Both can be
+                // overridden for diagnostics.
+                gpuProfiling = envFlag("JULIA_OPENCL_PROFILING", false);
+                decodeVariant = envString("JULIA_OPENCL_DECODE_VARIANT", "sg");
+                if (decodeVariant != "sg" && decodeVariant != "vec" &&
+                    decodeVariant != "scalar")
+                    decodeVariant = "sg";
+                const bool vec = decodeVariant != "scalar";
+                const bool sg = decodeVariant == "sg";
+                const bool fuseKv = envFlag("JULIA_OPENCL_FUSE_KV", false);
+                gpu = std::make_unique<ih::OpenCLModel>(
+                    *model, spec, context, deviceFilter, gpuProfiling, true, true,
+                    true, true, fuseKv, vec, sg, true, true, false, 4);
                 opencl = true;
             } else {
                 weights = ih::load_llama_weights(*model, spec, true);
@@ -945,5 +973,7 @@ const std::string &Session::chatTemplate() const { return impl_->templateName; }
 int64_t Session::context() const { return impl_->context; }
 int64_t Session::vocabSize() const { return impl_->spec.vocab_size; }
 bool Session::opencl() const { return impl_->opencl; }
+bool Session::openclProfiling() const { return impl_->gpuProfiling; }
+const std::string &Session::decodeVariant() const { return impl_->decodeVariant; }
 
 }  // namespace julia_ih

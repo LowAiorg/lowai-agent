@@ -127,6 +127,14 @@ que en CPU en esta GPU integrada; para ese modelo se recomienda CPU. La
 restauración de instantáneas de turno también se validó en la UHD 620: la misma
 respuesta que una sesión limpia y 101 tokens reutilizados.
 
+La ruta OpenCL usa por defecto **perfilado desactivado** y **decode por
+subgrupos (`sg`)**, igual que el banco de promoción. En la serie de veinte
+sesiones, el primer fragmento del turno 2 bajó de 0,403 s a 0,110 s y la
+generación por token de 0,191 s a 0,082 s. El perfilado se reactiva con
+`JULIA_OPENCL_PROFILING=1`; `JULIA_OPENCL_DECODE_VARIANT=vec|scalar` conserva
+las rutas de control. Si el dispositivo no anuncia subgrupos, el motor cae a
+`vec` o `scalar`.
+
 La primera petición debe reiniciar el estado recurrente: los buffers OpenCL se
 crean vacíos y el estado shortconv de LFM2 no puede leerse con basura. El motor
 ahora ejecuta `reset()` cuando la caché está vacía. El kernel fusionado de
@@ -225,6 +233,8 @@ produce respuestas válidas. La evidencia está en
 | Instantáneas de turno LFM2 | Reintentar o editar el último turno restaura el estado recurrente sin recargar la conversación. |
 | Puntos por conversación | Volver a una conversación reutiliza su frontera de turno; otra conversación no la comparte. |
 | Detener sin reiniciar | `SIGTERM` cancela el turno entre tokens; el proceso y las instantáneas siguen disponibles. |
+| OpenCL sin perfilado | Evita `clWaitForEvents` por kernel y agrupa los envíos; el estado se publica en `ready`. |
+| Decode por subgrupos | GEMV SG8/SG16 para decodificar un token, con caída segura a `vec` o `scalar`. |
 | Índice de memoria por hilo | Persiste los hechos con su fecha; una corrección o un olvido reemplaza el valor anterior. |
 
 En una comparación con Qwen2.5-1.5B Q4_K_M en CPU, dos peticiones sin historial compartieron el comienzo del prompt. Primero se pidió una frase sobre la nieve y después una sobre la lluvia. La segunda petición se repitió en un proceso recién cargado. Con contexto 512, cuatro hilos y ocho tokens de salida, la sesión existente reutilizó 70 de 79 tokens y necesitó 4,59 s de prefill. El proceso limpio reutilizó cero y necesitó 31,83 s. Ambos devolvieron el mismo texto y contabilizaron ocho tokens de salida, truncados por el límite. Es una comparación puntual con carga variable. La equivalencia de un turno acredita este caso de divergencia, y quedan por ensayar contextos llenos y otras plantillas.
@@ -265,10 +275,11 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
 4. **Modelos grandes.** Qwen2.5-1.5B sigue siendo el perfil de calidad, pero su
    prefill en CPU no cumple el presupuesto interactivo. No se debe presentar como
    perfil rápido.
-5. **OpenCL.** Validado en Intel UHD 620 con LFM2.5-230M y Qwen2.5-0.5B. El
-   estado recurrente se reinicia en la primera petición y la ruta fusionada de
-   shortconv queda opt-in. Falta repetir en otras GPU y controladores antes de
-   generalizar el resultado.
+5. **OpenCL.** Validado y optimizado en Intel UHD 620 con LFM2.5-230M. El
+   perfilado queda desactivado por defecto, el decode usa subgrupos y el estado
+   recurrente se reinicia en la primera petición. La ruta fusionada de shortconv
+   sigue opt-in. Falta repetir en otras GPU y controladores antes de generalizar
+   el resultado.
 
 ### 5.5 Observabilidad
 
@@ -545,6 +556,9 @@ OpenCL requiere las cabeceras y el cargador al compilar y un controlador
 compatible en ejecución. CI exige OpenCL mediante `-DCMAKE_REQUIRE_FIND_PACKAGE_OpenCL=ON`.
 En equipos sin el SDK se conserva CPU. Se puede verificar esta variante en
 un directorio de compilación nuevo con `-DCMAKE_DISABLE_FIND_PACKAGE_OpenCL=ON`.
+`JULIA_OPENCL_PROFILING=1` reactiva la traza por kernel.
+`JULIA_OPENCL_DECODE_VARIANT=sg|vec|scalar` elige la variante de decode.
+`JULIA_OPENCL_FUSE_KV=1` activa la escritura fusionada de K/V como experimento.
 
 ```bash
 JULIA_INFERENCE_BACKEND=opencl_gen9 JULIA_INFERENCE_DEVICE=UHD JULIA_CPP_MODEL=/ruta/modelo.gguf ./iniciar.sh
@@ -693,6 +707,29 @@ taskset -c 4-7 python3 qt/tests/chat_latency.py --sessions 20 --backend cpu .bui
 
 Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY=PASSIVE`, cuatro continuaciones generativas terminaron entre 1,73 y 2,12 s en dos sesiones. Repitieron la confusión de identidad. En otra sesión se acortó la instrucción inicial para explicitar que los recuerdos describen al usuario y a sus mascotas. El primer prompt pasó de 97 a 70 tokens. El modelo distinguió a la mascota, pero repitió «Sí, me refiero a tu gato» en ambas peticiones y añadió texto al acuse de recibo. Se conservó la configuración predeterminada mientras se amplía la comparación con más conversaciones.
 
+### Serie de veinte sesiones en OpenCL
+
+Veinte procesos sucesivos de LFM2.5-230M Q4_K_M en la Intel UHD 620, afinidad
+4–7, cuatro hilos, contexto 512 y 16 tokens de salida. La diferencia es la
+configuración del motor: `profiling=true, decode=vec` frente a
+`profiling=false, decode=sg`. La atribución con tres sesiones separa ambas
+variables.
+
+| Turno | Configuración | Primer fragmento, mediana / p95 (s) | Respuesta completa, mediana (s) | Generación por token (s) |
+|---|---|---:|---:|---:|
+| 1 | anterior | 0,954 / 1,155 | 1,176 | 0,195 |
+| 1 | **actual** | **0,366 / 0,406** | **0,462** | **0,078** |
+| 2 | anterior | 0,403 / 0,461 | 0,617 | 0,191 |
+| 2 | **actual** | **0,110 / 0,134** | **0,209** | **0,082** |
+| 3 | anterior | 0,407 / 0,460 | 0,634 | 0,201 |
+| 3 | **actual** | **0,119 / 0,146** | **0,229** | **0,089** |
+
+La variante `sg` es la mejora dominante en esta GPU. Desactivar el perfilado
+aporta una ganancia menor: con `vec`, el turno 2 pasó de 0,345 s a 0,319 s. El
+KV fusionado se probó de forma exploratoria y no se adoptó por resultados
+mixtos. La evidencia completa está en
+[la optimización OpenCL](evidencias/gpu-optimizacion-2026-12-12.json).
+
 ### 9.3 Matriz de aceptación
 
 | Caso | Criterio | Estado |
@@ -722,6 +759,10 @@ Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY
 | Estado vacío | Ilustración y texto accesible | Render Qt |
 | Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M en CPU, 80 turnos. Las demás configuraciones siguen pendientes. |
 | GPU real | Dispositivo, contexto y generación registrados | Verificado en UHD 620 con LFM2.5 |
+| Perfilado OpenCL | Desactivado por defecto y declarado en `ready` | Verificado |
+| Decode OpenCL | `sg` por defecto con caída a `vec`/`scalar` | Verificado |
+| Turno 2 OpenCL | Primer fragmento mediano < 0,2 s | Medido: 0,110 s (antes 0,403 s) |
+| Turno 1 OpenCL | Primer fragmento mediano < 0,5 s | Medido: 0,366 s (antes 0,954 s) |
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
 | Aislamiento de puntos | Otra conversación no reutiliza los tokens de A | Verificado: 0 tokens en caché y misma salida que sesión limpia |
@@ -768,7 +809,8 @@ Prioridades:
 3. Índice de memoria por hilo, olvido, fusión entre conversaciones y búsqueda
    MV2 por relevancia: completado; siguiente paso, embeddings neuronales e
    índice persistente sobre MV2.
-4. Repetir OpenCL en otras GPU y controladores; conservar UHD 620 como referencia.
+4. OpenCL de la UHD 620: completado con perfilado desactivado y decode `sg`.
+   Repetir en otras GPU y controladores; conservar UHD 620 como referencia.
 5. Empaquetado limpio y pruebas de actualización/desinstalación.
 
 ## 11. Evidencia y referencias
@@ -801,6 +843,7 @@ Prioridades:
 - [Modelo Qwen2.5-1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF)
 - [Latencia LFM2.5/Qwen 2026-12-09](evidencias/latencia-2026-12-09.jsonl)
 - [Latencia OpenCL UHD 620 2026-12-09](evidencias/latencia-opencl-2026-12-09.jsonl)
+- [Optimización OpenCL UHD 620 2026-12-12](evidencias/gpu-optimizacion-2026-12-12.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Evidencias históricas](evidencias/)
 
@@ -1028,6 +1071,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [gemma3-cuda-turbo3-final-1800-10capas.json](evidencias/gemma3-cuda-turbo3-final-1800-10capas.json)
 - [gemma3-cuda-turbo3-final-1800.json](evidencias/gemma3-cuda-turbo3-final-1800.json)
 - [gpu-inferencia-larga.json](evidencias/gpu-inferencia-larga.json)
+- [gpu-optimizacion-2026-12-12.json](evidencias/gpu-optimizacion-2026-12-12.json)
 - [incompatible-codellama-7b-2026-12-06.json](evidencias/incompatible-codellama-7b-2026-12-06.json)
 - [incompatible-deepseek-coder-6.7b-2026-12-06.json](evidencias/incompatible-deepseek-coder-6.7b-2026-12-06.json)
 - [integracion-sdd-checks.json](evidencias/integracion-sdd-checks.json)

@@ -96,6 +96,8 @@ public:
     int64_t context() const;
     int64_t vocabSize() const;
     bool opencl() const;
+    bool openclProfiling() const;
+    const std::string &decodeVariant() const;
 
 private:
     struct Impl;

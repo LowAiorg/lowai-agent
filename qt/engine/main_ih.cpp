@@ -225,6 +225,10 @@ int main() {
                       {"model_family", fromUtf8(session.family())},
                       {"chat_template", fromUtf8(session.chatTemplate())}};
     if (!session.device().empty()) ready.insert("device", fromUtf8(session.device()));
+    if (session.opencl()) {
+        ready.insert("opencl_profiling", session.openclProfiling());
+        ready.insert("decode_variant", fromUtf8(session.decodeVariant()));
+    }
     event(ready);
 
     QTextStream input(stdin);
