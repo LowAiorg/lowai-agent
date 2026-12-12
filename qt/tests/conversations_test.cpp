@@ -1,4 +1,6 @@
 #include "conversations.h"
+#include "mv2_preflight.h"
+#include "mv2_writer.h"
 
 #include <QFile>
 #include <QJsonDocument>
@@ -17,6 +19,7 @@ private slots:
     void importsMvpIdempotently();
     void persistsMemoryAndForgets();
     void fusesMemoryAcrossConversations();
+    void reopensMv2AfterRestart();
 };
 
 void ConversationsTest::persistsAndSelects() {
@@ -221,6 +224,70 @@ void ConversationsTest::fusesMemoryAcrossConversations() {
     QCOMPARE(fused.value("name").toObject().value("value").toString(), QString("Ana"));
     QCOMPARE(fused.value("dog").toObject().value("value").toString(), QString("Rex"));
     QVERIFY(!fused.value("cat").toObject().value("updated").toString().isEmpty());
+}
+
+void ConversationsTest::reopensMv2AfterRestart() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QJsonObject record{
+        {"id", "mv2-conv"},
+        {"title", "Memoria MV2"},
+        {"messages", QJsonArray{
+            QJsonObject{{"role", "user"}, {"content", "hola"}, {"timestamp", "2026-12-12T10:00:00Z"}},
+            QJsonObject{{"role", "assistant"}, {"content", "respuesta"}, {"timestamp", "2026-12-12T10:00:01Z"}},
+        }},
+    };
+    const QJsonObject frame{
+        {"timestamp", 1},
+        {"contenido_base64", QString::fromLatin1(
+            QJsonDocument(record).toJson(QJsonDocument::Compact).toBase64())},
+    };
+    const QJsonObject data{{"ok", true},
+                           {"segmentos", QJsonArray{
+                               QJsonObject{{"segmento", "core"}, {"frames", QJsonArray{}}},
+                               QJsonObject{{"segmento", "conversation_segments/chat.mv2"},
+                                           {"frames", QJsonArray{frame}}}}}};
+    const auto memory = directory.filePath("memory");
+    QVERIFY(recreateMv2Memory(memory, data).isEmpty());
+    const auto report = inspectMv2Memory(memory, true);
+    QVERIFY(report.value("ok").toBool());
+
+    QJsonArray history;
+    for (const auto &segmentValue : report.value("segmentos").toArray()) {
+        const auto segment = segmentValue.toObject();
+        if (!segment.value("segmento").toString().startsWith("conversation_segments/"))
+            continue;
+        for (const auto &frameValue : segment.value("frames").toArray()) {
+            const auto bytes = QByteArray::fromBase64(
+                frameValue.toObject().value("contenido_base64").toString().toLatin1());
+            const auto saved = QJsonDocument::fromJson(bytes).object();
+            for (const auto &messageValue : saved.value("messages").toArray()) {
+                const auto message = messageValue.toObject();
+                history.append(QJsonObject{{"role", message.value("role")},
+                                           {"text", message.value("content")},
+                                           {"timestamp", message.value("timestamp")}});
+            }
+        }
+    }
+    QCOMPARE(history.size(), 2);
+
+    const auto conversations = directory.filePath("conversations");
+    {
+        Conversations store(conversations);
+        QVERIFY(store.load());
+        QString error;
+        QVERIFY2(store.importPreview(history, &error, "Restaurada"), qPrintable(error));
+        QCOMPARE(store.list().size(), 1);
+    }
+    Conversations reopened(conversations);
+    QString error;
+    QVERIFY2(reopened.load(&error), qPrintable(error));
+    QCOMPARE(reopened.list().size(), 1);
+    QCOMPARE(reopened.active().value("title").toString(), QString("Restaurada"));
+    QCOMPARE(reopened.active().value("messages").toArray().size(), 2);
+    QCOMPARE(reopened.active().value("messages").toArray().first().toObject()
+                 .value("text").toString(),
+             QString("hola"));
 }
 
 QTEST_MAIN(ConversationsTest)
