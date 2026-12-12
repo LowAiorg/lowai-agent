@@ -74,10 +74,26 @@
    "prefill_seconds_median": 3.54,
    "generation_seconds_median": 1.89,
    "same_text": true
+  },
+  "batch64": {
+   "runs": 2,
+   "load_seconds_median": 2.62,
+   "first_delta_seconds_median": 3.61,
+   "prefill_seconds_median": 3.61,
+   "generation_seconds_median": 1.75,
+   "same_text": true
+  },
+  "batch32": {
+   "runs": 2,
+   "load_seconds_median": 3.47,
+   "first_delta_seconds_median": 4.38,
+   "prefill_seconds_median": 4.38,
+   "generation_seconds_median": 2.18,
+   "same_text": true
   }
  },
  "command": "taskset -c 4-7 python3 qt/tests/gpu_moe.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-8B-A1B-Q4_K_M.gguf --runs 2",
- "conclusion": "El MoE 8B arranca y genera en la UHD 620. La ruta genérica con reutilización T4 fue la mejor: prefill de ~3,5 s para 80 tokens y ~2,0 s para 16 tokens. Los kernels Intel de expertos fueron ~3× más lentos (10,9 s de prefill), T8 no mejoró y T1 empeoró. KV f16 quedó empatado en prefill y no se adoptó. La optimización estructural del prefill MoE (agrupar expertos en GPU) sigue pendiente.",
+ "conclusion": "El MoE 8B arranca y genera en la UHD 620. La ruta genérica con reutilización T4 y lote 128 fue la mejor: prefill de ~3,5 s para 80 tokens y ~2,0 s para 16 tokens. Los kernels Intel de expertos fueron ~3× más lentos (11,3 s de prefill), T8 no mejoró, T1 empeoró y los lotes 64/32 tampoco. KV f16 quedó empatado en prefill y no se adoptó. La optimización estructural del prefill MoE (agrupar expertos en GPU) sigue pendiente.",
  "suite": {
   "ctest": "25/25",
   "check_docs": "OK"

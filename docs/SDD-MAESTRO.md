@@ -139,8 +139,9 @@ También se midió el MoE **LFM2.5-8B-A1B Q4_K_M** en la misma GPU con contexto
 512 y 16 tokens de salida: carga en caliente 2,7 s, prefill de 3,5 s para 80
 tokens y 2,0 s para 16 tokens. La ruta genérica con reutilización T4 fue la
 mejor; los kernels Intel de expertos fueron unas tres veces más lentos
-(11,3 s de prefill), T8 no mejoró y T1 empeoró. KV f16 quedó empatado en
-prefill. La optimización estructural del prefill MoE sigue pendiente.
+(11,3 s de prefill), T8 no mejoró, T1 empeoró y los lotes 64/32 tampoco. KV f16
+quedó empatado en prefill. La optimización estructural del prefill MoE sigue
+pendiente.
 
 La primera petición debe reiniciar el estado recurrente: los buffers OpenCL se
 crean vacíos y el estado shortconv de LFM2 no puede leerse con basura. El motor

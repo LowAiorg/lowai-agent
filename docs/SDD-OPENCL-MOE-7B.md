@@ -31,10 +31,12 @@ repeticiones por variante:
 | Reutilización T8 | 4,5 | 3,85 | 2,39 |
 | Reutilización T1 | 4,4 | 5,88 | 2,38 |
 | KV f16 | 3,6 | 3,54 | 1,89 |
+| Lote 64 | 2,6 | 3,61 | 1,75 |
+| Lote 32 | 3,5 | 4,38 | 2,18 |
 
-La ruta genérica con T4 es la mejor en esta GPU. Los kernels Intel de expertos
-fueron unas tres veces más lentos en prefill. T8 y T1 no mejoran. KV f16 queda
-empatado en prefill y no se adopta. Se confirma el P0: Julia ya usa perfilado
+La ruta genérica con T4 y lote 128 es la mejor en esta GPU. Los kernels Intel de
+expertos fueron unas tres veces más lentos en prefill. T8, T1 y los lotes 64/32
+no mejoran. KV f16 queda empatado en prefill y no se adopta. Se confirma el P0: Julia ya usa perfilado
 desactivado y decode por subgrupos. La agrupación completa del prefill MoE en GPU
 sigue pendiente. Evidencia:
 [gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json).

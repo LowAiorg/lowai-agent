@@ -18,6 +18,8 @@ VARIANTS = {
     "moe-reuse8": {"JULIA_OPENCL_MOE_REUSE": "8"},
     "moe-reuse1": {"JULIA_OPENCL_MOE_REUSE": "1"},
     "kv-f16": {"JULIA_OPENCL_KV_TYPE": "f16"},
+    "batch64": {"ATEN_N_BATCH": "64"},
+    "batch32": {"ATEN_N_BATCH": "32"},
 }
 
 
