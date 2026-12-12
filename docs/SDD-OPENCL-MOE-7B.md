@@ -12,7 +12,7 @@ El caso de uso es una conversación local, una secuencia y un usuario. El objeti
 | P1 · Conversaciones | Ante una divergencia parcial del historial se pierde todo el prefijo en GPU. | **Implementado:** instantáneas de turno por conversación; medido en CPU y OpenCL. |
 | P1 · Lectura del prompt | Desde tres tokens nuevos el router vuelve a CPU en cada capa MoE y se lanzan cinco kernels por experto utilizado. | **Implementado:** prefill agrupado por experto; 2832 → 1111 lanzamientos y −22 % de prefill. |
 | P1 · Generación | La selección de expertos de un token ya se hace en GPU. Julia y el banco eligen distintas variantes de multiplicación. | Probar subgrupos por operación y retirar inicializaciones redundantes donde se pruebe la escritura completa. |
-| P2 · Contexto | A 2.048 posiciones la caché de claves y valores FP32 ocupa 48 MiB en LFM y 512 MiB en OLMoE. | Separar el efecto de FP16 del de paralelizar la atención sobre posiciones. |
+| P2 · Contexto | A 2.048 posiciones la caché de claves y valores FP32 ocupa 48 MiB en LFM y 512 MiB en OLMoE. | **Implementado:** atención flash f32 con reducción por subgrupos; FP16 sigue sin ventaja en la UHD 620. |
 | P3 · Condicional | CPU y GPU comparten memoria y potencia. La generación especulativa añade verificación y restauración. | Exigir ventaja sostenida frente a la mejor ruta sencilla y exacta antes de aumentar la complejidad. |
 
 [Estado del repositorio](#estado) · [Datos del modelo](#modelos) · [Costes](#costes) · [Ruta de Julia](#ruta) · [Diseño](#diseno) · [Validación](#validacion) · [Entrega](#entrega)
@@ -64,6 +64,23 @@ tokens. El resto conserva el camino por experto.
 
 La reducción de lanzamientos es del 61 % y el prefill baja alrededor del 22 %.
 Evidencia: [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json).
+
+## Atención flash de contexto largo
+
+La ruta `attention_flash_f32_sg` sustituye la reducción local por una reducción
+de subgrupo de 32 lanes. Cada subgrupo calcula el producto de una posición y la
+workgroup combina dos o cuatro parciales con dos buffers locales alternos, lo
+que deja una barrera por posición en vez de nueve.
+
+| Medición | Antes | Después |
+|---|---:|---:|
+| Atención, 168 llamadas | 7,57 s | **3,45 s** |
+| Tiempo de dispositivo total | 13,86 s | **10,49 s** |
+| Span de la traza | 16,57 s | **13,17 s** |
+
+El texto generado y los escenarios de rewind/memoria no cambian. La ruta
+anterior se conserva para KV f16/cuantizada y dispositivos sin subgrupos de 32.
+Evidencia: [gpu-attention-sg-2026-12-12.json](evidencias/gpu-attention-sg-2026-12-12.json).
 
 <a id="estado"></a>
 

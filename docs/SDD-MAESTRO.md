@@ -144,6 +144,11 @@ quedó empatado en prefill. El prefill MoE agrupado reduce los lanzamientos de
 2.832 a 1.111 y, en tres pares alternos, baja el prefill de 4,17 s a 3,27 s
 (−22 %) manteniendo el mismo texto con 16 y 64 tokens.
 
+La atención flash f32 usa reducción por subgrupos de 32 lanes. En un prompt de
+6.000 bytes con contexto 2.048, el tiempo de atención bajó de 7,57 s a 3,45 s
+(−54 %) y el total de dispositivo de 13,86 s a 10,49 s (−24 %). La ruta anterior
+se conserva para KV f16/cuantizada y dispositivos sin subgrupos de 32.
+
 La primera petición debe reiniciar el estado recurrente: los buffers OpenCL se
 crean vacíos y el estado shortconv de LFM2 no puede leerse con basura. El motor
 ahora ejecuta `reset()` cuando la caché está vacía. El kernel fusionado de
@@ -800,6 +805,9 @@ en otra GPU. Evidencia:
 | MoE KV f16 | Sin ventaja en prefill | 3,54 s frente a 3,50 s; no se adopta |
 | Prefill MoE agrupado | Menos lanzamientos y mismo texto | 2.832 → 1.111 lanzamientos; 4,17 s → 3,27 s |
 | Equivalencia MoE | Mismo texto que la ruta por experto | Verificado con 16 y 64 tokens |
+| Atención flash SG32 | Atención de contexto largo más rápida | 7,57 s → 3,45 s (−54 %) |
+| Total dispositivo OpenCL | Menos tiempo con el mismo texto | 13,86 s → 10,49 s (−24 %) |
+| Fallback de atención | KV f16/quant y GPU sin SG32 conservan la ruta anterior | Sin cambios de texto |
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
 | Aislamiento de puntos | Otra conversación no reutiliza los tokens de A | Verificado: 0 tokens en caché y misma salida que sesión limpia |
@@ -846,8 +854,8 @@ Prioridades:
 3. Índice de memoria por hilo, olvido, fusión entre conversaciones y búsqueda
    MV2 por relevancia: completado; siguiente paso, embeddings neuronales e
    índice persistente sobre MV2.
-4. OpenCL de la UHD 620: completado con perfilado desactivado, decode `sg` y
-   prefill MoE agrupado. Quedan la atención de contexto largo, la generación
+4. OpenCL de la UHD 620: completado con perfilado desactivado, decode `sg`,
+   prefill MoE agrupado y atención flash por subgrupos. Quedan la generación
    especulativa y repetir en otras GPU/controladores; conservar UHD 620 como
    referencia.
 5. Empaquetado limpio y pruebas de actualización/desinstalación.
@@ -886,6 +894,7 @@ Prioridades:
 - [Tunado OpenCL UHD 620 2026-12-12](evidencias/gpu-tunado-2026-12-12.json)
 - [MoE 8B en OpenCL 2026-12-12](evidencias/gpu-moe-2026-12-12.json)
 - [Prefill MoE agrupado 2026-12-12](evidencias/gpu-moe-agrupado-2026-12-12.json)
+- [Atención flash SG32 2026-12-12](evidencias/gpu-attention-sg-2026-12-12.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Evidencias históricas](evidencias/)
 
@@ -1114,6 +1123,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [gemma3-cuda-turbo3-final-1800.json](evidencias/gemma3-cuda-turbo3-final-1800.json)
 - [gpu-inferencia-larga.json](evidencias/gpu-inferencia-larga.json)
 - [gpu-optimizacion-2026-12-12.json](evidencias/gpu-optimizacion-2026-12-12.json)
+- [gpu-attention-sg-2026-12-12.json](evidencias/gpu-attention-sg-2026-12-12.json)
 - [gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json)
 - [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json)
 - [gpu-tunado-2026-12-12.json](evidencias/gpu-tunado-2026-12-12.json)

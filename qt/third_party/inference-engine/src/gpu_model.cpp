@@ -242,6 +242,10 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
     moe_sg8_ = std::find(subgroup_sizes.begin(), subgroup_sizes.end(), 8u) !=
                    subgroup_sizes.end() &&
                runtime_.device().extensions.find("cl_khr_subgroups") != std::string::npos;
+    attn_sg32_ =
+        std::find(subgroup_sizes.begin(), subgroup_sizes.end(), 32u) !=
+            subgroup_sizes.end() &&
+        runtime_.device().extensions.find("cl_khr_subgroups") != std::string::npos;
     if (!moe_sg8_) {
         // The Intel expert kernels assume a 16-lane sub-group as well.
         moe_intel_ = false;
@@ -652,6 +656,10 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
         moe_block_experts_.buffer =
             runtime_.create_empty_buffer(grouped_blocks * sizeof(int32_t));
         moe_block_offsets_.buffer =
+            runtime_.create_empty_buffer(grouped_blocks * sizeof(int32_t));
+        moe_down_block_experts_.buffer =
+            runtime_.create_empty_buffer(grouped_blocks * sizeof(int32_t));
+        moe_down_block_offsets_.buffer =
             runtime_.create_empty_buffer(grouped_blocks * sizeof(int32_t));
         moe_token_slots_.buffer =
             runtime_.create_empty_buffer(grouped_slots * sizeof(int32_t));
@@ -1552,8 +1560,12 @@ void OpenCLModel::run_attention(int64_t layer_index, int64_t tokens, int64_t sta
         args.push_back(KernelArg::int_arg(static_cast<int32_t>(layer.recent)));
         const std::string flash_name =
             quant ? "attention_flash_quant"
-                  : (kv_type_ == KvType::f16 ? "attention_flash_f16"
-                                             : "attention_flash_f32");
+                  : (kv_type_ == KvType::f16
+                         ? "attention_flash_f16"
+                         : ((attn_sg32_ && spec_.key_length <= 128 &&
+                             spec_.key_length % 32 == 0)
+                                ? "attention_flash_f32_sg"
+                                : "attention_flash_f32"));
         run(flash_name,
             {static_cast<size_t>(tokens * spec_.key_length),
              static_cast<size_t>(layer.n_heads)},

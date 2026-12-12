@@ -10,9 +10,11 @@
 #if defined(cl_intel_required_subgroup_size)
 #define SG8 __attribute__((intel_reqd_sub_group_size(8)))
 #define SG16 __attribute__((intel_reqd_sub_group_size(16)))
+#define SG32 __attribute__((intel_reqd_sub_group_size(32)))
 #else
 #define SG8
 #define SG16
+#define SG32
 #endif
 
 static float rsqrt_local(float x) {
@@ -6737,6 +6739,90 @@ __kernel void attention_flash_f32(
         accumulator = accumulator * alpha + probability * v_cache[base + lid];
         maximum = next_maximum;
         barrier(CLK_LOCAL_MEM_FENCE);
+    }
+    out[t * n_heads * head_dim + h * head_dim + lid] =
+        total > 0.0f ? accumulator / total : 0.0f;
+}
+
+// Subgroup version: each 32-lane subgroup reduces one key position and the
+// workgroup combines the partial dots. Two ping-pong local slots avoid the
+// second barrier per position that the generic tree reduction needs.
+SG32
+__kernel void attention_flash_f32_sg(
+        __global const float * q,
+        __global const float * k_cache,
+        __global const float * v_cache,
+        __global float * out,
+        const int start_pos,
+        const int n_heads,
+        const int n_kv,
+        const int head_dim,
+        const float scale,
+        const int sliding_window,
+        const int kv_capacity, __global const int * block_table, const int block_size, const int kv_sinks, const int kv_recent) {
+    const int t = (int) get_group_id(0);
+    const int h = (int) get_global_id(1);
+    const int lid = (int) get_local_id(0);
+    const int lsize = (int) get_local_size(0);
+    const int group = n_heads / n_kv;
+    const int kv_head = h / group;
+    const int q_base = t * n_heads * head_dim + h * head_dim;
+    const int absolute = start_pos + t;
+    const int first = (block_size > 0 || sliding_window <= 0)
+                          ? 0
+                          : max(0, absolute - sliding_window + 1);
+    __local float red[2][4];
+    float maximum = -1.0e30f;
+    float total = 0.0f;
+    float accumulator = 0.0f;
+    int parity = 0;
+    int range_start[2];
+    int range_end[2];
+    int range_count = 0;
+    if (block_size > 0 && kv_recent > 0) {
+        const int sink_blocks = (kv_sinks + block_size - 1) / block_size;
+        if (sink_blocks > 0) {
+            range_start[range_count] = 0;
+            range_end[range_count] = min(absolute, sink_blocks * block_size - 1);
+            ++range_count;
+        }
+        const int recent_blocks =
+            ((kv_sinks + kv_recent + block_size - 1) / block_size) + 1 - sink_blocks;
+        const int current_block = absolute / block_size;
+        const int recent_start =
+            max(sink_blocks, current_block - recent_blocks + 1) * block_size;
+        if (recent_start <= absolute) {
+            range_start[range_count] = recent_start;
+            range_end[range_count] = absolute;
+            ++range_count;
+        }
+    } else {
+        range_start[0] = first;
+        range_end[0] = absolute;
+        range_count = 1;
+    }
+    const int subgroup = (int) get_sub_group_id();
+    const int sublane = (int) get_sub_group_local_id();
+    const int subgroup_count = lsize / 32;
+    for (int range = 0; range < range_count; ++range)
+    for (int s = range_start[range]; s <= range_end[range]; ++s) {
+        const int storage = kv_slot(s, kv_capacity, block_table, block_size);
+        if (storage < 0) continue;
+        const int base = storage * n_kv * head_dim + kv_head * head_dim;
+        const float partial = q[q_base + lid] * k_cache[base + lid];
+        const float reduced = sub_group_reduce_add(partial);
+        if (sublane == 0) red[parity][subgroup] = reduced;
+        barrier(CLK_LOCAL_MEM_FENCE);
+        float dot = 0.0f;
+        for (int g = 0; g < subgroup_count; ++g) dot += red[parity][g];
+        const float score = dot * scale;
+        const float next_maximum = fmax(maximum, score);
+        const float alpha = exp(maximum - next_maximum);
+        const float probability = exp(score - next_maximum);
+        total = total * alpha + probability;
+        accumulator = accumulator * alpha + probability * v_cache[base + lid];
+        maximum = next_maximum;
+        parity ^= 1;
     }
     out[t * n_heads * head_dim + h * head_dim + lid] =
         total > 0.0f ? accumulator / total : 0.0f;

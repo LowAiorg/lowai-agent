@@ -1,0 +1,62 @@
+{
+ "created_at": "2026-12-12T19:30:00+01:00",
+ "base_commit": "c44a73d5ab8742e887148ec370b378f7f0b6474f",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+  "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+  "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "9d5bf3e53a296853386600636753abc7983d894a769915ac7cab337977fd442d"
+ },
+ "source_sha256": {
+  "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl": "9c72e89eda4c091168028f5c51b77243a88d5a3b37cc7df4d4a794e5a7833017",
+  "qt/third_party/inference-engine/src/gpu_model.cpp": "fe9cf73d980c524515deb9f467a8331a20e4b1478c4b23f451dedd9b05782bc9",
+  "qt/third_party/inference-engine/src/gpu_model.hpp": "2b1b298c9b330efbc6dac8177c3a82222557c9e437f8754bd3cb8e0ed25fc83b"
+ },
+ "configuration": {
+  "context": 2048,
+  "prompt_bytes": 6000,
+  "max_new_tokens": 16,
+  "trace_command": "ihengine trace --model ... --prompt-file prompt-long.txt --context 2048 --max-new-tokens 16 --device UHD",
+  "change": "attention_flash_f32 sustituido por attention_flash_f32_sg en KV f32 cuando el dispositivo anuncia subgrupos de 32"
+ },
+ "trace": {
+  "before": {
+   "launches": 21324,
+   "device_seconds": 13.856,
+   "span_seconds": 16.566,
+   "attention_seconds": 7.574,
+   "attention_calls": 168
+  },
+  "after": {
+   "launches": 21324,
+   "device_seconds": 10.491,
+   "span_seconds": 13.167,
+   "attention_seconds": 3.452,
+   "attention_calls": 168
+  },
+  "device_reduction_percent": 24.3,
+  "attention_reduction_percent": 54.4
+ },
+ "correctness": {
+  "full_context_opencl": "El mar es un lienzo de colores y texturas, donde los barcos",
+  "rewind_matrix_opencl": "cuatro escenarios idénticos a la sesión limpia",
+  "memory_opencl": "índice, olvido, reaprendizaje y fuera de ventana correctos",
+  "rewind_opencl": "101 tokens restaurados y respuesta idéntica"
+ },
+ "suite": {
+  "ctest": "25/25",
+  "check_docs": "OK"
+ },
+ "conclusion": "La atención flash con reducción por subgrupos reduce el tiempo de atención de 7,57 s a 3,45 s (−54 %) en un prompt de 6.000 bytes y contexto 2.048. El tiempo de dispositivo total baja de 13,86 s a 10,49 s (−24 %) sin cambiar el texto ni los escenarios de rewind y memoria. La ruta antigua se conserva para KV f16/quant y dispositivos sin subgrupos de 32."
+}

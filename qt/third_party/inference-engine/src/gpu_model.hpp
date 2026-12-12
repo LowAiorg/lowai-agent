@@ -305,6 +305,7 @@ private:
     bool vec_decode_ = true;
     bool decode_sg_ = false;
     bool moe_sg8_ = false;
+    bool attn_sg32_ = false;
     bool q6k_vec_ = true;
     bool q4k_vec_ = true;
     bool moe_intel_ = false;
@@ -390,6 +391,8 @@ private:
     Tensor moe_expert_offsets_;
     Tensor moe_block_experts_;
     Tensor moe_block_offsets_;
+    Tensor moe_down_block_experts_;
+    Tensor moe_down_block_offsets_;
     Tensor moe_token_slots_;
     Tensor moe_token_weights_;
     Tensor moe_grouped_act_;
