@@ -726,8 +726,16 @@ struct Session::Impl {
             request.include_logits = false;
             request.include_top_k = false;
             request.sampler = sampler;
+            bool cancelled = false;
             request.logits_filter = filter;
-            request.stop_condition = stop;
+            request.stop_condition = [this, &cancelled, &stop](
+                                         const std::vector<int32_t> &generated) {
+                if (options.cancelled && options.cancelled()) {
+                    cancelled = true;
+                    return std::string("cancelled");
+                }
+                return stop ? stop(generated) : std::string();
+            };
             request.hooks.text_delta = delta;
             const auto promptEnd = rendered.find_last_not_of(" \t\r\n");
             const bool startsThinking = cacheable && promptEnd != std::string::npos && promptEnd >= 6 &&
@@ -739,6 +747,20 @@ struct Session::Impl {
                 [&advanced](int32_t token, int64_t, double) { advanced.push_back(token); };
 
             const ih::GenerationResult result = session->generate(request);
+            if (cancelled) {
+                // The partial turn is not persisted in the conversation, so its
+                // tokens must not advance the reusable prefix.
+                resetState();
+                output->ok = true;
+                output->text = trimUtf8(result.output_text);
+                output->cachedTokens = common;
+                output->promptTokens = int64_t(ids.size());
+                output->generatedTokens = int64_t(result.generated_tokens.size());
+                output->prefillSeconds = result.prefill_seconds;
+                output->totalSeconds = result.total_seconds;
+                output->finishReason = "cancelled";
+                return true;
+            }
             const std::string answer = trimUtf8(result.output_text);
             if (answer.empty()) {
                 reset();

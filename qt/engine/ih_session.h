@@ -23,6 +23,9 @@ struct SessionOptions {
     int topK = 40;
     double topP = 0.95;
     double temperature = 0.0;
+    // Checked between generated tokens. Returning true stops the turn and
+    // keeps the process alive so the next request can reuse loaded weights.
+    std::function<bool()> cancelled;
 };
 
 struct HistoryEntry {

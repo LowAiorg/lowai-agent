@@ -429,6 +429,12 @@ public:
                                        QLocale().toString(cached), QLocale().toString(prompt),
                                        QLocale().toString(prefill, 'f', 2)));
         });
+        connect(&backend_, &Backend::generationCancelled, this, [this] {
+            hideDraft();
+            if (turnTimer_.isValid()) turnTimer_.invalidate();
+            metrics_->setText("Generación detenida.");
+            status_->setText("Generación detenida.");
+        });
         connect(&backend_, &Backend::answerReceived, this, [this](const QString &text) {
             if (turnTimer_.isValid()) {
                 const auto elapsed = turnTimer_.elapsed();

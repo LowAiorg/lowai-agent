@@ -1,0 +1,97 @@
+{
+ "created_at": "2026-12-12T16:10:00+01:00",
+ "base_commit": "6cf0e8ebd2a2fd9d44a739a7131eefa574dcee5f",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": [
+   "CPU(s):                                   8"
+  ],
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+  "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+  "bytes": 153406304,
+  "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "0e57e9921d3feb7ad2098c07d1c7d6e38a59838a005b4af8ff404fec40b9e637"
+ },
+ "source_sha256": {
+  "qt/engine/ih_session.h": "c66e3a43c53d8467e2a900144e466334bdc9c4b5c128e4a289eab4945b267026",
+  "qt/engine/ih_session.cpp": "af983ddb66db7cae5d4c2fcbf0aceb7a0743019e050473a3224b20ab2d3f7d82",
+  "qt/engine/main_ih.cpp": "7f446293ddacc753495b07324371e2c6f831e746f07c6604ddc6d7c093bf5d01",
+  "qt/src/backend.h": "fda4c01b1b31fe2d58789e1fcaa6899afb8a0adea6951bf214e296f57beab0b2",
+  "qt/src/backend.cpp": "6d6e209517752dcf189761d510b362fcd610271f0ded1414dfd37d5e957fc306",
+  "qt/src/main.cpp": "f84506171b183b36a514ff1488821ed5d0b4632bd1d2781936c433cc85c11a0b",
+  "qt/tests/cancel_generation.py": "dc4bf18b5a09fdedcc130fe2bda75cb90ebbbfa3173ed3328c24b2c864abe3d6",
+  "qt/tests/backend_test.cpp": "126317d1da0edd8ad721efae0b02fc2b4251d66b7ce839a5c216fbcf6bf14b83"
+ },
+ "configuration": {
+  "context": 512,
+  "max_tokens": 128,
+  "temperature": 0.0,
+  "backend": [
+   "cpu",
+   "opencl_gen9"
+  ],
+  "cancel": "SIGTERM al proceso; el motor marca la respuesta como cancelled y sigue vivo",
+  "state": "el prefijo parcial no avanza la caché; las instantáneas se conservan"
+ },
+ "command": "taskset -c 4-7 python3 qt/tests/cancel_generation.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu|opencl_gen9",
+ "cpu_sessions": [
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "cancelled": "Cl",
+   "recovered": "Hola! ¿Cómo puedo ayudarte?"
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "cancelled": "Cl",
+   "recovered": "Hola! ¿Cómo puedo ayudarte?"
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "cancelled": "Cl",
+   "recovered": "Hola! ¿Cómo puedo ayudarte?"
+  }
+ ],
+ "opencl_sessions": [
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "cancelled": "Cl",
+   "recovered": "Hola! ¿Cómo puedo ayudarte?"
+  },
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "cancelled": "Cl",
+   "recovered": "Hola! ¿Cómo puedo ayudarte?"
+  }
+ ],
+ "summary": {
+  "cpu_sessions": 3,
+  "opencl_sessions": 2,
+  "all_cancelled": true,
+  "all_recovered": true,
+  "same_recovery": true
+ },
+ "suite": {
+  "ctest": "23/23",
+  "check_docs": "OK"
+ },
+ "conclusion": "SIGTERM detuvo el turno en el siguiente token, la respuesta se marcó como cancelada, el proceso no terminó y el siguiente turno respondió normalmente. Se repitió 3/3 en CPU y 2/2 en OpenCL. El backend Qt tiene una prueba específica para el evento cancelled."
+}

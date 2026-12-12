@@ -41,6 +41,7 @@ signals:
     void generationMeasured(qint64 generatedTokens, double tokensPerSecond, qint64 cachedTokens, qint64 promptTokens, double prefillSeconds);
     void answerDelta(const QString &text);
     void answerReceived(const QString &text);
+    void generationCancelled();
     void memoryUpdated(const QJsonObject &memory);
     void planReceived(const QString &text);
     void indexCompleted(const QString &text);

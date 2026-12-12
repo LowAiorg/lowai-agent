@@ -9,6 +9,7 @@ class BackendTest : public QObject {
     Q_OBJECT
 private slots:
     void chatProtocol();
+    void reportsCancelledGeneration();
     void transmitsMemoryAndTimestamps();
     void queuesDuringStartup();
     void queuedRequestReportsFailure();
@@ -42,6 +43,30 @@ void BackendTest::chatProtocol() {
     QCOMPARE(metrics.size(), 1);
     QCOMPARE(metrics.first().at(0).toLongLong(), 8);
     QCOMPARE(metrics.first().at(1).toDouble(), 16.0);
+}
+
+void BackendTest::reportsCancelledGeneration() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QFile script(directory.filePath("backend"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+printf '{"type":"ready"}\n'
+IFS= read -r request
+printf '{"type":"answer","text":"parcial","cancelled":true}\n'
+while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    Backend backend;
+    QSignalSpy cancelled(&backend, &Backend::generationCancelled);
+    QSignalSpy answers(&backend, &Backend::answerReceived);
+    backend.start(script.fileName());
+    QTRY_VERIFY(backend.ready());
+    QVERIFY(backend.sendChat("hola", {}));
+    QTRY_COMPARE(cancelled.size(), 1);
+    QVERIFY(answers.isEmpty());
+    QVERIFY(!backend.busy());
 }
 
 void BackendTest::transmitsMemoryAndTimestamps() {

@@ -224,6 +224,7 @@ produce respuestas válidas. La evidencia está en
 | Presupuesto LFM2 | Se limita la respuesta a 128 tokens para evitar divagación y esperas. |
 | Instantáneas de turno LFM2 | Reintentar o editar el último turno restaura el estado recurrente sin recargar la conversación. |
 | Puntos por conversación | Volver a una conversación reutiliza su frontera de turno; otra conversación no la comparte. |
+| Detener sin reiniciar | `SIGTERM` cancela el turno entre tokens; el proceso y las instantáneas siguen disponibles. |
 | Índice de memoria por hilo | Persiste los hechos con su fecha; una corrección o un olvido reemplaza el valor anterior. |
 
 En una comparación con Qwen2.5-1.5B Q4_K_M en CPU, dos peticiones sin historial compartieron el comienzo del prompt. Primero se pidió una frase sobre la nieve y después una sobre la lluvia. La segunda petición se repitió en un proceso recién cargado. Con contexto 512, cuatro hilos y ocho tokens de salida, la sesión existente reutilizó 70 de 79 tokens y necesitó 4,59 s de prefill. El proceso limpio reutilizó cero y necesitó 31,83 s. Ambos devolvieron el mismo texto y contabilizaron ocho tokens de salida, truncados por el límite. Es una comparación puntual con carga variable. La equivalencia de un turno acredita este caso de divergencia, y quedan por ensayar contextos llenos y otras plantillas.
@@ -254,8 +255,8 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
    fronteras de turno etiquetadas por conversación (KV y estado shortconv) y, si
    la petición diverge, se restaura la más reciente de ese hilo que sigue siendo
    prefijo. La equivalencia con una sesión limpia y el cambio de conversación
-   están medidos en la sección 9. Queda probar la restauración tras cancelación
-   y con el contexto lleno.
+   están medidos en la sección 9. La cancelación con `SIGTERM` conserva el
+   proceso; queda probar la restauración con el contexto lleno.
 3. **Planificador JSON.** La caché de máscaras ya evita repetir validaciones; la
    siguiente mejora es un índice de transiciones por estado y un vocabulario
    reducido para las claves estructurales.
@@ -341,6 +342,8 @@ comparar configuraciones, no como promesa de rendimiento.
 
 - **Intro** envía; **Mayús+Intro** inserta una línea nueva.
 - **Detener** permanece visible durante la generación y no bloquea la interfaz.
+  Envía `SIGTERM`; el motor cierra el turno en el siguiente token, descarta el
+  prefijo parcial y conserva el proceso y sus instantáneas.
 - El historial se desplaza solo salvo que la persona haya subido; en ese caso se
   conserva la posición.
 - El borrador de streaming muestra el avatar en estado de respuesta y se
@@ -592,8 +595,8 @@ Cubre backend, conversaciones, contenido, herramientas, propuestas, render del
 chat, diálogo de modelos, protocolo de ambos motores, ajustes, conocimiento,
 catálogo, indexador, MV2, búsqueda por relevancia sobre MV2, descarga, el índice
 de memoria por conversación, la fusión de memoria entre conversaciones, la
-equivalencia de la restauración LFM2 y el cambio de conversación cuando se aporta
-`JULIA_TEST_MODEL`. La
+equivalencia de la restauración LFM2, el cambio de conversación y la cancelación
+con `SIGTERM` cuando se aporta `JULIA_TEST_MODEL`. La
 prueba de chat comprueba que el avatar de Julia se renderiza, que el evento
 `answer` guarda el índice de memoria, que la memoria MV2 se puede exportar y
 retomar y que la acción de olvidar persiste sus tombstones.
@@ -640,6 +643,14 @@ que A recupera su frontera de turno y que una etiqueta distinta no la reutiliza.
 ```bash
 JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
 python3 qt/tests/conversation_switch.py .build/qt-sdd/engine/julia-inference-engine
+```
+
+La cancelación envía `SIGTERM` durante un turno largo y comprueba que el motor
+responde con `cancelled`, sigue vivo y atiende otra petición.
+
+```bash
+JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
+python3 qt/tests/cancel_generation.py .build/qt-sdd/engine/julia-inference-engine
 ```
 
 ### Serie de veinte sesiones en CPU
@@ -695,6 +706,8 @@ Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
 | Aislamiento de puntos | Otra conversación no reutiliza los tokens de A | Verificado: 0 tokens en caché y misma salida que sesión limpia |
+| Cancelar generación | `SIGTERM` marca `cancelled` y el proceso sigue vivo | Verificado: 3/3 CPU y 2/2 OpenCL; siguiente turno correcto |
+| Prefijo cancelado | El texto parcial no avanza la caché | El motor reinicia el estado y conserva las instantáneas |
 
 ### 9.4 Pruebas que faltan antes de anunciar el perfil rápido
 
@@ -725,8 +738,8 @@ Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY
 Prioridades:
 
 1. Medir veinte sesiones y publicar p50/p95.
-2. Instantánea del estado LFM2: completada para reintentos del último turno y
-   cambio de conversación; quedan cancelación y contextos llenos.
+2. Instantánea del estado LFM2: completada para reintentos del último turno,
+   cambio de conversación y cancelación; queda el contexto lleno.
 3. Índice de memoria por hilo, olvido, fusión entre conversaciones y búsqueda
    MV2 por relevancia: completado; siguiente paso, embeddings neuronales e
    índice persistente sobre MV2.
@@ -746,6 +759,8 @@ Prioridades:
 - [Evidencia de búsqueda MV2](evidencias/mv2-busqueda-2026-12-12.json)
 - [Prueba de cambio de conversación](../qt/tests/conversation_switch.py)
 - [Evidencia de cambio de conversación](evidencias/cambio-conversacion-lfm2-2026-12-12.json)
+- [Prueba de cancelación](../qt/tests/cancel_generation.py)
+- [Evidencia de cancelación](evidencias/cancelacion-lfm2-2026-12-12.json)
 - [Pruebas del motor](../qt/tests/engine_protocol_test.cpp)
 - [Adaptador de sesión](../qt/engine/ih_session.cpp)
 - [Ventana Qt](../qt/src/main.cpp)
@@ -995,6 +1010,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [paquete-cuda-turbo3.json](evidencias/paquete-cuda-turbo3.json)
 - [paquete-sdd-2026-12-06.json](evidencias/paquete-sdd-2026-12-06.json)
 - [cambio-conversacion-lfm2-2026-12-12.json](evidencias/cambio-conversacion-lfm2-2026-12-12.json)
+- [cancelacion-lfm2-2026-12-12.json](evidencias/cancelacion-lfm2-2026-12-12.json)
 - [memoria-compartida-2026-12-12.json](evidencias/memoria-compartida-2026-12-12.json)
 - [memoria-indice-2026-12-12.json](evidencias/memoria-indice-2026-12-12.json)
 - [mv2-busqueda-2026-12-12.json](evidencias/mv2-busqueda-2026-12-12.json)

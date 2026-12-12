@@ -125,7 +125,13 @@ void Backend::restartRunning(const QString &message) {
 void Backend::cancel() {
     if (!busy_ || process_.state() == QProcess::NotRunning) return;
     cancelRequested_ = true;
-    process_.kill();
+    // SIGTERM lets the engine stop at the next token and keep its snapshots.
+    process_.terminate();
+    QTimer::singleShot(5000, this, [this] {
+        if (busy_ && cancelRequested_ &&
+            process_.state() != QProcess::NotRunning)
+            process_.kill();
+    });
 }
 
 bool Backend::sendPlan(const QString &system, const QString &text, const QString &id) {
@@ -248,7 +254,12 @@ void Backend::handleLine(const QByteArray &line) {
         planId_.clear();
         busy_ = false;
         reportMetrics(event);
-        emit planReceived(text);
+        if (event.value("cancelled").toBool()) {
+            cancelRequested_ = false;
+            emit generationCancelled();
+        } else {
+            emit planReceived(text);
+        }
         emit stateChanged();
     } else if (type == "done" && busy_ && indexPending_) {
         busy_ = indexPending_ = false;
@@ -260,9 +271,14 @@ void Backend::handleLine(const QByteArray &line) {
     } else if (type == "answer" && busy_ && planId_.isEmpty() && !indexPending_) {
         busy_ = false;
         reportMetrics(event);
-        if (event.value("memory").isObject())
-            emit memoryUpdated(event.value("memory").toObject());
-        emit answerReceived(text);
+        if (event.value("cancelled").toBool()) {
+            cancelRequested_ = false;
+            emit generationCancelled();
+        } else {
+            if (event.value("memory").isObject())
+                emit memoryUpdated(event.value("memory").toObject());
+            emit answerReceived(text);
+        }
         emit stateChanged();
         emit statusChanged(readyStatus_);
     } else if (type == "error") {

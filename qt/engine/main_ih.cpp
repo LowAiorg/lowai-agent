@@ -11,6 +11,7 @@
 #include <QTextStream>
 
 #include <algorithm>
+#include <csignal>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,10 @@
 #include "settings.h"
 
 namespace {
+
+volatile std::sig_atomic_t g_cancelRequested = 0;
+
+extern "C" void handleTerminate(int) { g_cancelRequested = 1; }
 
 void event(const QJsonObject &object) {
     QTextStream out(stdout);
@@ -93,6 +98,7 @@ QJsonObject describeOutput(const julia_ih::GenerationOutput &output,
         QJsonObject event{{"type", type}, {"text", fromUtf8(output.text)}};
         if (!output.memory.empty()) event.insert("memory", describeMemory(output.memory));
         if (output.finishReason == "memory") event.insert("source", "conversation_memory");
+        if (output.finishReason == "cancelled") event.insert("cancelled", true);
         event.insert("prefill_seconds", output.prefillSeconds);
         event.insert("prompt_tokens", qint64(output.promptTokens));
         event.insert("cached_tokens", qint64(output.cachedTokens));
@@ -194,6 +200,8 @@ int main() {
     options.topK = settings.topK;
     options.topP = settings.topP;
     options.temperature = settings.temperature;
+    options.cancelled = [] { return g_cancelRequested != 0; };
+    std::signal(SIGTERM, handleTerminate);
     const auto backend = qEnvironmentVariable("JULIA_INFERENCE_BACKEND", qEnvironmentVariable("JULIA_IH_BACKEND")).trimmed();
     if (!backend.isEmpty()) options.backend = toUtf8(backend);
     options.device = toUtf8(qEnvironmentVariable("JULIA_INFERENCE_DEVICE", qEnvironmentVariable("JULIA_IH_DEVICE")));
@@ -220,8 +228,10 @@ int main() {
     event(ready);
 
     QTextStream input(stdin);
-    while (!input.atEnd()) {
+    while (true) {
+        g_cancelRequested = 0;
         const auto line = input.readLine();
+        if (line.isNull()) break;
         if (line.toUtf8().size() > 2 * 1024 * 1024) {
             event({{"type", "error"}, {"text", "Petición demasiado grande."}});
             continue;
