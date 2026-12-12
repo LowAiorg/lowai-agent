@@ -84,6 +84,8 @@ def verify(engine, backend):
                 raise RuntimeError(f"Missing decode variant: {ready}")
             if ready.get("kv_type") not in ("f32", "f16"):
                 raise RuntimeError(f"Missing KV type: {ready}")
+            if "moe_intel" not in ready or "moe_reuse" not in ready:
+                raise RuntimeError(f"Missing MoE plan: {ready}")
         replies = [e["text"] for e in events if e["type"] == "answer"]
         streamed = "".join(e["text"] for e in events if e["type"] == "delta")
         if replies != ["AA", "BB"] or streamed != "AABB":

@@ -1,0 +1,85 @@
+{
+ "created_at": "2026-12-12T18:30:00+01:00",
+ "base_commit": "7a5a025c5f1ae12297d44a5f4000fad83db4012d",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-8b-a1b",
+  "path": "/tmp/opencode/models/LFM2.5-8B-A1B-Q4_K_M.gguf",
+  "sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+  "bytes": 5155564768,
+  "revision": "49c14831707011e64d70b2ebd8462ba08d608434"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "282dca7e117b9bf1c54b19990c9d552c3bb30bd2bab5598d0c076d6b2b79f6f2"
+ },
+ "source_sha256": {
+  "qt/engine/ih_session.cpp": "36e7c67b2f9c01800bc2ca0e85209964dc44b640159b9a3bb187444741cca8ce",
+  "qt/engine/ih_session.h": "0ce68287ae9f2261a51f5c5edf40f5b369ec3b31c3d146649ecdab425e1f25f4",
+  "qt/engine/main_ih.cpp": "8367ac81be22b1f8c5892db97a8326c8729e041fee0096c9c44b1f0bf916bc4d",
+  "qt/tests/gpu_moe.py": "4ed7b2415e2edb7cfee492a6dc2721a2a35b13f6dee12ceebec3c91173d0bbaf"
+ },
+ "configuration": {
+  "context": 512,
+  "max_tokens": 16,
+  "temperature": 0.0,
+  "prompt": "Escribe una frase breve sobre el mar.",
+  "backend": "opencl_gen9",
+  "runs_per_variant": 2,
+  "kv_type_default": "f32"
+ },
+ "variants": {
+  "base": {
+   "runs": 2,
+   "load_seconds_median": 2.73,
+   "first_delta_seconds_median": 3.5,
+   "prefill_seconds_median": 3.5,
+   "generation_seconds_median": 1.99,
+   "same_text": true
+  },
+  "moe-intel": {
+   "runs": 2,
+   "load_seconds_median": 4.62,
+   "first_delta_seconds_median": 11.32,
+   "prefill_seconds_median": 11.32,
+   "generation_seconds_median": 3.43,
+   "same_text": true
+  },
+  "moe-reuse8": {
+   "runs": 2,
+   "load_seconds_median": 4.47,
+   "first_delta_seconds_median": 3.85,
+   "prefill_seconds_median": 3.85,
+   "generation_seconds_median": 2.39,
+   "same_text": true
+  },
+  "moe-reuse1": {
+   "runs": 2,
+   "load_seconds_median": 4.44,
+   "first_delta_seconds_median": 5.88,
+   "prefill_seconds_median": 5.88,
+   "generation_seconds_median": 2.38,
+   "same_text": true
+  },
+  "kv-f16": {
+   "runs": 2,
+   "load_seconds_median": 3.62,
+   "first_delta_seconds_median": 3.54,
+   "prefill_seconds_median": 3.54,
+   "generation_seconds_median": 1.89,
+   "same_text": true
+  }
+ },
+ "command": "taskset -c 4-7 python3 qt/tests/gpu_moe.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-8B-A1B-Q4_K_M.gguf --runs 2",
+ "conclusion": "El MoE 8B arranca y genera en la UHD 620. La ruta genérica con reutilización T4 fue la mejor: prefill de ~3,5 s para 80 tokens y ~2,0 s para 16 tokens. Los kernels Intel de expertos fueron ~3× más lentos (10,9 s de prefill), T8 no mejoró y T1 empeoró. KV f16 quedó empatado en prefill y no se adoptó. La optimización estructural del prefill MoE (agrupar expertos en GPU) sigue pendiente.",
+ "suite": {
+  "ctest": "25/25",
+  "check_docs": "OK"
+ }
+}

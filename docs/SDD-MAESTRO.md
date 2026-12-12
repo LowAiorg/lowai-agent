@@ -135,6 +135,13 @@ generación por token de 0,191 s a 0,082 s. El perfilado se reactiva con
 las rutas de control. Si el dispositivo no anuncia subgrupos, el motor cae a
 `vec` o `scalar`.
 
+También se midió el MoE **LFM2.5-8B-A1B Q4_K_M** en la misma GPU con contexto
+512 y 16 tokens de salida: carga en caliente 2,7 s, prefill de 3,5 s para 80
+tokens y 2,0 s para 16 tokens. La ruta genérica con reutilización T4 fue la
+mejor; los kernels Intel de expertos fueron unas tres veces más lentos
+(11,3 s de prefill), T8 no mejoró y T1 empeoró. KV f16 quedó empatado en
+prefill. La optimización estructural del prefill MoE sigue pendiente.
+
 La primera petición debe reiniciar el estado recurrente: los buffers OpenCL se
 crean vacíos y el estado shortconv de LFM2 no puede leerse con basura. El motor
 ahora ejecuta `reset()` cuando la caché está vacía. El kernel fusionado de
@@ -786,6 +793,9 @@ en otra GPU. Evidencia:
 | Decode SG | SG16 por defecto, SG8 como control | SG8 más lento: 17,96 s frente a 14,78 s en prefill largo |
 | Lote OpenCL | 128 por defecto | Lote 32: 18,26 s; lote 64: 15,64 s |
 | KV fusionado | Opt-in, sin ventaja estable | 16,49 s frente a 14,78 s en prefill largo |
+| MoE 8B en GPU | Arranca, prefill y generación medidos | 80 tokens de prefill en 3,5 s; 16 de salida en 2,0 s |
+| MoE T4 genérico | Mejor que Intel, T8 y T1 | Verificado: 3,5 s frente a 11,3 / 3,9 / 5,9 s |
+| MoE KV f16 | Sin ventaja en prefill | 3,54 s frente a 3,50 s; no se adopta |
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
 | Aislamiento de puntos | Otra conversación no reutiliza los tokens de A | Verificado: 0 tokens en caché y misma salida que sesión limpia |
@@ -833,7 +843,8 @@ Prioridades:
    MV2 por relevancia: completado; siguiente paso, embeddings neuronales e
    índice persistente sobre MV2.
 4. OpenCL de la UHD 620: completado con perfilado desactivado y decode `sg`.
-   Repetir en otras GPU y controladores; conservar UHD 620 como referencia.
+   El MoE 8B ya arranca y se midió; queda agrupar el prefill MoE en GPU. Repetir
+   en otras GPU y controladores; conservar UHD 620 como referencia.
 5. Empaquetado limpio y pruebas de actualización/desinstalación.
 
 ## 11. Evidencia y referencias
@@ -868,6 +879,7 @@ Prioridades:
 - [Latencia OpenCL UHD 620 2026-12-09](evidencias/latencia-opencl-2026-12-09.jsonl)
 - [Optimización OpenCL UHD 620 2026-12-12](evidencias/gpu-optimizacion-2026-12-12.json)
 - [Tunado OpenCL UHD 620 2026-12-12](evidencias/gpu-tunado-2026-12-12.json)
+- [MoE 8B en OpenCL 2026-12-12](evidencias/gpu-moe-2026-12-12.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Evidencias históricas](evidencias/)
 
@@ -1096,6 +1108,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [gemma3-cuda-turbo3-final-1800.json](evidencias/gemma3-cuda-turbo3-final-1800.json)
 - [gpu-inferencia-larga.json](evidencias/gpu-inferencia-larga.json)
 - [gpu-optimizacion-2026-12-12.json](evidencias/gpu-optimizacion-2026-12-12.json)
+- [gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json)
 - [gpu-tunado-2026-12-12.json](evidencias/gpu-tunado-2026-12-12.json)
 - [incompatible-codellama-7b-2026-12-06.json](evidencias/incompatible-codellama-7b-2026-12-06.json)
 - [incompatible-deepseek-coder-6.7b-2026-12-06.json](evidencias/incompatible-deepseek-coder-6.7b-2026-12-06.json)

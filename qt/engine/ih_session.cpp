@@ -476,6 +476,8 @@ struct Session::Impl {
     std::string decodeVariant = "vec";
     std::string kvType = "f32";
     bool gpuProfiling = true;
+    bool moeIntel = false;
+    int moeReuse = 4;
     std::string family;
     std::string templateName;
     bool opencl = false;
@@ -633,9 +635,12 @@ struct Session::Impl {
                 kvType = envString("JULIA_OPENCL_KV_TYPE", "f32");
                 if (kvType != "f16" && kvType != "f32") kvType = "f32";
                 const auto kv = kvType == "f16" ? ih::KvType::f16 : ih::KvType::f32;
+                moeIntel = envFlag("JULIA_OPENCL_MOE_INTEL", false);
+                const auto reuse = envString("JULIA_OPENCL_MOE_REUSE", "4");
+                moeReuse = reuse == "8" ? 8 : (reuse == "1" ? 1 : 4);
                 gpu = std::make_unique<ih::OpenCLModel>(
                     *model, spec, context, deviceFilter, gpuProfiling, true, true,
-                    true, true, fuseKv, vec, sg, true, true, false, 4, kv);
+                    true, true, fuseKv, vec, sg, true, true, moeIntel, moeReuse, kv);
                 opencl = true;
             } else {
                 weights = ih::load_llama_weights(*model, spec, true);
@@ -980,5 +985,7 @@ bool Session::opencl() const { return impl_->opencl; }
 bool Session::openclProfiling() const { return impl_->gpuProfiling; }
 const std::string &Session::decodeVariant() const { return impl_->decodeVariant; }
 const std::string &Session::kvType() const { return impl_->kvType; }
+bool Session::moeIntel() const { return impl_->moeIntel; }
+int Session::moeReuse() const { return impl_->moeReuse; }
 
 }  // namespace julia_ih

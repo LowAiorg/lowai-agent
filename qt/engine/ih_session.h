@@ -99,6 +99,8 @@ public:
     bool openclProfiling() const;
     const std::string &decodeVariant() const;
     const std::string &kvType() const;
+    bool moeIntel() const;
+    int moeReuse() const;
 
 private:
     struct Impl;

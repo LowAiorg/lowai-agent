@@ -1,6 +1,6 @@
 # SDD · Menor latencia de inferencia OpenCL para MoE de 7–8B en Julia
 
-**12 de diciembre de 2026 · Propuesta de diseño · Sin implementar ni medir en ejecución**
+**12 de diciembre de 2026 · Propuesta de diseño y primera medición en la UHD 620**
 
 **Decisión propuesta.** Empezar por retirar de la ruta interactiva la espera de CPU tras cada kernel y medir en Julia. A continuación, reducir el trabajo para el primer texto visible reutilizando el prefijo y agrupando el cálculo de expertos durante la lectura del prompt. Para acelerar los tokens siguientes, priorizar la salida Q6_K y las proyecciones de LFM2.5, y la atención con contexto largo de OLMoE. Conservar la CPU cuantizada como alternativa medible en la misma máquina.
 
@@ -8,14 +8,36 @@ El caso de uso es una conversación local, una secuencia y un usuario. El objeti
 
 | Prioridad | Hallazgo en la copia local | Primera prueba que decide |
 |---|---|---|
-| P0 · Integración | Julia espera cada lanzamiento con el perfilado por defecto. El banco lo desactiva. | Cambiar solo el modo de perfilado en una prueba futura. Medir esperas, primer texto y ms por paso. |
-| P1 · Conversaciones | Ante una divergencia parcial del historial se pierde todo el prefijo en GPU. | Contar tokens reprocesados en turnos reales, incluidos razonamiento, edición y cambio de contexto recuperado. |
+| P0 · Integración | Julia espera cada lanzamiento con el perfilado por defecto. El banco lo desactiva. | **Medido:** Julia usa perfilado desactivado y decode `sg` desde el 12 dic. |
+| P1 · Conversaciones | Ante una divergencia parcial del historial se pierde todo el prefijo en GPU. | **Implementado:** instantáneas de turno por conversación; medido en CPU y OpenCL. |
 | P1 · Lectura del prompt | Desde tres tokens nuevos el router vuelve a CPU en cada capa MoE y se lanzan cinco kernels por experto utilizado. | Comparar el camino actual, rutas compactas en CPU y agrupación completa en GPU. |
 | P1 · Generación | La selección de expertos de un token ya se hace en GPU. Julia y el banco eligen distintas variantes de multiplicación. | Probar subgrupos por operación y retirar inicializaciones redundantes donde se pruebe la escritura completa. |
 | P2 · Contexto | A 2.048 posiciones la caché de claves y valores FP32 ocupa 48 MiB en LFM y 512 MiB en OLMoE. | Separar el efecto de FP16 del de paralelizar la atención sobre posiciones. |
 | P3 · Condicional | CPU y GPU comparten memoria y potencia. La generación especulativa añade verificación y restauración. | Exigir ventaja sostenida frente a la mejor ruta sencilla y exacta antes de aumentar la complejidad. |
 
 [Estado del repositorio](#estado) · [Datos del modelo](#modelos) · [Costes](#costes) · [Ruta de Julia](#ruta) · [Diseño](#diseno) · [Validación](#validacion) · [Entrega](#entrega)
+
+## Medición inicial en la UHD 620
+
+El 12 de diciembre se descargó y verificó LFM2.5-8B-A1B Q4_K_M
+(`4923ec14f06b…`, revisión `49c1483`) y se ejecutó con `julia-inference-engine`
+en la UHD 620, contexto 512, 16 tokens de salida y una frase breve. Dos
+repeticiones por variante:
+
+| Variante | Carga (s) | Primer fragmento / prefill (s) | Generación 16 tokens (s) |
+|---|---:|---:|---:|
+| **Base: genérica, T4, KV f32** | **2,7** | **3,50** | **1,99** |
+| Expertos Intel | 4,6 | 11,32 | 3,43 |
+| Reutilización T8 | 4,5 | 3,85 | 2,39 |
+| Reutilización T1 | 4,4 | 5,88 | 2,38 |
+| KV f16 | 3,6 | 3,54 | 1,89 |
+
+La ruta genérica con T4 es la mejor en esta GPU. Los kernels Intel de expertos
+fueron unas tres veces más lentos en prefill. T8 y T1 no mejoran. KV f16 queda
+empatado en prefill y no se adopta. Se confirma el P0: Julia ya usa perfilado
+desactivado y decode por subgrupos. La agrupación completa del prefill MoE en GPU
+sigue pendiente. Evidencia:
+[gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json).
 
 <a id="estado"></a>
 
