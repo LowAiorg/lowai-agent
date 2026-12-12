@@ -64,6 +64,7 @@ private slots:
     void verifiesWalAndReportsPending();
     void readsAndVerifiesCanonicalFrame();
     void recreatesCommittedMemoryWithoutReplacement();
+    void refusesExportIntoReadOnlyDirectory();
 };
 
 void Mv2PreflightTest::blake3KnownVector() {
@@ -212,6 +213,29 @@ void Mv2PreflightTest::recreatesCommittedMemoryWithoutReplacement() {
     const auto unsafeTarget = directory.filePath("unsafe");
     QVERIFY(!recreateMv2Memory(unsafeTarget, invalid).isEmpty());
     QVERIFY(!QFileInfo::exists(unsafeTarget));
+}
+
+void Mv2PreflightTest::refusesExportIntoReadOnlyDirectory() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto readOnly = directory.filePath("readonly");
+    QVERIFY(QDir().mkdir(readOnly));
+    QVERIFY(QFile::setPermissions(readOnly, QFileDevice::ReadOwner |
+                                               QFileDevice::ExeOwner));
+    const QJsonObject frame{{"timestamp", 1}, {"contenido_base64",
+                                                QString::fromLatin1(QByteArray("\0x", 2).toBase64())}};
+    const QJsonObject data{{"ok", true},
+                           {"segmentos", QJsonArray{
+                               QJsonObject{{"segmento", "core"}, {"frames", QJsonArray{}}},
+                               QJsonObject{{"segmento", "conversation_segments/test.mv2"},
+                                           {"frames", QJsonArray{frame}}}}}};
+    const auto target = QDir(readOnly).filePath("memory");
+    const auto error = recreateMv2Memory(target, data);
+    QVERIFY(!error.isEmpty());
+    QVERIFY(!QFileInfo::exists(target));
+    QVERIFY(QFile::setPermissions(readOnly, QFileDevice::ReadOwner |
+                                               QFileDevice::WriteOwner |
+                                               QFileDevice::ExeOwner));
 }
 
 void Mv2PreflightTest::refusesUnsafeNamesAndSymlinks() {

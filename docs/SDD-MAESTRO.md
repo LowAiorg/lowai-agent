@@ -869,6 +869,7 @@ en otra GPU. Evidencia:
 | Afinidad de CPU | No usar más hilos que núcleos disponibles | Verificado con `sched_getaffinity` |
 | Paquete Debian | Contenido, motores y SDD | `check-qt-deb.sh` OK |
 | Actualización y desinstalación | 0.1.4 → 0.1.5 sin restos | 102 archivos; `check-qt-deb-lifecycle.sh` OK |
+| Fallo de disco al exportar | Error y destino no publicado | Prueba CTest con directorio de solo lectura |
 | Dos y ocho hilos | Confirmar el tope de cuatro | 2 hilos → 2,49 s; 4 hilos → 1,03 s; 0-7 también 4 hilos |
 | GPU real | Dispositivo, contexto y generación registrados | Verificado en UHD 620 con LFM2.5 |
 | Perfilado OpenCL | Desactivado por defecto y declarado en `ready` | Verificado |
@@ -916,9 +917,9 @@ en otra GPU. Evidencia:
    prefijo idéntico, divergencia en la última palabra, cambio de tema y contexto
    lleno. La edición del último turno, el contexto lleno, el prefijo idéntico,
    la divergencia en la última palabra y el cambio de tema ya están cubiertos.
-4. Probar recuerdos contradictorios y su fusión entre dos conversaciones,
-   reapertura MV2 tras reiniciar, rechazo de una herramienta y fallo de disco
-   durante la exportación.
+4. Recuerdos contradictorios, fusión entre conversaciones, rechazo de
+   herramienta y fallo de disco al exportar están cubiertos por CTest. Falta
+   reabrir una conversación MV2 tras reiniciar el proceso de la ventana.
 5. Repetir la matriz en un equipo de dos núcleos y en uno de ocho para confirmar
    el límite de cuatro hilos. La afinidad 4-5 y 0-7 ya confirma el tope y la
    lectura de núcleos disponibles; falta hardware físico distinto.
