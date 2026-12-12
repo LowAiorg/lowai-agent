@@ -784,6 +784,12 @@ Diez pares alternos LFM2→Qwen no muestran sesgo de orden: LFM2 queda en
 separadas. Evidencia:
 [cpu-order-10-2026-12-12.json](evidencias/cpu-order-10-2026-12-12.json).
 
+El perfil equilibrado Qwen2.5-0.5B Q4_K_M dio, en veinte sesiones CPU,
+3,44 s de mediana en el turno 1, 1,01 s en el turno 2 y 1,46 s en el turno 3.
+Es más rápido que Qwen1.5B, pero no alcanza el perfil rápido y en la frase libre
+confundió gato con perro. Evidencia:
+[cpu-qwen05-20-2026-12-12.json](evidencias/cpu-qwen05-20-2026-12-12.json).
+
 La carga del proceso (inicio a `ready`) se separó con `POSIX_FADV_DONTNEED`:
 0,081 s con descarte y 0,077 s en caliente, sin diferencia medible en este
 filesystem. El banco registra `load_seconds` y admite `--cold` para repetirlo con
@@ -882,7 +888,7 @@ en otra GPU. Evidencia:
 | Enrutador rápido | Lista, lee y crea con rutas seguras | Prueba CTest |
 | Cambio de motor | Relanza y conserva conversación | Prueba de protocolo |
 | Estado vacío | Ilustración y texto accesible | Render Qt |
-| Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M CPU/OpenCL y Qwen2.5-1.5B CPU; faltan Qwen0.5B y otras GPU. |
+| Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M CPU/OpenCL, Qwen2.5-1.5B CPU y Qwen2.5-0.5B CPU; faltan otras GPU. |
 | Afinidad de CPU | No usar más hilos que núcleos disponibles | Verificado con `sched_getaffinity` |
 | Carga controlada | Medir con CPU 0-3 saturadas | Turno 1: 2,21 s frente a 1,03 s en reposo |
 | Orden alterno | LFM2 y Qwen sin sesgo de orden | 10 pares; medianas estables |
@@ -1022,6 +1028,7 @@ Prioridades:
 - [Carga controlada CPU 2026-12-12](evidencias/cpu-carga-10-2026-12-12.json)
 - [Orden alterno LFM2/Qwen 2026-12-12](evidencias/cpu-order-10-2026-12-12.json)
 - [Carga en frío 2026-12-12](evidencias/cpu-cold-5-2026-12-12.json)
+- [Serie Qwen2.5-0.5B CPU 2026-12-12](evidencias/cpu-qwen05-20-2026-12-12.json)
 - [Ciclo de vida del paquete Debian 2026-12-12](evidencias/paquete-lifecycle-2026-12-12.json)
 - [Serie Qwen2.5-1.5B CPU 2026-12-12](evidencias/cpu-qwen15-20-2026-12-12.json)
 - [Prueba de ciclo de vida](../scripts/ci/check-qt-deb-lifecycle.sh)
@@ -1233,6 +1240,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [cpu-cold-5-2026-12-12.json](evidencias/cpu-cold-5-2026-12-12.json)
 - [cpu-hilos-2-8-2026-12-12.json](evidencias/cpu-hilos-2-8-2026-12-12.json)
 - [cpu-order-10-2026-12-12.json](evidencias/cpu-order-10-2026-12-12.json)
+- [cpu-qwen05-20-2026-12-12.json](evidencias/cpu-qwen05-20-2026-12-12.json)
 - [cpu-qwen15-20-2026-12-12.json](evidencias/cpu-qwen15-20-2026-12-12.json)
 - [continuacion-gemma3-cpu-turbo3.json](evidencias/continuacion-gemma3-cpu-turbo3.json)
 - [diff-check.log](evidencias/continuacion-sdd/diff-check.log)
