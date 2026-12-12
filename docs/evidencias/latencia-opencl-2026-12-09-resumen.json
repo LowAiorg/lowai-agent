@@ -1,0 +1,68 @@
+{
+  "fecha": "2026-12-09",
+  "equipo": "Intel Core i5-8265U, GPU Intel UHD Graphics 620, OpenCL 3.0 NEO 24.35.030872",
+  "parametros": {
+    "contexto": 512,
+    "max_tokens": 16,
+    "backend": "opencl_gen9",
+    "dispositivo": "UHD",
+    "muestreo": "greedy"
+  },
+  "motor": "inference-engine",
+  "modelo": "LFM2.5-230M-Q4_K_M.gguf",
+  "turnos": [
+    {
+      "model": "LFM2.5-230M-Q4_K_M.gguf",
+      "turn": 1,
+      "first_delta_seconds": 0.801,
+      "wall_seconds": 0.949,
+      "cached_tokens": 0,
+      "generated_tokens": 4,
+      "generation_seconds": 0.14720452902838588,
+      "prefill_seconds": 0.799905697000213,
+      "prompt_tokens": 97,
+      "text": "Entendido.",
+      "type": "answer"
+    },
+    {
+      "model": "LFM2.5-230M-Q4_K_M.gguf",
+      "turn": 2,
+      "first_delta_seconds": 0.344,
+      "wall_seconds": 0.495,
+      "cached_tokens": 101,
+      "generated_tokens": 4,
+      "generation_seconds": 0.15038870502030477,
+      "prefill_seconds": 0.3428095930139534,
+      "prompt_tokens": 122,
+      "text": "Entendido.",
+      "type": "answer"
+    },
+    {
+      "model": "LFM2.5-230M-Q4_K_M.gguf",
+      "turn": 3,
+      "first_delta_seconds": 0.352,
+      "wall_seconds": 0.508,
+      "cached_tokens": 126,
+      "generated_tokens": 4,
+      "generation_seconds": 0.1561522340052761,
+      "prefill_seconds": 0.34960351296467707,
+      "prompt_tokens": 147,
+      "text": "Entendido.",
+      "type": "answer"
+    },
+    {
+      "model": "LFM2.5-230M-Q4_K_M.gguf",
+      "turn": 4,
+      "first_delta_seconds": 0.0,
+      "wall_seconds": 0.0,
+      "cached_tokens": 0,
+      "generated_tokens": 0,
+      "generation_seconds": 0,
+      "prefill_seconds": 0,
+      "prompt_tokens": 0,
+      "text": "Tu gato se llama Nube.",
+      "type": "answer"
+    }
+  ],
+  "nota": "Cuatro turnos: entrada, generación con tarjeta de memoria, generación con caché y memoria determinista. Se corrigió el estado shortconv sin inicializar en la primera petición."
+}

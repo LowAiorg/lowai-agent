@@ -19,6 +19,7 @@ public:
     bool sendPlan(const QString &system, const QString &text, const QString &id);
     bool indexProject(const QString &path);
     void setIndexDirectory(const QString &path) { indexDirectory_ = path; }
+    bool switchEngine(const QString &program);
     bool switchModel(const QString &modelPath);
     void cancel();
     enum class Activity { Offline, Loading, Ready, Generating, Indexing };
@@ -33,7 +34,9 @@ public:
 
 signals:
     void statusChanged(const QString &text);
-    void generationMeasured(qint64 generatedTokens, double tokensPerSecond);
+    void memoryRecalled();
+    void generationMeasured(qint64 generatedTokens, double tokensPerSecond, qint64 cachedTokens, qint64 promptTokens, double prefillSeconds);
+    void answerDelta(const QString &text);
     void answerReceived(const QString &text);
     void planReceived(const QString &text);
     void indexCompleted(const QString &text);
@@ -41,6 +44,7 @@ signals:
     void stateChanged();
 
 private:
+    void restartRunning(const QString &message);
     void readOutput();
     void reportMetrics(const QJsonObject &event);
     void handleLine(const QByteArray &line);

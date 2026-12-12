@@ -16,6 +16,7 @@ private slots:
     void cancelsPendingRequest();
     void passesPreferredBackendAndInitialModel();
     void switchesVerifiedModelOnCppEngine();
+    void switchesEngineAndKeepsModel();
     void choosesFirstModelAfterStartupFailure();
     void indexesProjectAndWaitsForDone();
     void reportsStartFailure();
@@ -74,6 +75,31 @@ void BackendTest::switchesVerifiedModelOnCppEngine() {
     QVERIFY(backend.supportsModelSelection());
 }
 
+void BackendTest::switchesEngineAndKeepsModel() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    for (const auto *name : {"llama", "inference-engine"}) {
+        QFile script(directory.filePath(name));
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write(R"SH(#!/bin/sh
+printf '{"type":"ready","engine":"julia-cpp","text":"%s|%s"}\n' "${0##*/}" "$JULIA_CPP_MODEL"
+while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
+)SH");
+        script.close();
+        QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    }
+
+    Backend backend;
+    backend.setInitialModel("/tmp/test.gguf");
+    backend.start(directory.filePath("llama"));
+    QTRY_COMPARE(backend.readyStatus(), QString("llama|/tmp/test.gguf"));
+    QVERIFY(backend.switchEngine(directory.filePath("inference-engine")));
+    QVERIFY(!backend.canSend());
+    QTRY_COMPARE(backend.readyStatus(), QString("inference-engine|/tmp/test.gguf"));
+    QVERIFY(backend.switchEngine(directory.filePath("llama")));
+    QTRY_COMPARE(backend.readyStatus(), QString("llama|/tmp/test.gguf"));
+}
+
 void BackendTest::choosesFirstModelAfterStartupFailure() {
     QTemporaryDir directory;
     QFile script(directory.filePath("backend"));
@@ -97,7 +123,7 @@ while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
 void BackendTest::passesPreferredBackendAndInitialModel() {
     QTemporaryDir directory;
     QFile script(directory.filePath("backend")); QVERIFY(script.open(QIODevice::WriteOnly));
-    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"julia-cpp\",\"text\":\"%s|%s\"}\\n' \"${JULIA_IH_BACKEND:-none}\" \"${JULIA_CPP_MODEL:-none}\"\nwhile IFS= read -r line; do case \"$line\" in *quit*) break;; esac; done\n");
+    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"julia-cpp\",\"text\":\"%s|%s\"}\\n' \"${JULIA_INFERENCE_BACKEND:-none}\" \"${JULIA_CPP_MODEL:-none}\"\nwhile IFS= read -r line; do case \"$line\" in *quit*) break;; esac; done\n");
     script.close(); QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
     Backend backend;
     QSignalSpy statuses(&backend, &Backend::statusChanged);

@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   package:
-    name: Empaquetar Julia Qt para CPU
+    name: Empaquetar Julia Qt con ambos motores
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -19,11 +19,11 @@ jobs:
         run: |
           apt-get update -y
           apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build qt6-base-dev libzstd-dev dpkg-dev ca-certificates openssl
+            build-essential cmake ninja-build qt6-base-dev libzstd-dev libicu-dev ocl-icd-opencl-dev python3 dpkg-dev ca-certificates openssl
 
       - name: Compilar Julia Qt y su motor
         run: |
-          cmake -S qt -B .build/qt-package -G Ninja -DCMAKE_BUILD_TYPE=Release -DJULIA_ENABLE_DEB=ON
+          cmake -S qt -B .build/qt-package -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_REQUIRE_FIND_PACKAGE_OpenCL=ON -DJULIA_ENABLE_DEB=ON
           cmake --build .build/qt-package --parallel 2
           ctest --test-dir .build/qt-package --output-on-failure --timeout 60
 

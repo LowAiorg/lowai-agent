@@ -9,6 +9,8 @@
 #endif
 
 #include <QAction>
+#include <QElapsedTimer>
+#include <QActionGroup>
 #include <QApplication>
 #include <QComboBox>
 #include <QBuffer>
@@ -92,6 +94,27 @@ public:
         exportMv2_->setObjectName("export-mv2");
         connect(exportMv2_, &QAction::triggered, this, [this] { exportConversationMv2(); });
 #endif
+        engineMenu_ = engineMenu->addMenu("Motor de &inferencia");
+        engineMenu_->setObjectName("inference-engine-menu");
+        engineMenu_->setIcon(style()->standardIcon(QStyle::SP_ComputerIcon));
+        auto *engines = new QActionGroup(this);
+        for (const auto &name : {QStringLiteral("llama.cpp"), QStringLiteral("inference-engine")}) {
+            if (engineExecutable(name).isEmpty()) continue;
+            auto *action = addAction(engineMenu_, name, QStyle::SP_ComputerIcon);
+            engines->addAction(action);
+            action->setCheckable(true);
+            action->setData(name);
+        }
+        connect(engines, &QActionGroup::triggered, this, [this](QAction *action) {
+            const auto selected = action->data().toString();
+            if (selected == engineName_) return;
+            if (backend_.switchEngine(engineExecutable(selected))) {
+                engineName_ = selected;
+                QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
+                saved.setValue("engine/implementation", engineName_);
+            }
+            updateEngineMenu();
+        });
         modelsButton_ = addAction(engineMenu, "&Modelos…", QStyle::SP_DriveHDIcon);
         auto *retry = addAction(engineMenu, "&Reintentar inicio", QStyle::SP_BrowserReload);
         cancelButton_ = addAction(engineMenu, "&Cancelar tarea", QStyle::SP_BrowserStop);
@@ -166,6 +189,30 @@ public:
         history_->setObjectName("history");
         history_->setAccessibleName("Conversación");
         root->addWidget(history_, 1);
+        draftRow_ = new QWidget;
+        auto *draftLayout = new QHBoxLayout(draftRow_);
+        draftLayout->setContentsMargins(0, 0, 0, 0);
+        draftLayout->setSpacing(10);
+        draftAvatar_ = new QLabel;
+        draftAvatar_->setFixedSize(34, 34);
+        draftAvatar_->setScaledContents(true);
+        draftLayout->addWidget(draftAvatar_, 0, Qt::AlignTop);
+        draftReply_ = new QLabel;
+        draftReply_->setTextFormat(Qt::PlainText);
+        draftReply_->setWordWrap(true);
+        draftReply_->setAccessibleName("Respuesta en curso de Julia");
+        draftLayout->addWidget(draftReply_, 1);
+        draftRow_->hide();
+        root->addWidget(draftRow_);
+        connect(&backend_, &Backend::answerDelta, this, [this](const QString &piece) {
+            partialReply_ += piece;
+            if (QStringLiteral("<think>").startsWith(partialReply_.trimmed())) return;
+            const auto answer = MessageContent::splitModelReply(partialReply_).answer;
+            if (answer.trimmed().isEmpty()) return;
+            if (firstVisibleMs_ < 0 && turnTimer_.isValid()) firstVisibleMs_ = turnTimer_.elapsed();
+            showDraft(answer.right(300), false);
+            showAvatar("reply", "Julia está respondiendo");
+        });
         auto *composer = new QHBoxLayout;
         auto *editor = new MessageEditor;
         editor->sendMessage = [this] { submit(); };
@@ -209,6 +256,7 @@ public:
         root->addLayout(composer);
         metrics_ = new QLabel("Tokens/s: —");
         metrics_->setObjectName("metrics");
+        metrics_->setWordWrap(true);
         root->addWidget(metrics_, 0, Qt::AlignRight);
         setStyleSheet(R"(
             QWidget#window { background: #141721; }
@@ -243,20 +291,19 @@ public:
             if (directory.isEmpty()) directory = QDir(base).filePath("models");
             ModelDialog dialog(modelDownloaderPath(), directory, backend_.canChooseModel(),
                                backend_.preferredBackend(), this);
-#ifndef JULIA_UI_INTELHD
-            dialog.useCpuOnly();
-#endif
+            if (engineName_ != "inference-engine") dialog.useCpuOnly();
             connect(&dialog, &ModelDialog::modelSelected, this, [this, &dialog](const QString &path) {
-                const auto engine = dialog.selectedBackend();
-                backend_.setPreferredBackend(engine);
+                const auto backend = dialog.selectedBackend();
+                if (engineName_ == "inference-engine") backend_.setPreferredBackend(backend);
                 QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
-                saved.setValue("engine/backend", engine);
+                if (engineName_ == "inference-engine") saved.setValue("engine/backend", backend);
                 saved.setValue("engine/model", path);
                 saved.sync();
                 if (!backend_.switchModel(path)) status_->setText("No se pudo cambiar de modelo. Espera a que termine el arranque y vuelve a intentarlo.");
             });
             showAvatar("models", "Julia señala los modelos disponibles");
             dialog.exec();
+            if (!backend_.busy()) hideDraft();
             updateAvatar();
         });
         connect(imageButton_, &QPushButton::clicked, this, [this] { attachImage(); });
@@ -345,18 +392,37 @@ public:
         });
         connect(&backend_, &Backend::statusChanged, status_, &QLabel::setText);
         connect(&backend_, &Backend::stateChanged, this, [this] { updateSend(); });
-        connect(&backend_, &Backend::generationMeasured, this, [this](qint64 tokens, double rate) {
-            metrics_->setText(QString("Última generación · %1 tokens/s · %2 tokens")
-                                  .arg(QLocale().toString(rate, 'f', 1), QLocale().toString(tokens)));
+        connect(&backend_, &Backend::memoryRecalled, this, [this] {
+            metrics_->setText("Memoria de esta conversación · 0 tokens generados");
         });
-        connect(&backend_, &Backend::answerReceived, this, [this](const QString &text) { appendAnswer(text); });
+        connect(&backend_, &Backend::generationMeasured, this, [this](
+            qint64 tokens, double rate, qint64 cached, qint64 prompt, double prefill) {
+            metrics_->setText(QString("Última generación · %1 tokens/s · %2 tokens · %3 de %4 en caché · prefill %5 s")
+                                  .arg(QLocale().toString(rate, 'f', 1), QLocale().toString(tokens),
+                                       QLocale().toString(cached), QLocale().toString(prompt),
+                                       QLocale().toString(prefill, 'f', 2)));
+        });
+        connect(&backend_, &Backend::answerReceived, this, [this](const QString &text) {
+            if (turnTimer_.isValid()) {
+                const auto elapsed = turnTimer_.elapsed();
+                const auto first = firstVisibleMs_ >= 0 ? firstVisibleMs_ : elapsed;
+                metrics_->setText(metrics_->text() + QString(" · primera respuesta %1 s · total %2 s")
+                    .arg(QLocale().toString(first / 1000.0, 'f', 2),
+                         QLocale().toString(elapsed / 1000.0, 'f', 2)));
+                turnTimer_.invalidate();
+            }
+            appendAnswer(text);
+        });
         connect(&backend_, &Backend::requestFailed, this, [this](const QString &text) { append("error", text); finishAgent(); });
         connect(&backend_, &Backend::planReceived, this, [this](const QString &text) { handlePlan(text); });
         connect(&backend_, &Backend::indexCompleted, this, [this](const QString &text) { append("tool", text); });
+        QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
+        const auto requestedEngine = qEnvironmentVariable("JULIA_ENGINE",
+            saved.value("engine/implementation", "inference-engine").toString());
+        if (!engineExecutable(requestedEngine).isEmpty()) engineName_ = requestedEngine;
         load();
         updateSend();
-        QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
-        const auto environmentBackend = qEnvironmentVariable("JULIA_IH_BACKEND").trimmed();
+        const auto environmentBackend = qEnvironmentVariable("JULIA_INFERENCE_BACKEND", qEnvironmentVariable("JULIA_IH_BACKEND")).trimmed();
         backend_.setPreferredBackend(environmentBackend.isEmpty()
                                          ? saved.value("engine/backend", "cpu").toString()
                                          : environmentBackend);
@@ -385,13 +451,30 @@ private:
         projectRoot_ = QFileDialog::getExistingDirectory(this, "Selecciona una carpeta de proyecto");
         return !projectRoot_.isEmpty();
     }
-    static QString backendPath() {
-        const auto value = qEnvironmentVariable("JULIA_BACKEND");
-        if (!value.isEmpty()) return value;
+    static QString engineExecutable(const QString &name) {
+        QString executable;
+        if (name == "inference-engine") executable = "julia-inference-engine";
+        else if (name == "llama.cpp") executable = "julia-engine-cpp";
+        else return {};
         const auto base = QCoreApplication::applicationDirPath();
-        for (const auto &candidate : {base + "/engine/julia-engine-cpp", base + "/julia-engine-cpp"})
+        for (const auto &candidate : {base + "/engine/" + executable, base + "/" + executable})
             if (QFileInfo(candidate).isExecutable()) return candidate;
-        return QStringLiteral("julia-engine-cpp");
+        return QStandardPaths::findExecutable(executable);
+    }
+    QString backendPath() const {
+        const auto configured = qEnvironmentVariable("JULIA_BACKEND");
+        if (!configured.isEmpty()) return configured;
+        const auto executable = engineExecutable(engineName_);
+        if (!executable.isEmpty()) return executable;
+        return engineName_ == "llama.cpp" ? QStringLiteral("julia-engine-cpp")
+                                          : QStringLiteral("julia-inference-engine");
+    }
+    void updateEngineMenu() {
+        for (auto *action : engineMenu_->actions())
+            action->setChecked(action->data().toString() == engineName_);
+        engineMenu_->setEnabled(!engineMenu_->actions().isEmpty() &&
+                                qEnvironmentVariableIsEmpty("JULIA_BACKEND") &&
+                                !agentActive_ && backend_.canChooseModel());
     }
     static QString modelDownloaderPath() {
         const auto configured = qEnvironmentVariable("JULIA_MODEL_DOWNLOADER");
@@ -614,7 +697,14 @@ private:
         const auto history = store_->active().value("messages").toArray();
         if (!append("user", text)) return;
         if (clearInput) input_->clear();
-        if (!backend_.sendChat(text, history)) return;
+        metrics_->setText("Respuesta");
+        firstVisibleMs_ = -1;
+        turnTimer_.start();
+        if (!backend_.sendChat(text, history)) {
+            turnTimer_.invalidate();
+            return;
+        }
+        showDraft("Julia está pensando…", true);
     }
     void finishAgent() {
         agentActive_ = false;
@@ -688,7 +778,7 @@ private:
         avatar_->setProperty("asset", asset);
         avatar_->setAccessibleName(description);
         const auto ratio = avatar_->devicePixelRatioF();
-        auto image = QPixmap(":/julia/" + asset).scaled(avatar_->size() * ratio, Qt::KeepAspectRatio,
+        auto image = QPixmap(QStringLiteral(":/julia/") + asset).scaled(avatar_->size() * ratio, Qt::KeepAspectRatio,
                                                        Qt::SmoothTransformation);
         image.setDevicePixelRatio(ratio);
         avatar_->setPixmap(image);
@@ -702,8 +792,23 @@ private:
         case Backend::Activity::Indexing: showAvatar("working", "Julia está indexando el proyecto"); break;
         }
     }
+    void showDraft(const QString &text, bool thinking) {
+        if (!draftRow_ || !draftReply_) return;
+        draftReply_->setText(text);
+        const auto asset = thinking ? "avatar-thinking" : "avatar";
+        draftAvatar_->setPixmap(QPixmap(QStringLiteral(":/julia/") + asset).scaled(34, 34, Qt::KeepAspectRatio,
+                                                                  Qt::SmoothTransformation));
+        draftRow_->show();
+    }
+    void hideDraft() {
+        partialReply_.clear();
+        if (draftRow_) draftRow_->hide();
+        if (draftReply_) draftReply_->clear();
+    }
     void updateSend() {
+        if (!backend_.busy()) hideDraft();
         updateAvatar();
+        updateEngineMenu();
         const bool available = store_ && !backend_.busy() && !agentActive_;
         const bool dictating = dictation_.state() != QProcess::NotRunning;
 #ifdef JULIA_UI_MV2
@@ -726,6 +831,8 @@ private:
         cancelButton_->setEnabled(backend_.busy());
     }
     Backend backend_;
+    QMenu *engineMenu_ = nullptr;
+    QString engineName_ = "inference-engine";
     std::unique_ptr<Conversations> store_;
     QComboBox *conversations_ = nullptr;
     QAction *newConversation_ = nullptr;
@@ -755,7 +862,13 @@ private:
     QPlainTextEdit *input_ = nullptr;
     QPushButton *send_ = nullptr;
     QLabel *status_ = nullptr;
+    QString partialReply_;
+    QWidget *draftRow_ = nullptr;
+    QLabel *draftAvatar_ = nullptr;
+    QLabel *draftReply_ = nullptr;
     QLabel *avatar_ = nullptr;
+    QElapsedTimer turnTimer_;
+    qint64 firstVisibleMs_ = -1;
     QLabel *metrics_ = nullptr;
     bool expandThinking_ = false;
     QSet<QString> thinkingOverrides_;

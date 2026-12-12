@@ -61,7 +61,7 @@ void Backend::start(const QString &program) {
     if (!indexDirectory_.isEmpty() && !environment.contains("JULIA_CPP_INDEX_DIR"))
         environment.insert("JULIA_CPP_INDEX_DIR", indexDirectory_);
     if (!modelOverride_.isEmpty()) environment.insert("JULIA_CPP_MODEL", modelOverride_);
-    if (!preferredBackend_.isEmpty()) environment.insert("JULIA_IH_BACKEND", preferredBackend_);
+    if (!preferredBackend_.isEmpty()) environment.insert("JULIA_INFERENCE_BACKEND", preferredBackend_);
     if (preserveConfig_) {
         environment.insert("JULIA_CPP_PRESERVE_CONFIG", "1");
         environment.insert("JULIA_N_GPU_LAYERS", QString::number(gpuLayers_));
@@ -82,6 +82,18 @@ bool Backend::indexProject(const QString &path) {
     return true;
 }
 
+bool Backend::switchEngine(const QString &program) {
+    if (program.isEmpty() || !canChooseModel()) return false;
+    if (process_.state() == QProcess::NotRunning) {
+        start(program);
+        return true;
+    }
+    if (!supportsModelSelection() || process_.state() != QProcess::Running) return false;
+    program_ = program;
+    restartRunning(tr("Cambiando de motor…"));
+    return true;
+}
+
 bool Backend::switchModel(const QString &modelPath) {
     if (modelPath.isEmpty() || !canChooseModel()) return false;
     if (process_.state() == QProcess::NotRunning && !program_.isEmpty()) {
@@ -93,16 +105,20 @@ bool Backend::switchModel(const QString &modelPath) {
     preserveConfig_ = preserveConfig_ ||
         (modelOverride_.isEmpty() && qEnvironmentVariableIsEmpty("JULIA_CPP_MODEL"));
     modelOverride_ = modelPath;
+    restartRunning(tr("Cambiando de modelo…"));
+    return true;
+}
+
+void Backend::restartRunning(const QString &message) {
     switching_ = true;
     ready_ = starting_ = false;
-    emit statusChanged(tr("Cambiando de modelo…"));
+    emit statusChanged(message);
     emit stateChanged();
     process_.write("{\"action\":\"quit\"}\n");
     const auto pid = process_.processId();
     QTimer::singleShot(2000, this, [this, pid] {
         if (switching_ && process_.processId() == pid) process_.kill();
     });
-    return true;
 }
 
 void Backend::cancel() {
@@ -132,7 +148,7 @@ bool Backend::sendChat(const QString &text, const QJsonArray &history) {
             message.value("text").isString() && !message.value("text").toString().isEmpty())
             textHistory.append(QJsonObject{{"role", role}, {"text", message.value("text")}});
     }
-    const QJsonObject request{{"action", "chat"}, {"text", text}, {"history", textHistory}};
+    const QJsonObject request{{"action", "chat"}, {"stream", true}, {"text", text}, {"history", textHistory}};
     const auto data = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
     busy_ = true;
     if (!ready_) {
@@ -177,11 +193,18 @@ Backend::Activity Backend::activity() const {
 }
 
 void Backend::reportMetrics(const QJsonObject &event) {
+    if (event.value("source").toString() == "conversation_memory") {
+        emit memoryRecalled();
+        return;
+    }
     const auto tokens = event.value("generated_tokens").toInteger();
     const auto seconds = event.value("generation_seconds").toDouble();
     if (tokens <= 0 || seconds <= 0) return;
     const auto rate = tokens / seconds;
-    if (std::isfinite(rate)) emit generationMeasured(tokens, rate);
+    if (!std::isfinite(rate)) return;
+    emit generationMeasured(tokens, rate, event.value("cached_tokens").toInteger(),
+                            event.value("prompt_tokens").toInteger(),
+                            event.value("prefill_seconds").toDouble());
 }
 
 void Backend::handleLine(const QByteArray &line) {
@@ -216,6 +239,8 @@ void Backend::handleLine(const QByteArray &line) {
         emit indexCompleted(text);
         emit stateChanged();
         emit statusChanged(readyStatus_);
+    } else if (type == "delta" && busy_ && planId_.isEmpty() && !indexPending_) {
+        emit answerDelta(text);
     } else if (type == "answer" && busy_ && planId_.isEmpty() && !indexPending_) {
         busy_ = false;
         reportMetrics(event);

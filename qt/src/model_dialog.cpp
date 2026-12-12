@@ -38,14 +38,14 @@ ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate
     details_->setWordWrap(true);
     root->addWidget(details_);
     auto *engineRow = new QHBoxLayout;
-    engineRow->addWidget(new QLabel("Motor de inferencia:"));
+    engineRow->addWidget(new QLabel("Dispositivo:"));
     backendBox_ = new QComboBox;
     backendBox_->setObjectName("backend");
-    backendBox_->setAccessibleName("Motor de inferencia");
+    backendBox_->setAccessibleName("Dispositivo de inferencia");
     backendBox_->addItem("CPU cuantizada", "cpu");
     backendBox_->addItem("OpenCL (GPU Intel)", "opencl_gen9");
     backendBox_->addItem("Automático", "auto");
-    backendBox_->setToolTip("El motor C++ usa CPU cuantizada por defecto; OpenCL requiere el driver Intel.");
+    backendBox_->setToolTip("inference-engine usa CPU cuantizada por defecto. OpenCL requiere un controlador compatible.");
     const int backendIndex = qMax(0, backendBox_->findData(backend));
     backendBox_->setCurrentIndex(backendIndex);
     engineRow->addWidget(backendBox_, 1);

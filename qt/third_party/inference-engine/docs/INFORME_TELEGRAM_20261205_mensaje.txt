@@ -1,0 +1,39 @@
+🚀 intelHD engine — estado 05/12/2026
+
+Nota: informe de la versión 0.9.0. La release publicada es 0.10.0 (con `ihengine download` y 291/291 checks C++); el estado canónico está en docs/ESTADO_ACTUAL.md.
+
+Motor de inferencia propio en C++17 para la Intel UHD 620 (Gen9.5). Sin Python en el camino crítico.
+
+📊 NÚMEROS
+• 248/248 tests en el host actual (263 con fixtures opcionales)
+• 11 arquitecturas: Llama, Qwen2/3, Qwen3-MoE, SmolLM3, Granite MoE, OLMoE, Mixtral, Gemma 3, LFM2 y Mamba-3
+• 106 kernels OpenCL · 19,9k líneas de C++ · paquete .deb de ~1 MB
+• v0.9.0 · Apache-2.0
+
+🏁 HITOS
+✅ M0–M5 completos: contratos, tokenizer, CPU float32, operadores OpenCL, modelo completo, timeline/bench y Q6_K tiled.
+🟡 M6 · Llama 3.1 8B: prefill validado 16/16 contra NumPy, PPL −2,23 % (8 chunks) y 5/5 parejas térmicas con 2,53× prefill. Falta la campaña de 32 chunks.
+✅ Motor 3 (E3-1…E3-6): SmolLM2 CPU→OpenCL con +813 % prefill y +551 % decode.
+✅ Gemma 3 (270M/1B/4B), LFM2.5-230M y Mamba-3 MIMO ya ejecutan.
+
+⚡ RENDIMIENTO DESTACADO (pp32/tg8, UHD 620)
+• Gemma 3 270M OpenCL: 156,1 / 20,6 tok/s
+• Gemma 3 1B OpenCL: 28,7 / 3,5 tok/s
+• LFM2.5 230M OpenCL: ~122 / ~50 tok/s
+• Mamba-3 187M CPU: ~16 / ~13 tok/s
+• Qwen2.5 7B CPU cuantizada: 5,8 / 3,9 tok/s
+• Llama 3.1 8B CPU cuantizada: 5,7 / 3,6 tok/s
+
+✅ CALIDAD
+PPL ≤ +1 % en los gates cerrados: Gemma 3 4B −0,13 % (32 chunks), 270M −1,79 %, 1B +0,61 %, Qwen2.5 7B −0,335 % (8 chunks), Llama 3.1 8B −2,23 % (8 chunks), LFM2.5 −0,65 % y Mamba-3 −0,002 % vs la referencia PyTorch.
+
+⚠️ LÍMITES
+• El 8B aún no es producción: falta la campaña de 32 chunks y no hay sensor de GPU.
+• CPU 7B/8B: 0,48–0,52× decode frente a llama.cpp.
+• KV en f32; f16/q8 pendientes → 32k/128k bloqueados.
+• Sin Flash Attention, mmap, offload ni backend auto.
+
+🎯 SIGUIENTE
+S1 KV f16 + last-logits CPU · S2 context auto · S3 Flash Attention + SWA · S4 KV paginada · S5 mmap/offload · S6 Gemma 4 · S7 Qwen3.5.
+
+📄 Informe completo (5 páginas) adjunto en PDF.

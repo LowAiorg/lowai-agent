@@ -82,11 +82,11 @@ jobs:
       - name: Instalar Qt y herramientas de compilación
         run: |
           apt-get update -y
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev libzstd-dev
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev libzstd-dev libicu-dev ocl-icd-opencl-dev python3
 
       - name: Compilar Julia Qt
         run: |
-          cmake -S qt -B .build/qt-ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S qt -B .build/qt-ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_REQUIRE_FIND_PACKAGE_OpenCL=ON
           cmake --build .build/qt-ci --parallel 2
 
       - name: Ejecutar pruebas de Qt y C++

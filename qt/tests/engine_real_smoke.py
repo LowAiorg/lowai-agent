@@ -58,7 +58,14 @@ def main():
             return wait(expected)
 
         try:
-            wait("ready")
+            ready = wait("ready")
+            if ready.get("inference_engine") == "inference-engine":
+                query = "¿Cómo se llama mi gato?"
+                for names in (["Nube", "Luna"], ["Sol"]):
+                    history = [{"role": "user", "text": "Mi gato se llama " + name + "."} for name in names]
+                    result = send({"action": "chat", "text": query, "history": history}, "answer")
+                    assert result["text"] == "Tu gato se llama " + names[-1] + ".", result
+                    assert result["generated_tokens"] == 0 and result["source"] == "conversation_memory", result
             catalog = send({"action": "catalog"}, "catalog")
             assert len(catalog.get("models", [])) >= 22
             answer = send({"action": "chat", "text": "¿Cuál es el código neblina? Responde solo el código.", "history": []}, "answer")

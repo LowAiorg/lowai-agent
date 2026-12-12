@@ -1,4 +1,4 @@
-// Motor C++ de JULIA sobre el motor de inferencia intelHD (intelhd-ia).
+// Motor C++ de JULIA sobre el motor inference-engine.
 //
 // Conserva el protocolo de líneas JSON que usa la vista previa Qt. La sesión de
 // inferencia vive en ih_session.*, sin Qt, para poder probarla por separado.
@@ -52,6 +52,10 @@ QJsonObject describeOutput(const julia_ih::GenerationOutput &output,
                            const char *type, const QString &id = {}) {
     if (output.ok) {
         QJsonObject event{{"type", type}, {"text", fromUtf8(output.text)}};
+        if (output.finishReason == "memory") event.insert("source", "conversation_memory");
+        event.insert("prefill_seconds", output.prefillSeconds);
+        event.insert("prompt_tokens", qint64(output.promptTokens));
+        event.insert("cached_tokens", qint64(output.cachedTokens));
         event.insert("generated_tokens", qint64(output.generatedTokens));
         event.insert("generation_seconds", output.totalSeconds - output.prefillSeconds);
         if (!id.isEmpty()) event.insert("id", id);
@@ -94,7 +98,10 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
             *error = knowledgeError;
             return false;
         }
-        ok = session->generateChat(text, history, knowledge, &output);
+        std::function<void(const std::string &)> delta;
+        if (request.value("stream").toBool())
+            delta = [](const std::string &piece) { event({{"type", "delta"}, {"text", fromUtf8(piece)}}); };
+        ok = session->generateChat(text, history, knowledge, &output, delta);
     } else if (action == "plan") {
         if (!request.value("system").isString()) {
             *error = "Faltan las instrucciones del planificador.";
@@ -141,9 +148,9 @@ int main() {
     options.topK = settings.topK;
     options.topP = settings.topP;
     options.temperature = settings.temperature;
-    const auto backend = qEnvironmentVariable("JULIA_IH_BACKEND").trimmed();
+    const auto backend = qEnvironmentVariable("JULIA_INFERENCE_BACKEND", qEnvironmentVariable("JULIA_IH_BACKEND")).trimmed();
     if (!backend.isEmpty()) options.backend = toUtf8(backend);
-    options.device = toUtf8(qEnvironmentVariable("JULIA_IH_DEVICE"));
+    options.device = toUtf8(qEnvironmentVariable("JULIA_INFERENCE_DEVICE", qEnvironmentVariable("JULIA_IH_DEVICE")));
 
     event({{"type", "status"}, {"text", "Cargando modelo local…"}});
     julia_ih::Session session(options);
@@ -153,10 +160,10 @@ int main() {
     }
 
     QJsonObject ready{{"type", "ready"},
-                      {"text", session.opencl() ? "Lista · motor C++ intelHD (OpenCL)"
-                                                : "Lista · motor C++ intelHD (CPU cuantizada)"},
+                      {"text", session.opencl() ? "Lista · inference-engine (OpenCL)"
+                                                : "Lista · inference-engine (CPU cuantizada)"},
                       {"engine", "julia-cpp"},
-                      {"inference_engine", "intelhd"},
+                      {"inference_engine", "inference-engine"},
                       {"backend", fromUtf8(session.backend())},
                       {"n_ctx", int(session.context())},
                       {"gpu_layers_requested", settings.gpuLayers},

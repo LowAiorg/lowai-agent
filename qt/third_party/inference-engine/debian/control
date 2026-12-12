@@ -1,0 +1,25 @@
+Source: ihengine
+Section: utils
+Priority: optional
+Maintainer: intelHD IA <local@localhost>
+Build-Depends: debhelper-compat (= 12), cmake, ninja-build, g++, libicu-dev,
+ ocl-icd-opencl-dev, opencl-headers
+Standards-Version: 4.5.0
+Rules-Requires-Root: no
+
+Package: ihengine
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: ocl-icd-libopencl1, intel-opencl-icd | mesa-opencl-icd, curl | wget
+Description: Native C++17 LLM inference engine (CPU and OpenCL)
+ intelHD engine is a native C++17 inference engine for GGUF models. It
+ implements a float32 CPU reference, a quantized CPU path (Q3_K, Q4_K,
+ Q6_K, Q8_0, Q5_0, Q5_1, Q4_0, Q4_1), and an OpenCL backend for the
+ Intel Gen9.5 / generic OpenCL devices.
+ .
+ The OpenCL kernels are embedded in the binary; no kernels/ directory is
+ needed at runtime. Model files are not included, but the installed binary
+ can download them from Hugging Face with `ihengine download`.
+ .
+ The command-line help and manual are written in Spanish. Run `ihengine`
+ without arguments, `ihengine help <command>` or `man ihengine`.

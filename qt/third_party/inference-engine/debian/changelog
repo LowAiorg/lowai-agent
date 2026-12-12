@@ -1,0 +1,40 @@
+ihengine (0.11.0-1) focal; urgency=medium
+
+  * Flash Attention con softmax online y prefill troceado.
+  * KV f16/q8_0/q4_0, KV paginada con eviction (block table en CPU y OpenCL)
+    y KV consciente de SWA.
+  * Preflight de VRAM y --context auto (incluido el planificador del split).
+  * Pesos con mmap: carga CPU cuantizada y subida a GPU sin copia privada.
+  * Offload persistente por capas (--gpu-layers) en run, bench, chat y agent,
+    con soporte de MoE, Mamba-3 y LFM2 shortconv; CPU MoE completo.
+  * Kernels GPU Q5_K, F16 y BF16.
+  * Tests: 451/451 C++, 466/466 con SPM, 118/118 Python, gate 49/49.
+
+ -- intelHD IA <local@localhost>  Mon, 07 Dec 2026 18:00:00 +0100
+
+ihengine (0.10.0-1) focal; urgency=medium
+
+  * Comando `download` integrado en el binario para descargar GGUF desde
+    Hugging Face o una URL, con catálogo, reanudación y verificación SHA-256.
+  * Ayuda en español al invocar `ihengine` sin argumentos, ayuda por comando
+    (`ihengine help run`) y página de manual `man ihengine`.
+  * El comando download usa curl o wget del sistema; el paquete los recomienda.
+  * download --print-path y download --list --json para scripts; tests del
+    descargador con servidor HTTP local.
+  * Versión del motor y del paquete actualizadas a 0.10.0.
+
+ -- intelHD IA <local@localhost>  Mon, 07 Dec 2026 12:00:00 +0100
+
+ihengine (0.9.0-1) focal; urgency=medium
+
+  * Scheduler heterogéneo HET H0/H3 y soporte Qwen3-MoE.
+  * Línea base portable y procedencia de CPU.
+  * Rebuild del paquete Ubuntu desde el código actual.
+
+ -- intelHD IA <local@localhost>  Thu, 03 Dec 2026 21:30:00 +0100
+
+ihengine (0.8.0-1) focal; urgency=medium
+
+  * Local package build of the native intelHD engine.
+
+ -- intelHD IA <local@localhost>  Wed, 02 Dec 2026 16:00:00 +0100

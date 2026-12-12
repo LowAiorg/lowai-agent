@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>intelHD engine — Informe de estado · 05/12/2026</title>
+<style>
+  :root{
+    --ink:#0b1220;
+    --ink2:#1b2a41;
+    --muted:#5c6c84;
+    --line:#dde6f2;
+    --soft:#f4f7fc;
+    --blue:#0b5cff;
+    --blue2:#0a3fb8;
+    --cyan:#00a3a3;
+    --green:#0f9d58;
+    --green-bg:#e9f7ef;
+    --amber:#c26a00;
+    --amber-bg:#fff4e0;
+    --red:#c62828;
+    --red-bg:#fdecec;
+    --violet:#6d3ff2;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"DejaVu Sans","Liberation Sans",Arial,sans-serif;
+    color:var(--ink);
+    background:#eaf0f8;
+    font-size:9.6pt;
+    line-height:1.42;
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:26px 0 40px}
+  .sheet{background:#fff;border-radius:18px;box-shadow:0 18px 60px rgba(11,18,32,.16);overflow:hidden}
+  .pad{padding:14mm 15mm}
+  @media print{
+    body{background:#fff;font-size:9.2pt}
+    .wrap{max-width:none;padding:0}
+    .sheet{border-radius:0;box-shadow:none}
+    .pad{padding:0}
+    .page-break{break-before:page}
+    .avoid{break-inside:avoid}
+    a{color:inherit;text-decoration:none}
+  }
+  @page{size:A4;margin:12mm 12mm 11mm}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    position:relative;
+    padding:16mm 15mm 13mm;
+    color:#fff;
+    background:
+      radial-gradient(900px 380px at 88% -12%, rgba(0,195,255,.42), transparent 62%),
+      radial-gradient(680px 340px at -8% 108%, rgba(109,63,242,.36), transparent 60%),
+      linear-gradient(135deg,#08152e 0%,#0a2a62 48%,#0b4fd6 100%);
+    overflow:hidden;
+  }
+  .hero::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
+    background-size:28px 28px;
+    mask-image:linear-gradient(to bottom,rgba(0,0,0,.55),transparent 78%);
+  }
+  .brandline{display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative;z-index:1}
+  .brand{display:flex;align-items:center;gap:11px;font-weight:700;letter-spacing:.2px}
+  .logo{width:38px;height:38px;flex:0 0 auto}
+  .brand small{display:block;font-weight:400;opacity:.72;font-size:8.2pt;letter-spacing:.3px}
+  .version{
+    border:1px solid rgba(255,255,255,.3);
+    background:rgba(255,255,255,.1);
+    padding:5px 10px;border-radius:999px;font-size:8.2pt;white-space:nowrap;
+  }
+  h1{position:relative;z-index:1;font-size:28pt;line-height:1.06;margin:13mm 0 3mm;letter-spacing:-.6px;font-weight:700}
+  h1 span{color:#8fe3ff}
+  .lede{position:relative;z-index:1;max-width:640px;font-size:10.4pt;line-height:1.55;color:#dbe8ff;margin:0}
+  .meta{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:7px;margin-top:8mm}
+  .meta span{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);padding:4px 9px;border-radius:999px;font-size:8.1pt;color:#eef5ff}
+
+  /* ---------- KPI ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:-9mm;position:relative;z-index:2;padding:0 15mm}
+  .kpi{
+    background:#fff;border:1px solid var(--line);border-radius:13px;padding:10px 12px 9px;
+    box-shadow:0 8px 22px rgba(11,18,32,.07);
+  }
+  .kpi .n{font-size:19pt;font-weight:700;letter-spacing:-.5px;color:var(--blue);line-height:1}
+  .kpi .n small{font-size:8.5pt;color:var(--muted);font-weight:600;letter-spacing:0}
+  .kpi .l{font-size:7.9pt;color:var(--muted);margin-top:4px;line-height:1.3}
+  .kpi.green .n{color:var(--green)} .kpi.cyan .n{color:var(--cyan)} .kpi.violet .n{color:var(--violet)}
+
+  /* ---------- Sections ---------- */
+  section{padding:0 15mm}
+  .sec{margin-top:7.5mm}
+  .sechead{display:flex;align-items:center;gap:10px;margin-bottom:5mm;padding-bottom:3mm;border-bottom:1px solid var(--line);break-after:avoid}
+  .secnum{
+    width:23px;height:23px;border-radius:7px;display:grid;place-items:center;
+    background:#e9f0ff;color:var(--blue);font-weight:700;font-size:8.5pt;flex:0 0 auto;
+  }
+  .sechead h2{font-size:14.2pt;margin:0;letter-spacing:-.2px}
+  .sechead .tag{margin-left:auto;font-size:7.8pt;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 8px;white-space:nowrap}
+  h3{font-size:10.4pt;margin:0 0 2mm}
+  p{margin:0 0 2.4mm}
+  .muted{color:var(--muted)}
+  .small{font-size:8.1pt}
+  .callout{
+    background:linear-gradient(135deg,#f2f7ff,#eef4ff);border:1px solid #d6e4ff;border-left:4px solid var(--blue);
+    border-radius:11px;padding:8px 11px;margin:0 0 4mm;
+  }
+  .callout strong{color:var(--blue2)}
+
+  /* ---------- Timeline ---------- */
+  .timeline{display:grid;gap:7px}
+  .tl{
+    display:grid;grid-template-columns:21px 1fr auto;gap:9px;align-items:start;
+    border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:#fff;
+  }
+  .tl .dot{width:11px;height:11px;border-radius:50%;margin:3px 0 0 4px;background:var(--green);box-shadow:0 0 0 4px var(--green-bg)}
+  .tl.warn .dot{background:var(--amber);box-shadow:0 0 0 4px var(--amber-bg)}
+  .tl.exp .dot{background:var(--violet);box-shadow:0 0 0 4px #f0ebff}
+  .tl h4{font-size:9.3pt;margin:0 0 1px}
+  .tl p{font-size:8.2pt;color:var(--muted);margin:0}
+  .pill{font-size:7.5pt;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap;letter-spacing:.2px}
+  .pill.ok{background:var(--green-bg);color:#0b6b3b}
+  .pill.warn{background:var(--amber-bg);color:#8a4b00}
+  .pill.exp{background:#f0ebff;color:#4d27b8}
+
+  /* ---------- Tables ---------- */
+  table{width:100%;border-collapse:collapse;font-size:8.2pt;font-variant-numeric:tabular-nums;table-layout:fixed}
+  th{
+    text-align:left;font-size:7.1pt;letter-spacing:.15px;text-transform:uppercase;color:var(--muted);
+    background:var(--soft);border-bottom:1px solid var(--line);padding:5px 6px;font-weight:700;
+    white-space:nowrap;
+  }
+  td{padding:3.8px 6px;border-bottom:1px solid #edf2f8;vertical-align:middle}
+  td.num,th.num{text-align:right;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  tbody tr:nth-child(even){background:#fafcff}
+  .route{font-size:7.7pt;font-weight:700;padding:2px 6px;border-radius:5px;white-space:nowrap}
+  .gpu{background:#e8f1ff;color:#0846c9}
+  .cpu{background:#e9f8ef;color:#0b6b3b}
+  .mono{font-family:"DejaVu Sans Mono",monospace;font-size:8pt}
+  .oktxt{color:#0b6b3b;font-weight:700}
+  .warntxt{color:#8a4b00;font-weight:700}
+
+  /* ---------- Comparison chart ---------- */
+  .compare{display:grid;grid-template-columns:1fr;gap:11px;margin-top:3mm}
+  .chartcard{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff}
+  .chartcard h3{font-size:9.4pt;margin:0 0 1mm}
+  .legend{display:flex;gap:12px;font-size:7.4pt;color:var(--muted);margin:0 0 3mm}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+  .legend .me{background:var(--blue)} .legend .ref{background:#a8b6c9}
+  .crow{display:grid;grid-template-columns:88px 1fr;gap:8px;align-items:center;margin-bottom:3.5px}
+  .cname{font-size:7.8pt;font-weight:700;color:var(--ink2);line-height:1.15}
+  .bars{display:grid;gap:2.5px}
+  .barline{display:grid;grid-template-columns:1fr 32px;gap:6px;align-items:center}
+  .track{height:7.5px;background:#eef3fa;border-radius:99px;overflow:hidden}
+  .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#0b5cff,#45a3ff)}
+  .fill.ref{background:#a8b6c9}
+  .barline .v{font-size:7.2pt;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+  .compare .box{background:linear-gradient(180deg,#f8fbff,#fff)}
+  .compare .box p{font-size:8pt;line-height:1.4}
+  .mini td{padding:2.8px 6px;font-size:7.7pt}
+  .mini th{padding:4px 6px;font-size:6.9pt}
+  .caption{font-size:7.2pt;color:var(--muted);margin:1.5mm 0 0}
+  .gloss{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+  .gloss div{font-size:7.9pt;line-height:1.35}
+  .gloss b{color:var(--ink2)}
+  .crit{display:grid;gap:3px;margin:0;padding-left:15px}
+  .crit li{font-size:7.9pt;line-height:1.35}
+  pre{background:#0b1220;color:#dbe8ff;border-radius:10px;padding:8px 11px;font-size:7.2pt;line-height:1.5;overflow:hidden;margin:2mm 0 0;font-family:"DejaVu Sans Mono",monospace;white-space:pre-wrap}
+  pre b{color:#8fe3ff;font-weight:700}
+  pre span{color:#7f9cc4}
+
+  /* ---------- Impact cards ---------- */
+  .impacts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;break-inside:avoid}
+  .impact{border:1px solid var(--line);border-radius:11px;padding:8px 9px;background:linear-gradient(180deg,#fff,#fbfdff);break-inside:avoid}
+  .impact .big{font-size:16pt;font-weight:700;letter-spacing:-.5px;line-height:1;color:var(--blue)}
+  .impact .big.g{color:var(--green)} .impact .big.v{color:var(--violet)} .impact .big.a{color:var(--amber)}
+  .impact .t{font-size:8.2pt;font-weight:700;margin-top:4px}
+  .impact .s{font-size:7.7pt;color:var(--muted);margin-top:1px;line-height:1.3}
+
+  /* ---------- Chips ---------- */
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin:3mm 0 4mm}
+  .chip{font-size:7.9pt;border:1px solid var(--line);background:#fbfdff;border-radius:999px;padding:3px 8px;color:var(--ink2)}
+  .chip.ok{border-color:#c9e9d6;background:#f2fbf6}
+  .chip.no{border-color:#f1d5d5;background:#fff7f7;color:#8b2b2b}
+
+  /* ---------- Two columns ---------- */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+  .box h3{display:flex;align-items:center;gap:7px}
+  .box h3 .ico{width:19px;height:19px;border-radius:6px;display:grid;place-items:center;font-size:9pt;font-weight:700}
+  .box.limit h3 .ico{background:var(--amber-bg);color:var(--amber)}
+  .box.next h3 .ico{background:#e9f0ff;color:var(--blue)}
+  ul{margin:0;padding-left:15px}
+  li{margin:0 0 2.6px}
+  .box li{font-size:8.35pt}
+  .box li b{color:var(--ink2)}
+
+  /* ---------- Next steps ---------- */
+  .steps{display:grid;gap:5px}
+  .step{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 9px}
+  .step .s{font-weight:700;color:var(--blue);font-size:8.4pt}
+  .step .d{font-size:8.2pt}
+  .step .e{font-size:7.5pt;color:var(--muted);white-space:nowrap}
+
+  /* ---------- Footer ---------- */
+  footer{margin:12mm 15mm 0;border-top:1px solid var(--line);padding:6mm 0 0;display:flex;justify-content:space-between;gap:20px;color:var(--muted);font-size:7.6pt}
+  footer b{color:var(--ink2)}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:2mm;font-size:7.6pt;color:var(--muted)}
+  .legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px}
+  .legend .g{background:var(--green)} .legend .a{background:var(--amber)} .legend .v{background:var(--violet)}
+  .page-break{break-before:page}
+
+  /* Screen niceties */
+  @media screen{
+    .hero{border-radius:18px 18px 0 0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="sheet">
+
+  <!-- ================= HERO ================= -->
+  <header class="hero">
+    <div class="brandline">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <rect x="6" y="6" width="28" height="28" rx="6" stroke="#8fe3ff" stroke-width="2"/>
+          <rect x="12" y="12" width="16" height="16" rx="3" fill="#8fe3ff" fill-opacity=".18" stroke="#8fe3ff" stroke-width="1.4"/>
+          <path d="M20 3v6M20 31v6M3 20h6M31 20h6M9.5 9.5l4.2 4.2M26.3 26.3l4.2 4.2M30.5 9.5l-4.2 4.2M13.7 26.3l-4.2 4.2" stroke="#8fe3ff" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <div>intelHD engine<small>Motor de inferencia propio · Intel UHD 620</small></div>
+      </div>
+      <div class="version">v0.9.0 · Apache-2.0</div>
+    </div>
+
+    <h1>Informe de estado<br><span>diciembre 2026</span></h1>
+    <p class="lede">Un motor de inferencia en C++17 para Gen9.5 que ya ejecuta modelos densos, MoE,
+    híbridos y SSM sin Python en el camino crítico. La evidencia está cerrada para modelos pequeños y
+    medianos; el 8B funciona y valida, pero todavía no se declara producción.</p>
+
+    <div class="meta">
+      <span>05 / 12 / 2026</span>
+      <span>i5-8265U · 22 GiB</span>
+      <span>UHD 620 · 24 EU</span>
+      <span>NEO legacy1 24.35</span>
+      <span>commit e59d058</span>
+    </div>
+  </header>
+
+  <div style="background:#fff4e0;border-left:4px solid #c26a00;padding:10px 14px;margin:0 15mm;font-size:9pt;line-height:1.45;color:#5c3b00">
+    <b>Nota de vigencia (07/12/2026):</b> este informe es la foto del 05/12/2026 (motor 0.9.0).
+    La release publicada es <b>0.10.0</b>, con descargador integrado y <b>291/291</b> checks C++ en este host.
+    El estado canónico está en <span class="mono">docs/ESTADO_ACTUAL.md</span>.
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="n">248<small>/248</small></div><div class="l">tests en el host actual · hasta 263 con fixtures opcionales</div></div>
+    <div class="kpi green"><div class="n">11</div><div class="l">arquitecturas soportadas: densas, MoE, híbridas y SSM</div></div>
+    <div class="kpi cyan"><div class="n">106</div><div class="l">kernels OpenCL en 4.731 líneas de código C</div></div>
+    <div class="kpi"><div class="n">19,9k</div><div class="l">líneas de C++17 en 65 archivos fuente</div></div>
+    <div class="kpi violet"><div class="n">1 MB</div><div class="l">paquete <span class="mono">.deb</span> para Ubuntu 20.04+</div></div>
+    <div class="kpi green"><div class="n">0</div><div class="l">dependencias de Python en el camino crítico</div></div>
+  </div>
+
+  <div class="pad">
+
+    <div class="callout">
+      <strong>Resumen en una frase:</strong> el motor ya cubre GGUF, tokenizers, CPU float32,
+      CPU cuantizada y OpenCL Gen9.5 con gates reproducibles; en diciembre se cerraron Gemma 3,
+      LFM2.5 y Mamba-3, y el foco pasa a contexto largo, KV eficiente y a la campaña de 32 chunks del 8B.
+    </div>
+
+    <!-- ================= HITOS ================= -->
+    <section class="sec">
+      <div class="sechead">
+        <div class="secnum">01</div>
+        <h2>Hitos del motor</h2>
+        <div class="tag">M0–M6 · Motor 3 · optimizaciones H1–H4</div>
+      </div>
+
+      <div class="timeline">
+        <div class="tl">
+          <div class="dot"></div>
+          <div><h4>M0 · Contratos, GGUF y tokenizer</h4><p>Manifiesto v2/v3, tipos reales, SHA-256, plan de memoria y tokenizer 10/10 contra <span class="mono">llama-tokenize</span>.</p></div>
+          <span class="pill ok">COMPLETO</span>
+        </div>
+        <div class="tl">
+          <div class="dot"></div>
+          <div><h4>M1 · Referencia CPU y calidad</h4><p>Logits 19/19, PPL −0,569 % frente a <span class="mono">llama.cpp</span>, generación greedy idéntica y harness de matvec.</p></div>
+          <span class="pill ok">COMPLETO</span>
+        </div>
+        <div class="tl">
+          <div class="dot"></div>
+          <div><h4>M2 · Operadores OpenCL</h4><p>32/32 operadores en el 1B; gates por tipo real en modelos pequeños: 27/27, 37/37, 42/42, 43/43 y 55/55 según el GGUF.</p></div>
+          <span class="pill ok">COMPLETO</span>
+        </div>
+        <div class="tl">
+          <div class="dot"></div>
+          <div><h4>M3 · Modelo completo en la UHD 620</h4><p>Pesos Q4_K/Q6_K residentes en GPU, KV float32, logits 19/19 y PPL corta −2,65 %; greedy idéntico a CPU.</p></div>
+          <span class="pill ok">COMPLETO</span>
+        </div>
+        <div class="tl">
+          <div class="dot"></div>
+          <div><h4>M4 · Timeline y bench</h4><p>Timestamps <span class="mono">queued/submit/start/end</span>, dominios host/device separados y bench con ventana sostenida sin profiling.</p></div>
+          <span class="pill ok">COMPLETO</span>
+        </div>
+        <div class="tl">
+          <div class="dot"></div>
+          <div><h4>M5 · Q6_K tiled</h4><p>10 pares de confirmación: prefill <b>2,09 → 6,93 tok/s</b> (3,31× mediana), decode neutro. Ventana sostenida de 300 s.</p></div>
+          <span class="pill ok">COMPLETO</span>
+        </div>
+        <div class="tl warn">
+          <div class="dot"></div>
+          <div><h4>M6 · Llama 3.1 8B</h4><p>Prefill validado con NumPy 16/16 (max abs 2,2e-4), gate 17/17 con <span class="mono">--skip-bos</span>, PPL 8 chunks −2,23 % y 5/5 parejas térmicas con <b>2,53× prefill</b> y decode 0,997×. Falta la campaña de 32 chunks.</p></div>
+          <span class="pill warn">VALIDADO, NO PRODUCCIÓN</span>
+        </div>
+        <div class="tl">
+          <div class="dot"></div>
+          <div><h4>Motor 3 · modelos pequeños</h4><p>E3-1 a E3-6 cerrados: QKV/SwiGLU fusionados, RMSNorm workgroup, atención fusionada y pareado CPU/OpenCL con <b>+813,3 % prefill</b> y <b>+550,6 % decode</b> en SmolLM2.</p></div>
+          <span class="pill ok">CERRADO</span>
+        </div>
+        <div class="tl exp">
+          <div class="dot"></div>
+          <div><h4>Optimizaciones de decode H1–H4i</h4><p>H4i (tiles Q4_K+Q6_K vectorizados) y H4d/H4g (GEMV por subgrupo) adoptados. H1 (<span class="mono">--fuse-kv</span>) y H3 (<span class="mono">--gpu-greedy</span>) se descartaron con datos.</p></div>
+          <span class="pill exp">EN CURSO</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= RENDIMIENTO ================= -->
+    <section class="sec">
+      <div class="sechead">
+        <div class="secnum">02</div>
+        <h2>Rendimiento actual</h2>
+        <div class="tag">pp32/tg8 · UHD 620 · tok/s</div>
+      </div>
+
+      <p class="small muted">Medidas de referencia del host actual. Solo se promocionan campañas pareadas; los tok/s absolutos dependen del estado térmico y no se usan como promesa.</p>
+
+      <table class="avoid">
+        <colgroup><col style="width:27%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:37%"></colgroup>
+        <thead>
+          <tr><th>Modelo</th><th>Ruta</th><th class="num">Prefill</th><th class="num">Decode</th><th>Nota</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Gemma 3 270M Q4_K</td><td><span class="route gpu">OpenCL</span></td><td class="num"><b>156,1</b></td><td class="num"><b>20,6</b></td><td>CPU: 61,0 / 20,0</td></tr>
+          <tr><td>Gemma 3 1B Q4_K</td><td><span class="route gpu">OpenCL</span></td><td class="num"><b>28,7</b></td><td class="num"><b>3,5</b></td><td>CPU: 12,1 / 3,2</td></tr>
+          <tr><td>Gemma 3 4B Q4_K</td><td><span class="route gpu">OpenCL</span></td><td class="num"><b>4,6</b></td><td class="num">2,7</td><td>CPU: 2,9 / <b>2,7</b></td></tr>
+          <tr><td>LFM2.5 230M Q4_K</td><td><span class="route gpu">OpenCL</span></td><td class="num"><b>~122</b></td><td class="num"><b>~50</b></td><td>conv corta + atención alternadas</td></tr>
+          <tr><td>Mamba-3 MIMO 187M F32</td><td><span class="route cpu">CPU</span></td><td class="num">~16</td><td class="num">~13</td><td>OpenCL solo ≤64 tokens</td></tr>
+          <tr><td>SmolLM2 135M Q8_0</td><td><span class="route gpu">OpenCL</span></td><td class="num"><b>161,3</b></td><td class="num"><b>52,2</b></td><td>mediana n=6, tanda corta</td></tr>
+          <tr><td>Llama 3.2 1B Q4_K</td><td><span class="route gpu">OpenCL</span></td><td class="num">15,4</td><td class="num">13,4</td><td>mediana n=4, tanda corta</td></tr>
+          <tr><td>Qwen2.5 3B Q4_K</td><td><span class="route cpu">CPU cuant.</span></td><td class="num">13,0</td><td class="num"><b>8,1</b></td><td>K2200 OpenCL: 11,3 / 2,5</td></tr>
+          <tr><td>Qwen2.5 7B Q4_K</td><td><span class="route cpu">CPU cuant.</span></td><td class="num">5,8</td><td class="num">3,9</td><td>RSS 4,82 GB</td></tr>
+          <tr><td>Llama 3.1 8B Q4_K</td><td><span class="route cpu">CPU cuant.</span></td><td class="num">5,7</td><td class="num">3,6</td><td>RSS 5,09 GB</td></tr>
+        </tbody>
+      </table>
+
+      <div class="impacts" style="margin-top:6mm">
+        <div class="impact"><div class="big g">+813 %</div><div class="t">Prefill small · E3-6</div><div class="s">SmolLM2 CPU→OpenCL, 10 bloques pareados</div></div>
+        <div class="impact"><div class="big g">+551 %</div><div class="t">Decode small · E3-6</div><div class="s">3,51 → 22,85 tok/s, calidad pass</div></div>
+        <div class="impact"><div class="big">+93,5 %</div><div class="t">Prefill 1B · H4i</div><div class="s">12,98 → 25,12 tok/s con both-vec</div></div>
+        <div class="impact"><div class="big v">+67,7 %</div><div class="t">Decode 1B · H4d/H4g</div><div class="s">subgrupo de 8 lanes; 7,85 → 13,16 tok/s</div></div>
+        <div class="impact"><div class="big">+30,3 %</div><div class="t">Prefill 1B · H2</div><div class="s">last-logits; +19,4 % en SmolLM2</div></div>
+        <div class="impact"><div class="big a">−9,0 %</div><div class="t">TTFT 1B · last-row GEMV</div><div class="s">1,322 → 1,195 s de prefill corto</div></div>
+      </div>
+    </section>
+
+    <!-- ================= CALIDAD ================= -->
+    <section class="sec">
+      <div class="sechead">
+        <div class="secnum">03</div>
+        <h2>Calidad y gates</h2>
+        <div class="tag">PPL vs llama.cpp · gate ≤ +1 %</div>
+      </div>
+
+      <table class="avoid">
+        <colgroup><col style="width:25%"><col style="width:15%"><col style="width:15%"><col style="width:11%"><col style="width:34%"></colgroup>
+        <thead>
+          <tr><th>Modelo</th><th class="num">PPL motor</th><th class="num">PPL llama.cpp</th><th class="num">Delta</th><th>Estado</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Llama 3.2 1B · f32</td><td class="num">37,9172</td><td class="num">38,1341</td><td class="num oktxt">−0,57 %</td><td>pass · 2 chunks</td></tr>
+          <tr><td>Llama 3.1 8B · Q4_K</td><td class="num">4,97192</td><td class="num">5,0855</td><td class="num oktxt">−2,23 %</td><td>pass · 8 chunks; 32 pendiente</td></tr>
+          <tr><td>Qwen2.5 7B · Q4_K</td><td class="num">5,54337</td><td class="num">5,5620</td><td class="num oktxt">−0,335 %</td><td>pass · 8 chunks; 32 pendiente</td></tr>
+          <tr><td>Qwen2.5 3B · Q4_K</td><td class="num">—</td><td class="num">—</td><td class="num oktxt">−2,27 %</td><td>pass · 32 chunks</td></tr>
+          <tr><td>Gemma 3 270M · Q4_K</td><td class="num">124,764</td><td class="num">127,0338</td><td class="num oktxt">−1,79 %</td><td>pass · 32 chunks</td></tr>
+          <tr><td>Gemma 3 1B · Q4_K</td><td class="num">86,9782</td><td class="num">86,4521</td><td class="num oktxt">+0,61 %</td><td>pass · 32 chunks</td></tr>
+          <tr><td>Gemma 3 4B · Q4_K_M</td><td class="num">51,8236</td><td class="num">51,8889</td><td class="num oktxt">−0,13 %</td><td>pass · 32 chunks + 120 s</td></tr>
+          <tr><td>LFM2.5 230M · Q4_K</td><td class="num">101,557</td><td class="num">102,221</td><td class="num oktxt">−0,65 %</td><td>pass · 8 chunks; kernels 41/41</td></tr>
+          <tr><td>Mamba-3 MIMO 187M</td><td class="num">330,037</td><td class="num">330,030</td><td class="num oktxt">−0,002 %</td><td>pass · PPL 2048, referencia PyTorch</td></tr>
+          <tr><td>SmolLM3 3B · Q4_K</td><td class="num">8,70323</td><td class="num">8,7865</td><td class="num oktxt">−0,95 %</td><td>pass · 8 chunks</td></tr>
+          <tr><td>Granite 3.1 3B-A800M · MoE</td><td class="num">5,22636</td><td class="num">5,22635*</td><td class="num oktxt">≈ 0 %</td><td>fallback sin subgrupos; *histórico</td></tr>
+          <tr><td>Qwen2.5 7B · Q3_K</td><td class="num">13,9479</td><td class="num">13,9730</td><td class="num oktxt">−0,18 %</td><td>pass · 8 chunks; cabe en 4 GB</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout" style="margin-top:5mm;margin-bottom:0">
+        <strong>Lectura honesta:</strong> la PPL va por debajo de <span class="mono">llama.cpp</span> en casi todos los densos,
+        pero eso no equivale a soporte de producción. Los gates largos (32 chunks) solo están cerrados en Gemma 3 y Qwen 3B;
+        el 8B y el 7B siguen en 8 chunks y el 8B no tiene sensor de GPU.
+      </div>
+
+      <!-- ================= COMPARATIVA Y CONTEXTO ================= -->
+    <section class="sec">
+      <div class="sechead">
+        <div class="secnum">04</div>
+        <h2>Frente a llama.cpp y coste de contexto</h2>
+        <div class="tag">decode pp32/tg4 · memoria a 128k</div>
+      </div>
+
+      <div class="compare">
+        <div class="chartcard">
+          <h3>Decode en modelos pequeños · tok/s</h3>
+          <div class="legend"><span><i class="me"></i>ihengine</span><span><i class="ref"></i>llama.cpp OpenCL</span></div>
+
+          <div class="crow">
+            <div class="cname">Llama 3.2 1B</div>
+            <div class="bars">
+              <div class="barline"><div class="track"><div class="fill" style="width:20.9%"></div></div><span class="v">16,7</span></div>
+              <div class="barline"><div class="track"><div class="fill ref" style="width:8.0%"></div></div><span class="v">6,4</span></div>
+            </div>
+          </div>
+          <div class="crow">
+            <div class="cname">SmolLM2 135M</div>
+            <div class="bars">
+              <div class="barline"><div class="track"><div class="fill" style="width:91.3%"></div></div><span class="v">73,0</span></div>
+              <div class="barline"><div class="track"><div class="fill ref" style="width:53.8%"></div></div><span class="v">43,0</span></div>
+            </div>
+          </div>
+          <div class="crow">
+            <div class="cname">OLMoE 1B-7B</div>
+            <div class="bars">
+              <div class="barline"><div class="track"><div class="fill" style="width:13.9%"></div></div><span class="v">11,1</span></div>
+              <div class="barline"><div class="track"><div class="fill ref" style="width:9.9%"></div></div><span class="v">7,9</span></div>
+            </div>
+          </div>
+          <div class="crow">
+            <div class="cname">Granite 3.1 3B-A800M</div>
+            <div class="bars">
+              <div class="barline"><div class="track"><div class="fill" style="width:21.4%"></div></div><span class="v">17,1</span></div>
+              <div class="barline"><div class="track"><div class="fill ref" style="width:10.7%"></div></div><span class="v">8,5</span></div>
+            </div>
+          </div>
+          <p class="caption">Mismo GGUF y misma GPU (K2200 histórica, sin subgrupos). ihengine decodifica <b>1,4–2,6×</b> más rápido; el prefill queda entre 0,48× y 1,15×. En CPU 7B/8B, en cambio, el motor queda en <b>0,48–0,52× decode</b> y 0,10–0,15× prefill frente a <span class="mono">llama.cpp</span>.</p>
+        </div>
+      </div>
+
+      <div style="margin-top:3mm">
+        <h3 style="margin-bottom:1.5mm">¿Qué cuesta llevar el contexto a 128k?</h3>
+        <table class="avoid mini">
+          <colgroup><col style="width:30%"><col style="width:14%"><col style="width:18%"><col style="width:18%"><col style="width:20%"></colgroup>
+          <thead>
+            <tr><th>Modelo</th><th class="num">Pesos</th><th class="num">128k · f32</th><th class="num">128k · f16</th><th class="num">128k · q8</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Llama 3.1 8B</td><td class="num">4,9 GB</td><td class="num">39,3 GB</td><td class="num">22,1 GB</td><td class="num oktxt">13,5 GB</td></tr>
+            <tr><td>Gemma 3 4B</td><td class="num">2,5 GB</td><td class="num">39,0 GB</td><td class="num">19,8 GB</td><td class="num oktxt">11,1 GB</td></tr>
+            <tr><td>Qwen3-30B-A3B</td><td class="num">13,3 GB</td><td class="num">39,1 GB</td><td class="num">26,2 GB</td><td class="num oktxt">19,7 GB</td></tr>
+            <tr><td>Llama 3.2 1B</td><td class="num">0,8 GB</td><td class="num">9,4 GB</td><td class="num">5,1 GB</td><td class="num oktxt">2,9 GB</td></tr>
+          </tbody>
+        </table>
+        <p class="caption">Total: pesos + KV + logits con <span class="mono">last-logits</span>. En 22 GiB, el 8B a 128k exige KV q8.</p>
+      </div>
+    </section>
+
+    <!-- ================= LÍMITES + SIGUIENTE ================= -->
+    <section class="sec page-break">
+      <!-- ARQUITECTURAS -->
+      <div class="sec avoid" style="margin-top:0">
+        <div class="sechead" style="margin-bottom:4mm">
+          <div class="secnum">05</div>
+          <h2>Arquitecturas y tipos</h2>
+          <div class="tag">11 soportadas · 2 planificadas</div>
+        </div>
+        <div class="chips">
+          <span class="chip ok">llama</span><span class="chip ok">qwen2</span><span class="chip ok">qwen3</span>
+          <span class="chip ok">qwen3moe</span><span class="chip ok">smollm3</span><span class="chip ok">granitemoe</span>
+          <span class="chip ok">olmoe</span><span class="chip ok">mixtral</span><span class="chip ok">gemma3</span>
+          <span class="chip ok">lfm2</span><span class="chip ok">mamba3</span>
+          <span class="chip no">gemma4 · planificado</span><span class="chip no">qwen3.5 · planificado</span>
+        </div>
+        <p class="small muted" style="margin-bottom:2mm"><b>CPU cuantizada:</b> Q3_K, Q4_K, Q6_K, Q8_0, Q5_0, Q5_1, Q4_0 y Q4_1 con AVX2+FMA y OpenMP. <b>GPU:</b> los mismos tipos más Q3_K; F16/BF16/Q5_K solo en CPU/parse y Q2_K requiere subgrupos de 8 lanes.</p>
+        <p class="small muted" style="margin-bottom:0"><b>Tokenizers:</b> gpt2, llama3, smollm, qwen2, lfm2, refact/olmo y SPM. <b>Chat:</b> chatml, llama3, granite, olmo y gemma3; tools en chatml/llama3.</p>
+      </div>
+
+      <div class="sechead" style="margin-top:7mm">
+        <div class="secnum">06</div>
+        <h2>Límites, riesgos y siguiente foco</h2>
+        <div class="tag">sin promesas que la evidencia no sostenga</div>
+      </div>
+
+      <div class="cols">
+        <div class="box limit">
+          <h3><span class="ico">!</span>Lo que todavía frena</h3>
+          <ul>
+            <li><b>8B sin producción:</b> 5 parejas de 180 s a pp8/tg2, no 32 chunks; no hay sensor de GPU.</li>
+            <li><b>CPU 7B/8B:</b> 0,48–0,52× decode y 0,10–0,15× prefill frente a <span class="mono">llama.cpp</span> a pp128/tg128.</li>
+            <li><b>KV en f32:</b> f16/q8/q4 están diseñados pero no implementados; bloquean 32k/128k en 8B/4B.</li>
+            <li><b>Sin last-logits en CPU:</b> un prompt de 32k reserva <span class="mono">contexto × vocab × 4 B</span>.</li>
+            <li><b>Sin Flash Attention:</b> la atención materializa scores O(n²); la fusión actual vale hasta 128 tokens.</li>
+            <li><b>Sin mmap, offload ni backend auto;</b> el contexto por defecto es 512 y no hay preflight de memoria.</li>
+            <li><b>Mamba-3 OpenCL:</b> solo ≤64 tokens; prefill 2048 tarda ~132 s frente a ~40 s de PyTorch.</li>
+            <li><b>NEO:</b> el último runtime para Gen9.5 es legacy1 24.35; la rama mainline 26.x ya no soporta Gen9.</li>
+          </ul>
+        </div>
+
+        <div class="box next">
+          <h3><span class="ico">→</span>Orden recomendado</h3>
+          <div class="steps">
+            <div class="step"><span class="s">S1</span><span class="d">KV f16 + last-logits en CPU</span><span class="e">8B/4B a 32k</span></div>
+            <div class="step"><span class="s">S2</span><span class="d">Context auto + defaults de carga</span><span class="e">sin cálculo manual</span></div>
+            <div class="step"><span class="s">S3</span><span class="d">Flash Attention + KV consciente de SWA</span><span class="e">32k/128k viables</span></div>
+            <div class="step"><span class="s">S4</span><span class="d">KV paginada + preflight de VRAM</span><span class="e">128k y modelos grandes</span></div>
+            <div class="step"><span class="s">S5</span><span class="d">mmap + offload por capas</span><span class="e">12B/27B</span></div>
+            <div class="step"><span class="s">S6</span><span class="d">Gemma 4</span><span class="e">siguiente arquitectura</span></div>
+            <div class="step"><span class="s">S7</span><span class="d">Qwen3.5 híbrido SSM/atención</span><span class="e">estado recurrente</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout" style="margin-top:6mm;margin-bottom:0">
+        <strong>Campañas inmediatas:</strong> cerrar 32 chunks del 8B; confirmar sostenido del Qwen2.5-7B;
+        implementar el scan SSM en OpenCL para Mamba-3; tiles parciales Q6_K/Q8_0 que no desperdicien 8 carriles;
+        y repetir KF-001 (XanMod, +36,6 % decode CPU) en el host UHD 620 actual.
+      </div>
+
+      <div class="cols" style="margin-top:6mm">
+        <div class="box">
+          <h3><span class="ico" style="background:#e9f0ff;color:var(--blue)">✓</span>Fortalezas</h3>
+          <ul>
+            <li>Evidencia determinista: JSON, hashes, procedencia y errores tipados.</li>
+            <li>Un solo binario: CPU f32, CPU cuantizada y OpenCL; sin Python crítico.</li>
+            <li>Paquete portable de ~1 MB para Ubuntu 20.04/22.04/24.04.</li>
+            <li>Modelos pequeños y MoE con velocidad competitiva frente a <span class="mono">llama.cpp</span> OpenCL.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3><span class="ico" style="background:var(--amber-bg);color:var(--amber)">△</span>Deuda documental</h3>
+          <ul>
+            <li>El README aún dice 241 tests; el estado canónico ya reporta 248–263.</li>
+            <li><span class="mono">pyproject.toml</span> va en 0.1.0 y el motor en 0.9.0.</li>
+            <li>Algunas ventanas sostenidas no registran temperatura de CPU/GPU.</li>
+            <li>Los builds de ihlab siguen en 0.8.0 y <span class="mono">publishable: false</span> por árbol dirty.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="cols" style="margin-top:6mm">
+        <div class="box">
+          <h3><span class="ico" style="background:#f0ebff;color:var(--violet)">i</span>Glosario para el grupo</h3>
+          <div class="gloss">
+            <div><b>PPL</b> · perplejidad; menor es mejor. Gate ≤ +1 % vs <span class="mono">llama.cpp</span>.</div>
+            <div><b>Prefill</b> · procesa el prompt en paralelo; define el TTFT.</div>
+            <div><b>Decode</b> · genera token a token; define los tok/s de salida.</div>
+            <div><b>KV</b> · caché de claves/valores; crece con el contexto.</div>
+            <div><b>MoE</b> · mezcla de expertos; activa solo el top-k por token.</div>
+            <div><b>Pareado</b> · A/B en el mismo host y orden alternado; se reporta el ratio.</div>
+            <div><b>M0–M6</b> · hitos del SDD: de contratos y tokenizer al 8B.</div>
+            <div><b>Tokenizer</b> · texto → IDs; gate 10/10 contra <span class="mono">llama-tokenize</span>.</div>
+          </div>
+        </div>
+        <div class="box">
+          <h3><span class="ico" style="background:#e9f0ff;color:var(--blue)">✓</span>Criterios de aceptación</h3>
+          <ul class="crit">
+            <li><b>Calidad:</b> PPL ≤ +1 % y 32 chunks para promocionar.</li>
+            <li><b>Rendimiento:</b> ≥10 pares, 120 s sostenidos, sin regresión &gt;3 %.</li>
+            <li><b>Memoria:</b> sin OOM; <span class="mono">plan</span> coincide con lo real.</li>
+            <li><b>Backend:</b> el efectivo se registra; un fallback silencioso invalida.</li>
+            <li><b>Errores:</b> <span class="mono">unsupported</span> explícito, nunca conversión silenciosa.</li>
+            <li><b>Evidencia:</b> comando, hash, runtime, contexto, KV, hilos y temperatura.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="box" style="margin-top:5mm">
+        <h3><span class="ico" style="background:#0b1220;color:#8fe3ff">›</span>Cómo reproducir</h3>
+        <pre><b>ihengine</b> version
+<b>ihengine</b> gpu
+<b>ihengine</b> validate --model MODELO.gguf
+<b>ihengine</b> kernels  --model MODELO.gguf
+<b>ihengine</b> bench    --model MODELO.gguf --backend opencl_gen9 \
+                  --pp 32 --tg 8 --repeat 3
+<b>ihengine</b> perplexity --model MODELO.gguf --context 128 --chunks 32
+<b>./build-release/ihengine_tests</b>        <span># 248/248 en este host</span></pre>
+        <p class="caption">Comandos contra un GGUF local. Sustituir <span class="mono">MODELO.gguf</span> por la ruta real.</p>
+      </div>
+    </section>
+      <div>
+        <b>Fuentes:</b> README del motor, <span class="mono">docs/ESTADO_ACTUAL.md</span>,
+        <span class="mono">pendientes.md</span>, <span class="mono">MODEL_COMPATIBILITY.md</span> y
+        evidencias de <span class="mono">workspace/diagnoses/</span> (2026-12-04).<br>
+        Datos del host: <span class="mono">ihengine gpu</span> y <span class="mono">ihengine_tests</span> (248/248).
+      </div>
+      <div style="text-align:right;white-space:nowrap">
+        <b>intelHD engine</b><br>v0.9.0 · Apache-2.0<br>05 / 12 / 2026
+      </div>
+    </footer>
+
+  </div><!-- /pad -->
+</div><!-- /sheet -->
+</div><!-- /wrap -->
+</body>
+</html>

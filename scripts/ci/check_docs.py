@@ -26,6 +26,7 @@ except ImportError:  # pragma: no cover - reported as a lighter structural check
 
 REQUIRED = [
     "docs/SDD-MAESTRO.md",
+    "docs/SDD-OPENCL-MOE-7B.md",
     "LICENSE",
     "Cargo.toml",
     "Cargo.lock",
@@ -38,6 +39,11 @@ REQUIRED = [
     "src/main.rs",
     "memvid-agent-core/Cargo.toml",
     "memvid-agent-core/config.example.json",
+    "qt/third_party/inference-engine/CMakeLists.txt",
+    "qt/third_party/inference-engine/LICENSE",
+    "qt/third_party/inference-engine/ORIGIN",
+    "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl",
+    "qt/tests/inference_engine_smoke.py",
     "scripts/ci/check_sdd.py",
     "scripts/ci/check_deb_sdd.py",
     "scripts/ci/record_julia_evidence.py",
@@ -47,7 +53,7 @@ REQUIRED = [
     "scripts/export-context.sh",
 ]
 
-DOC_FILES = ["docs/SDD-MAESTRO.md"]
+DOC_FILES = ["docs/SDD-MAESTRO.md", "docs/SDD-OPENCL-MOE-7B.md"]
 
 WORKFLOWS = {
     ".github/workflows/ci.yml": [
@@ -75,6 +81,7 @@ PACKAGING_SCRIPTS = [
     "crear-deb.sh",
     "descargar-modelo.sh",
     "iniciar.sh",
+    "instalar-qt-inference-engine.sh",
     "instalar.sh",
     "preparar-voz.sh",
     "scripts/export-context.sh",
@@ -116,7 +123,8 @@ def check_links(root: Path) -> None:
             target = match.group(1).strip()
             if target.startswith("<") and target.endswith(">"):
                 target = target[1:-1]
-            target = target.split()[0]
+            else:
+                target = target.split()[0]
             if (
                 not target
                 or target.startswith(("http://", "https://", "mailto:", "#"))

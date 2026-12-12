@@ -1,11 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
-// Adaptador sin Qt entre JULIA y el motor de inferencia intelHD. Mantiene el
+// Adaptador sin Qt entre JULIA y el motor inference-engine. Mantiene el
 // modelo cargado, la caché de prefijo del chat y la selección CPU/OpenCL.
 namespace julia_ih {
 
@@ -33,6 +34,7 @@ struct GenerationOutput {
     bool ok = false;
     std::string text;
     std::string error;
+    int64_t cachedTokens = 0;
     int64_t promptTokens = 0;
     int64_t generatedTokens = 0;
     double prefillSeconds = 0.0;
@@ -51,7 +53,8 @@ public:
     bool load();
     const std::string &error() const;
     bool generateChat(const std::string &text, const std::vector<HistoryEntry> &history,
-                      const std::string &knowledgeContext, GenerationOutput *output);
+                      const std::string &knowledgeContext, GenerationOutput *output,
+                      std::function<void(const std::string &)> delta = {});
     bool generatePlan(const std::string &system, const std::string &text,
                       GenerationOutput *output);
     bool generateCode(const std::string &text, GenerationOutput *output);

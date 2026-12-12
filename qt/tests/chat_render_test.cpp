@@ -12,6 +12,7 @@
 class ChatRenderTest : public QObject {
     Q_OBJECT
 private slots:
+    void selectsBundledEngineByDefault();
     void rendersPersistedImageAndCode();
     void togglesPersistedThinking();
 #ifdef JULIA_UI_MV2
@@ -19,8 +20,40 @@ private slots:
 #endif
     void rejectedModelProposalDoesNotWrite();
     void composerHandlesEnterAndShiftEnter();
+    void displaysRecallMetrics();
     void indexesSelectedProjectFromChat();
 };
+
+void ChatRenderTest::selectsBundledEngineByDefault() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
+    qputenv("JULIA_HOME", directory.path().toUtf8());
+    qunsetenv("JULIA_CPP_MODEL");
+    qunsetenv("JULIA_BACKEND");
+    qunsetenv("JULIA_ENGINE");
+
+    auto checkEngine = [](const QString &expected) {
+        ChatWindow window;
+        auto *menu = window.findChild<QMenu *>("inference-engine-menu");
+        QVERIFY(menu);
+        QCOMPARE(menu->actions().size(), 2);
+        QStringList selected;
+        for (auto *action : menu->actions())
+            if (action->isChecked()) selected.append(action->data().toString());
+        QCOMPARE(selected, QStringList{expected});
+        // Missing weights must leave the user able to choose another engine.
+        QTRY_VERIFY_WITH_TIMEOUT(menu->isEnabled(), 5000);
+    };
+    checkEngine("inference-engine");
+    QSettings saved(directory.filePath("settings.ini"), QSettings::IniFormat);
+    saved.setValue("engine/implementation", "llama.cpp");
+    saved.sync();
+    checkEngine("llama.cpp");
+    qputenv("JULIA_ENGINE", "inference-engine");
+    checkEngine("inference-engine");
+    qunsetenv("JULIA_ENGINE");
+}
 
 void ChatRenderTest::rendersPersistedImageAndCode() {
     QTemporaryDir directory;
@@ -145,6 +178,40 @@ void ChatRenderTest::indexesSelectedProjectFromChat() {
     QTRY_VERIFY(index->isEnabled());
     index->trigger();
     QTRY_VERIFY(window.findChild<QTextBrowser *>()->toPlainText().contains("Indexación terminada"));
+}
+
+void ChatRenderTest::displaysRecallMetrics() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QFile script(directory.filePath("engine"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+echo '{"type":"ready"}'
+while read -r line; do
+    case "$line" in
+      *'"action":"chat"'*)
+        echo '{"type":"delta","text":"Tu gato se llama Luna."}'
+        echo '{"type":"answer","text":"Tu gato se llama Luna.","source":"conversation_memory","generated_tokens":0}'
+        ;;
+      *quit*) break ;;
+    esac
+done
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    qputenv("JULIA_QT_HOME", directory.filePath("data").toUtf8());
+    qputenv("JULIA_BACKEND", script.fileName().toUtf8());
+    ChatWindow window;
+    auto *input = window.findChild<QPlainTextEdit *>();
+    auto *send = window.findChild<QPushButton *>("send");
+    auto *metrics = window.findChild<QLabel *>("metrics");
+    QVERIFY(input && send && metrics);
+    input->setPlainText("¿Cómo se llama mi gato?");
+    QTRY_VERIFY(send->isEnabled());
+    send->click();
+    QTRY_VERIFY(metrics->text().contains("0 tokens generados"));
+    QVERIFY(metrics->text().contains("primera respuesta"));
+    QVERIFY(window.findChild<QTextBrowser *>()->toPlainText().contains("Luna"));
 }
 
 void ChatRenderTest::composerHandlesEnterAndShiftEnter() {

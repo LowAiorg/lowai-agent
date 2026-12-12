@@ -8,24 +8,59 @@ El directorio [qt](../qt) contiene la interfaz, el protocolo, las pruebas y el m
 
 ## Compilación y primer arranque
 
-Requisitos para la compilación CPU incluida: Qt 6.4 o posterior con Core, Widgets, Network y Test, Zstandard, CMake, un compilador C/C++ y sus herramientas de compilación. En Debian o Ubuntu, los paquetes base son `qt6-base-dev libzstd-dev cmake build-essential`. La compilación intelHD requiere además las dependencias de su propio proyecto y un dispositivo compatible para OpenCL Gen9.
+Julia compila [inference-engine](../qt/third_party/inference-engine) desde este
+repositorio. El árbol incluye código C++17, kernels OpenCL, pruebas, [licencia
+Apache 2.0](../qt/third_party/inference-engine/LICENSE) y [procedencia](../qt/third_party/inference-engine/ORIGIN).
+El ejecutable `julia-inference-engine` es obligatorio y Qt lo selecciona en el
+primer arranque. Los pesos GGUF se proporcionan por separado.
+
+En Debian o Ubuntu con Qt 6.4 o posterior se puede compilar y probar así.
 
 ```bash
+sudo apt install build-essential cmake qt6-base-dev libzstd-dev libicu-dev ocl-icd-opencl-dev python3
+cmake -S qt -B .build/qt-sdd -DCMAKE_BUILD_TYPE=Release
+cmake --build .build/qt-sdd --parallel 4
+ctest --test-dir .build/qt-sdd --output-on-failure
 ./iniciar.sh
-# Forzar la variante llama.cpp incluida, incluso si existe el proyecto intelHD vecino
-JULIA_IH_ENGINE_DIR= ./iniciar.sh
-# Elegir un árbol intelHD explícito y un GGUF local
-JULIA_IH_ENGINE_DIR="/ruta/intelhd-ia/inference engine" \
-JULIA_CPP_MODEL="/ruta/modelo.gguf" ./iniciar.sh
 ```
 
-El lanzador detecta `../intelhd-ia/inference engine` como árbol vecino. Si no está disponible, utiliza el llama.cpp incluido. Para otras rutas, usa `JULIA_IH_ENGINE_DIR` en la configuración de CMake o en el lanzador. Para instalar una copia del build completo, ejecuta `cmake --install <build> --prefix <destino>`. [instalar.sh](../instalar.sh) registra el lanzador del árbol de trabajo y [instalar-qt-intelhd.sh](../instalar-qt-intelhd.sh) instala la variante intelHD en el perfil local.
+El objetivo `julia-qt` construye los dos motores y sus utilidades. Para instalar
+en el perfil de usuario se puede ejecutar [instalar-qt-inference-engine.sh](../instalar-qt-inference-engine.sh).
+El programa independiente `ihengine` se compila bajo demanda y queda fuera de
+la instalación de Julia.
+
+Qt inicia el motor en CPU por defecto. El menú **Motor** permite cambiar a
+`llama.cpp`, que dispone de su propio ejecutable `julia-engine-cpp`. Para elegir
+de forma explícita al iniciar se usa `JULIA_ENGINE=inference-engine` o
+`JULIA_ENGINE=llama.cpp`. `JULIA_CPP_MODEL` acepta la ruta absoluta a un GGUF.
+
+Con `JULIA_INFERENCE_BACKEND` se elige `cpu`, `auto` u `opencl_gen9`.
+OpenCL requiere las cabeceras y el cargador al compilar y un controlador
+compatible en ejecución. CI exige OpenCL mediante `-DCMAKE_REQUIRE_FIND_PACKAGE_OpenCL=ON`.
+En equipos sin el SDK se conserva CPU. Se puede verificar esta variante en
+un directorio de compilación nuevo con `-DCMAKE_DISABLE_FIND_PACKAGE_OpenCL=ON`.
+
+```bash
+JULIA_INFERENCE_BACKEND=opencl_gen9 JULIA_INFERENCE_DEVICE=UHD JULIA_CPP_MODEL=/ruta/modelo.gguf ./iniciar.sh
+python3 qt/tests/inference_engine_smoke.py .build/qt-sdd/engine/julia-inference-engine
+```
+
+La prueba `inference-engine-chat` genera un GGUF temporal y comprueba dos
+respuestas y sus fragmentos en CPU. Para probar una GPU compatible se añade
+`--backend opencl_gen9` al comando de Python. `ihengine_unit` ejecuta las pruebas
+internas del motor. `IH_TEST_MODEL_DIR` permite aportar modelos opcionales.
+El [SDD de OpenCL y MoE](SDD-OPENCL-MOE-7B.md) describe los experimentos de
+rendimiento pendientes.
+
+Los [turnos del 9 de diciembre](evidencias/latencia-opencl-2026-12-09.jsonl)
+y su [resumen](evidencias/latencia-opencl-2026-12-09-resumen.json) documentan
+el funcionamiento anterior de LFM2.5-230M en la UHD 620.
 
 Al iniciar sin modelo, abre **Motor → Modelos**. Puedes elegir **Abrir GGUF** para un archivo local o descargar uno del catálogo y pulsar **Verificar y usar**. Las descargas del catálogo se verifican con SHA-256 antes de la activación. Los pesos se distribuyen por separado, con las licencias de sus repositorios originales.
 
 ## Paquete Debian
 
-El flujo de publicación compila Julia Qt con el motor C++ llama.cpp para CPU. El paquete `julia-qt` registra el lanzador **Julia** e instala el motor, el descargador, el inspector MV2 y el SDD. CPack calcula las dependencias de las bibliotecas enlazadas. El paquete conserva el nombre distinto de `julia-voz` para permitir consultar los datos antiguos desde ambas aplicaciones.
+El flujo de publicación compila Julia Qt con inference-engine para CPU y OpenCL y con llama.cpp para compatibilidad. El paquete `julia-qt` registra el lanzador **Julia** e instala ambos motores, el descargador, el inspector MV2 y el SDD. CPack calcula las dependencias de las bibliotecas enlazadas. El paquete conserva el nombre distinto de `julia-voz` para permitir consultar los datos antiguos desde ambas aplicaciones.
 
 ```bash
 cmake -S qt -B .build/qt-package -DCMAKE_BUILD_TYPE=Release -DJULIA_ENABLE_DEB=ON
@@ -34,7 +69,7 @@ cpack --config .build/qt-package/CPackConfig.cmake -B dist/qt-deb
 scripts/ci/check-qt-deb.sh dist/qt-deb/julia-qt_*.deb
 ```
 
-La comprobación extrae el paquete a un directorio temporal, consulta el catálogo y arranca Qt sin pantalla. Para instalar el resultado en el sistema, usa `sudo apt install ./dist/qt-deb/julia-qt_<versión>_<arquitectura>.deb`. `crear-deb.sh` conserva la receta histórica de `julia-voz`.
+La comprobación extrae el paquete a un directorio temporal, consulta el catálogo, genera dos respuestas con el motor instalado y arranca Qt sin pantalla. Para instalar el resultado en el sistema, usa `sudo apt install ./dist/qt-deb/julia-qt_<versión>_<arquitectura>.deb`. `crear-deb.sh` conserva la receta histórica de `julia-voz`.
 
 ## Interfaz
 
@@ -64,16 +99,16 @@ El botón **Dictar** capta audio local mediante PulseAudio o PipeWire con compat
 ## Motor de inferencia
 
 ```text
-julia-qt → QProcess → julia-engine-cpp → intelHD o llama.cpp
-                     ↘ catálogo, índice documental y lectura de conocimiento
+julia-qt → QProcess → julia-inference-engine → ihengine_core (CPU, OpenCL)
+                    ↘ julia-engine-cpp → llama.cpp
 julia-qt → julia-model-download → catálogo fijado por revisión y SHA-256
 ```
 
 Las dos variantes implementan el mismo protocolo JSON Lines por entrada y salida estándar. Cada binario integra un motor. Qt mantiene el bucle de interfaz separado y permite reiniciar o cambiar el modelo mediante el ciclo de vida del proceso. Hay una petición activa y se puede encolar un mensaje mientras carga el modelo.
 
-- **intelHD.** `qt/engine/ih_session.cpp` conecta el lector GGUF, tokenizer, plantilla, generación y caché del motor externo. `JULIA_IH_BACKEND` permite `cpu`, `opencl_gen9` o `auto`. `JULIA_IH_DEVICE` permite indicar dispositivo. El planificador aplica una gramática JSON Schema.
+- **inference-engine.** `qt/engine/ih_session.cpp` conecta el lector GGUF, tokenizer, plantilla, generación y caché del motor integrado. `JULIA_INFERENCE_BACKEND` permite `cpu`, `opencl_gen9` o `auto`. `JULIA_INFERENCE_DEVICE` permite indicar dispositivo. El planificador aplica una gramática JSON Schema.
 - **llama.cpp.** `qt/engine/main.cpp` integra la dependencia incluida. CPU portátil por defecto. CUDA se habilita con `-DJULIA_CPP_CUDA=ON` en un entorno con su toolkit y se solicitan capas mediante `JULIA_N_GPU_LAYERS`. La respuesta del planificador se valida en Qt.
-- **Protocolo.** Solicitudes `chat`, `plan`, `code`, `title`, `project`, `catalog` y `quit`. Eventos `ready`, `status`, `answer`, `plan`, `title`, `done`, `catalog` y `error`. Las respuestas de generación incluyen `generated_tokens` y `generation_seconds`. Las solicitudes de planificación y titulación conservan su identificador.
+- **Protocolo.** Solicitudes `chat`, `plan`, `code`, `title`, `project`, `catalog` y `quit`. Eventos `ready`, `status`, `delta`, `answer`, `plan`, `title`, `done`, `catalog` y `error`. Las respuestas de generación incluyen `generated_tokens` y `generation_seconds`. Las solicitudes de planificación y titulación conservan su identificador.
 
 `JULIA_CPP_CONTEXT`, `JULIA_CPP_MAX_TOKENS`, `ATEN_THREADS` y `ATEN_N_BATCH` ajustan el contexto, el presupuesto, los hilos y el tamaño de lote. El cargador lee los campos compatibles de `JULIA_HOME/config.json`; `JULIA_CPP_MODEL` permite iniciar con un GGUF explícito. `JULIA_QT_HOME` aísla conversaciones, ajustes e índice de la interfaz. Por compatibilidad, la ubicación predeterminada de Qt mantiene el nombre `julia-qt-preview`.
 

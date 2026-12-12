@@ -1,0 +1,11 @@
+Source: the local intelhd-ia checkout, inference engine/
+Revision: 61a1f355bb49fc3fb66fd9319b0793e9b10e405f
+Generated builds and model weights are excluded.
+The Apache-2.0 license is copied from the upstream repository root.
+
+Julia builds this source tree directly with CMake. The embedding uses a
+private build directory for generated headers, shares BUILD_TESTING with
+Julia and leaves CLI installation to standalone builds. The standalone
+documentation describes the original project and its optional model data.
+Julia's test integration uses isolated temporary GGUF fixtures and
+IH_TEST_MODEL_DIR for optional external test models.

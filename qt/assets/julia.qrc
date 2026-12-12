@@ -6,5 +6,8 @@
     <file alias="models">Julia señalando izquierda.jpeg</file>
     <file alias="working">Julia sonriendo sentada en un escritorio.jpeg</file>
     <file alias="ready">Julia sonriendo.jpeg</file>
+    <file alias="reply">Julia respondiendo.png</file>
+    <file alias="avatar">julia-avatar.png</file>
+    <file alias="avatar-thinking">julia-avatar-thinking.png</file>
   </qresource>
 </RCC>

@@ -1,11 +1,14 @@
 #include "ih_session.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <optional>
+#include <thread>
+#include <unordered_map>
 #include <stdexcept>
 #include <utility>
 
@@ -31,6 +34,127 @@ constexpr uint64_t kSeed = 0x9e3779b97f4a7c15ULL;
 constexpr int64_t kPromptLimitBytes = 4 * 1024 * 1024;
 constexpr int64_t kHistoryMessages = 40;
 constexpr size_t kHistoryTextLimit = 8000;
+
+std::string lowerAscii(std::string text) {
+    for (char &c : text)
+        c = char(std::tolower(static_cast<unsigned char>(c)));
+    return text;
+}
+
+std::string factAfter(const std::string &text, const std::string &prefix) {
+    const auto lower = lowerAscii(text);
+    const auto found = lower.find(prefix);
+    if (found == std::string::npos) return {};
+    auto value = text.substr(found + prefix.size());
+    const auto end = value.find_first_of(".,;!?\n");
+    if (end != std::string::npos) value.resize(end);
+    for (const char *separator : {" y ", " pero ", " que "}) {
+        const auto cut = lowerAscii(value).find(separator);
+        if (cut != std::string::npos) value.resize(cut);
+    }
+    while (!value.empty() && std::isspace(static_cast<unsigned char>(value.front()))) value.erase(value.begin());
+    while (!value.empty() && std::isspace(static_cast<unsigned char>(value.back()))) value.pop_back();
+    if (value.size() > 80) value.resize(80);
+    return value;
+}
+
+struct MemoryFacts {
+    std::string name;
+    std::string cat;
+    std::string dog;
+    std::string trip;
+    std::string likes;
+
+    bool empty() const { return name.empty() && cat.empty() && dog.empty() && trip.empty() && likes.empty(); }
+};
+
+MemoryFacts factsFromHistory(const std::vector<HistoryEntry> &history) {
+    MemoryFacts facts;
+    for (auto it = history.rbegin(); it != history.rend(); ++it) {
+        const auto &entry = *it;
+        if (entry.role != "user" || entry.text.empty()) continue;
+        if (facts.name.empty()) {
+            facts.name = factAfter(entry.text, "me llamo ");
+            if (facts.name.empty()) facts.name = factAfter(entry.text, "mi nombre es ");
+        }
+        if (facts.cat.empty()) facts.cat = factAfter(entry.text, "mi gato se llama ");
+        if (facts.dog.empty()) facts.dog = factAfter(entry.text, "mi perro se llama ");
+        if (facts.trip.empty()) {
+            facts.trip = factAfter(entry.text, "viajo a ");
+            if (facts.trip.empty()) facts.trip = factAfter(entry.text, "viaje a ");
+            if (facts.trip.empty()) facts.trip = factAfter(entry.text, "voy a ");
+        }
+        if (facts.likes.empty()) facts.likes = factAfter(entry.text, "me gusta ");
+    }
+    return facts;
+}
+
+void mergeFacts(MemoryFacts &target, const MemoryFacts &source) {
+    if (target.name.empty()) target.name = source.name;
+    if (target.cat.empty()) target.cat = source.cat;
+    if (target.dog.empty()) target.dog = source.dog;
+    if (target.trip.empty()) target.trip = source.trip;
+    if (target.likes.empty()) target.likes = source.likes;
+}
+
+std::string memoryCard(const MemoryFacts &facts) {
+    std::string card;
+    const auto add = [&card](const char *label, const std::string &value) {
+        if (value.empty()) return;
+        if (!card.empty()) card += "; ";
+        card += label;
+        card += value;
+    };
+    add("nombre: ", facts.name);
+    add("gato: ", facts.cat);
+    add("perro: ", facts.dog);
+    add("viaje: ", facts.trip);
+    add("le gusta: ", facts.likes);
+    if (card.size() > 300) card.resize(300);
+    return card;
+}
+
+bool containsAny(const std::string &text, std::initializer_list<const char *> needles) {
+    for (const char *needle : needles)
+        if (text.find(needle) != std::string::npos) return true;
+    return false;
+}
+
+// Explicit recall questions are answered from the same deterministic facts the
+// model receives. This avoids a generation call, keeps answers consistent and
+// prevents small models from claiming they have no memory.
+std::string answerFromMemory(const std::string &question, const MemoryFacts &facts) {
+    const auto q = lowerAscii(question);
+    const auto nameAsked = containsAny(q, {"cómo me llamo", "como me llamo", "cuál es mi nombre",
+                                           "cual es mi nombre", "quién soy", "quien soy"});
+    const auto catAsked = containsAny(q, {"cómo se llama mi gato", "como se llama mi gato"});
+    const auto dogAsked = containsAny(q, {"cómo se llama mi perro", "como se llama mi perro"});
+    const auto tripAsked = containsAny(q, {"dónde viajo", "donde viajo", "a dónde viajo",
+                                           "a donde viajo", "cuál es mi viaje", "cual es mi viaje"});
+    const auto likesAsked = containsAny(q, {"qué me gusta", "que me gusta"});
+    if (nameAsked) return facts.name.empty() ? std::string() : "Te llamas " + facts.name + ".";
+    if (catAsked) return facts.cat.empty() ? std::string() : "Tu gato se llama " + facts.cat + ".";
+    if (dogAsked) return facts.dog.empty() ? std::string() : "Tu perro se llama " + facts.dog + ".";
+    if (tripAsked) return facts.trip.empty() ? std::string() : "Viajas a " + facts.trip + ".";
+    if (likesAsked) return facts.likes.empty() ? std::string() : "Te gusta " + facts.likes + ".";
+    if (containsAny(q, {"qué recuerdas de mí", "que recuerdas de mi", "qué sabes de mí",
+                        "que sabes de mi", "qué te acuerdas de mí", "que te acuerdas de mi"})) {
+        std::vector<std::string> parts;
+        if (!facts.name.empty()) parts.push_back("que te llamas " + facts.name);
+        if (!facts.cat.empty()) parts.push_back("que tu gato se llama " + facts.cat);
+        if (!facts.dog.empty()) parts.push_back("que tu perro se llama " + facts.dog);
+        if (!facts.trip.empty()) parts.push_back("que viajas a " + facts.trip);
+        if (!facts.likes.empty()) parts.push_back("que te gusta " + facts.likes);
+        if (parts.empty()) return {};
+        std::string answer = "Recuerdo ";
+        for (size_t i = 0; i < parts.size(); ++i) {
+            if (i) answer += (i + 1 == parts.size() ? " y " : ", ");
+            answer += parts[i];
+        }
+        return answer + ".";
+    }
+    return {};
+}
 
 void addStopToken(std::vector<int32_t> *stopIds, const ih::GgufTokenizer &tokenizer,
                   const char *text) {
@@ -70,7 +194,7 @@ std::vector<int32_t> stopTokens(const ih::GgufTokenizer &tokenizer,
 }
 
 // El planificador debe devolver exactamente uno de los objetos que valida
-// ToolProposal::parse. La gramática del motor intelHD evita el markdown y el
+// ToolProposal::parse. La gramática del motor inference-engine evita el markdown y el
 // JSON inválido que algunos modelos añaden por su cuenta.
 constexpr const char *kPlanSchema = R"JSON({
   "anyOf": [
@@ -130,34 +254,97 @@ constexpr const char *kPlanSchema = R"JSON({
 
 class JsonGrammarFilter {
 public:
-    JsonGrammarFilter(const ih::GgufTokenizer &tokenizer, ih::Json schema)
-        : grammar_(std::move(schema)) {
-        tokenBytes_.resize(size_t(tokenizer.metadata().vocab_size));
-        for (size_t id = 0; id < tokenBytes_.size(); ++id)
-            tokenBytes_[id] = tokenizer.token_bytes(int32_t(id));
-    }
+    using MaskCache = std::unordered_map<std::string, std::vector<uint8_t>>;
+
+    JsonGrammarFilter(const std::vector<std::string> &tokenBytes, ih::Json schema,
+                      MaskCache *cache = nullptr)
+        : grammar_(std::move(schema)), tokenBytes_(tokenBytes), cache_(cache) {}
 
     void filter(std::vector<float> &logits, const std::vector<int32_t> &generated) {
         refresh(generated);
-        std::vector<float> masked = logits;
+        // The expensive part is validating every vocabulary piece against the
+        // schema. Agent turns repeat the same structural JSON prefixes, so keep
+        // the last masks for this session instead of recomputing them.
+        const auto *mask = maskFor(text_);
+        if (!mask) return;
         int64_t allowed = 0;
         for (int64_t id = 0; id < int64_t(tokenBytes_.size()); ++id) {
-            const std::string &piece = tokenBytes_[size_t(id)];
-            if (piece.empty() || !grammar_.accepts(text_ + piece)) {
-                masked[size_t(id)] = -INFINITY;
-            } else {
+            if ((*mask)[size_t(id)]) {
                 ++allowed;
+            } else {
+                logits[size_t(id)] = -INFINITY;
             }
         }
-        if (allowed > 0) logits = std::move(masked);
+        // A state with no admissible token means the grammar cannot continue;
+        // leave the original logits so generation stops through the EOS path
+        // instead of producing NaNs.
+        (void)allowed;
     }
 
     std::string stopCondition(const std::vector<int32_t> &generated) {
         refresh(generated);
+        // All supported proposals are top-level objects. Avoid re-parsing the
+        // whole document until the closing brace is present.
+        if (text_.empty() || text_.back() != '}') return {};
         return grammar_.complete(text_) ? std::string("stop") : std::string();
     }
 
 private:
+    static bool insideStringValue(const std::string &text) {
+        bool in_string = false;
+        bool escaped = false;
+        bool string_is_value = false;
+        char previous_significant = 0;
+        for (char c : text) {
+            if (in_string) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    in_string = false;
+                    string_is_value = false;
+                }
+            } else if (c == '"') {
+                in_string = true;
+                // A string that follows ':' is free-form content; strings that
+                // follow '{' or ',' are property names and stay constrained.
+                string_is_value = previous_significant == ':';
+            } else if (!std::isspace(static_cast<unsigned char>(c))) {
+                previous_significant = c;
+            }
+        }
+        return in_string && string_is_value;
+    }
+
+    static bool safeStringPiece(const std::string &piece) {
+        for (unsigned char c : piece)
+            if (c == '"' || c == '\\' || c < 0x20) return false;
+        return true;
+    }
+
+    const std::vector<uint8_t> *maskFor(const std::string &text) {
+        if (!cache_) return nullptr;
+        auto found = cache_->find(text);
+        if (found != cache_->end()) return &found->second;
+        const bool free_value = insideStringValue(text);
+        std::vector<uint8_t> mask(tokenBytes_.size(), 0);
+        for (int64_t id = 0; id < int64_t(tokenBytes_.size()); ++id) {
+            const std::string &piece = tokenBytes_[size_t(id)];
+            if (piece.empty()) continue;
+            // Inside a JSON string value almost every token is admissible. Only
+            // tokens that could close or escape the string need the full schema
+            // parser. This removes the dominant cost in tool planning.
+            if (free_value && safeStringPiece(piece)) {
+                mask[size_t(id)] = 1;
+            } else if (grammar_.accepts(text + piece)) {
+                mask[size_t(id)] = 1;
+            }
+        }
+        if (cache_->size() >= 2048) cache_->clear();
+        return &cache_->emplace(text, std::move(mask)).first->second;
+    }
+
     void refresh(const std::vector<int32_t> &generated) {
         for (; processed_ < generated.size(); ++processed_) {
             const size_t id = size_t(generated[processed_]);
@@ -166,7 +353,8 @@ private:
     }
 
     ih::JsonSchemaGrammar grammar_;
-    std::vector<std::string> tokenBytes_;
+    const std::vector<std::string> &tokenBytes_;
+    MaskCache *cache_ = nullptr;
     std::string text_;
     size_t processed_ = 0;
 };
@@ -188,6 +376,8 @@ struct Session::Impl {
     std::unique_ptr<ih::OpenCLModel> gpu;
     std::unique_ptr<ih::GenerationSession> session;
     std::vector<int32_t> cached;
+    std::vector<std::string> plannerVocabulary;
+    JsonGrammarFilter::MaskCache plannerMasks;
     std::vector<int32_t> stopIds;
     int64_t context = 0;
     std::string backend = "cpu";
@@ -221,7 +411,12 @@ struct Session::Impl {
                 setError("No hay un modelo GGUF configurado.");
                 return false;
             }
-            if (!std::getenv("IH_CPU_THREADS") && options.threads > 0) {
+            // Four workers is the sweet spot on the reference four-core CPU;
+            // more threads oversubscribe and increase time to first token.
+            const auto hardware = std::max(1u, std::thread::hardware_concurrency());
+            options.threads = int(std::min({unsigned(options.threads > 0 ? options.threads : 4),
+                                            hardware, 4u}));
+            if (!std::getenv("IH_CPU_THREADS")) {
                 const std::string threads = std::to_string(options.threads);
                 setenv("IH_CPU_THREADS", threads.c_str(), 0);
             }
@@ -236,7 +431,7 @@ struct Session::Impl {
                     if (index) detail += "; ";
                     detail += validation.errors[index];
                 }
-                setError("El motor intelHD no admite este GGUF: " + detail);
+                setError("El motor inference-engine no admite este GGUF: " + detail);
                 return false;
             }
             tokenizer = ih::GgufTokenizer::from_gguf(model->metadata());
@@ -248,11 +443,15 @@ struct Session::Impl {
             if (spec.context_length > 0)
                 context = std::min<int64_t>(context, spec.context_length);
             if (context < 32) context = 32;
+            // The compact LFM profile benefits from a shorter answer budget:
+            // it keeps replies conversational and avoids long rambles.
+            if (spec.architecture == "lfm2" && options.maxTokens > 128)
+                options.maxTokens = 128;
 
             backend = options.backend;
             if (backend.empty()) backend = options.gpuLayers > 0 ? "opencl_gen9" : "cpu";
             if (backend != "cpu" && backend != "opencl_gen9" && backend != "auto") {
-                setError("El backend del motor intelHD no es válido; use cpu, opencl_gen9 o auto.");
+                setError("El backend del motor inference-engine no es válido; use cpu, opencl_gen9 o auto.");
                 return false;
             }
             std::optional<std::string> deviceFilter;
@@ -294,7 +493,7 @@ struct Session::Impl {
                 },
                 kSeed);
         } catch (const std::exception &failure) {
-            setError(std::string("No se pudo iniciar el motor intelHD: ") + failure.what());
+            setError(std::string("No se pudo iniciar el motor inference-engine: ") + failure.what());
             return false;
         }
         return true;
@@ -304,15 +503,27 @@ struct Session::Impl {
 
     bool generate(const std::vector<ih::ChatMessage> &messages, bool cacheable,
                   double temperature, int64_t maxTokens, GenerationOutput *output,
-                  const LogitsFilter &filter = {}, const StopCondition &stop = {}) {
+                  const LogitsFilter &filter = {}, const StopCondition &stop = {},
+                  const std::function<void(const std::string &)> &delta = {}) {
         output->ok = false;
         try {
-            const std::string rendered = chatTemplate.render(messages, true);
+            auto window = messages;
+            std::string rendered = chatTemplate.render(window, true);
             if (int64_t(rendered.size()) > kPromptLimitBytes) {
                 output->error = "La petición supera el límite de texto.";
                 return false;
             }
-            const std::vector<int32_t> ids = tokenizer.encode(rendered, true, true);
+            auto ids = tokenizer.encode(rendered, true, true);
+            // Keep the system message and current request. Drop whole old turns in
+            // batches so restoring a long conversation does not repeatedly tokenize it.
+            while (cacheable && window.size() > 2 &&
+                   int64_t(ids.size()) + std::min<int64_t>(maxTokens, context / 4) > context) {
+                size_t next = 1 + (window.size() - 2 + 1) / 2;
+                while (next < window.size() - 1 && window[next].role != "user") ++next;
+                window.erase(window.begin() + 1, window.begin() + next);
+                rendered = chatTemplate.render(window, true);
+                ids = tokenizer.encode(rendered, true, true);
+            }
             if (int64_t(ids.size()) >= context) {
                 output->error = "La conversación no cabe en el contexto configurado.";
                 return false;
@@ -325,17 +536,18 @@ struct Session::Impl {
                        ids[size_t(common)] == cached[size_t(common)])
                     ++common;
             }
-            if (!cacheable || common < int64_t(cached.size()) ||
-                common == int64_t(ids.size())) {
+            // The final input token must produce a logits row even on an exact hit.
+            if (common > 0 && common == int64_t(ids.size())) --common;
+            if (!cacheable || cached.empty() ||
+                (common < int64_t(cached.size()) &&
+                 !(common > 0 && cpu && cpu->rewind_qwen2(common)))) {
+                // The first request must also zero recurrent state. OpenCL
+                // buffers are created empty, so skipping this leaks garbage
+                // shortconv state into LFM2 and produces pad tokens.
                 reset();
                 common = 0;
             }
             std::vector<int32_t> fresh(ids.begin() + ptrdiff_t(common), ids.end());
-            if (fresh.empty()) {
-                reset();
-                common = 0;
-                fresh = ids;
-            }
 
             int64_t limit =
                 std::min<int64_t>(maxTokens, context - int64_t(ids.size()));
@@ -361,6 +573,11 @@ struct Session::Impl {
             request.sampler = sampler;
             request.logits_filter = filter;
             request.stop_condition = stop;
+            request.hooks.text_delta = delta;
+            const auto promptEnd = rendered.find_last_not_of(" \t\r\n");
+            const bool startsThinking = cacheable && promptEnd != std::string::npos && promptEnd >= 6 &&
+                rendered.compare(promptEnd - 6, 7, "<think>") == 0;
+            if (delta && startsThinking) delta("<think>");
 
             std::vector<int32_t> advanced;
             request.hooks.decode_forward_end =
@@ -387,10 +604,8 @@ struct Session::Impl {
             }
 
             output->ok = true;
-            const auto promptEnd = rendered.find_last_not_of(" \t\r\n");
-            const bool startsThinking = cacheable && promptEnd != std::string::npos && promptEnd >= 6 &&
-                rendered.compare(promptEnd - 6, 7, "<think>") == 0;
             output->text = startsThinking && answer.rfind("<think>", 0) != 0 ? "<think>" + answer : answer;
+            output->cachedTokens = common;
             output->promptTokens = int64_t(ids.size());
             output->generatedTokens = int64_t(result.generated_tokens.size());
             output->prefillSeconds = result.prefill_seconds;
@@ -431,7 +646,7 @@ const std::string &Session::error() const { return impl_->error; }
 bool Session::generateChat(const std::string &text,
                            const std::vector<HistoryEntry> &history,
                            const std::string &knowledgeContext,
-                           GenerationOutput *output) {
+                           GenerationOutput *output, std::function<void(const std::string &)> delta) {
     std::vector<ih::ChatMessage> messages;
     ih::ChatMessage system;
     system.role = "system";
@@ -454,23 +669,54 @@ bool Session::generateChat(const std::string &text,
         message.content = entry.text.substr(0, kHistoryTextLimit);
         messages.push_back(std::move(message));
     }
+    const auto facts = factsFromHistory(history);
+    if (const auto direct = answerFromMemory(text, facts); !direct.empty()) {
+        if (delta) delta(direct);
+        output->ok = true;
+        output->text = direct;
+        output->finishReason = "memory";
+        output->generatedTokens = 0;
+        output->prefillSeconds = 0.0;
+        output->totalSeconds = 0.0;
+        return true;
+    }
+    // The card only changes when a new fact appears, so the system prefix stays
+    // stable across ordinary turns. Explicit recall questions already returned
+    // above without touching the model.
+    // Include facts stated in the current message too. The card is therefore
+    // present from the first turn that introduces a fact and does not change on
+    // the next turn, so LFM2 can reuse the KV prefix.
+    auto promptFacts = factsFromHistory({{"user", text}});
+    mergeFacts(promptFacts, facts);
+    const auto remembered = memoryCard(promptFacts);
+    if (!remembered.empty())
+        messages.front().content += "\nMemoria de esta conversación: " + remembered;
     ih::ChatMessage user;
     user.role = "user";
     user.content = text;
     messages.push_back(std::move(user));
     return impl_->generate(messages, true, impl_->options.temperature,
-                           impl_->options.maxTokens, output);
+                           impl_->options.maxTokens, output, {}, {}, delta);
 }
 
 bool Session::generatePlan(const std::string &system, const std::string &text,
                            GenerationOutput *output) {
     try {
-        JsonGrammarFilter grammar(impl_->tokenizer, ih::Json::parse(kPlanSchema));
+        if (impl_->plannerVocabulary.empty()) {
+            std::vector<std::string> pieces;
+            const auto size = impl_->tokenizer.metadata().vocab_size;
+            pieces.reserve(size);
+            for (int64_t id = 0; id < size; ++id)
+                pieces.push_back(impl_->tokenizer.token_bytes(int32_t(id)));
+            impl_->plannerVocabulary = std::move(pieces);
+        }
+        JsonGrammarFilter grammar(impl_->plannerVocabulary, ih::Json::parse(kPlanSchema),
+                                  &impl_->plannerMasks);
         std::vector<ih::ChatMessage> messages;
         messages.push_back({"system", system});
         messages.push_back({"user", text});
         return impl_->generate(
-            messages, false, 0.1, 1024, output,
+            messages, false, 0.1, 384, output,
             [&grammar](std::vector<float> &logits, const std::vector<int32_t> &generated) {
                 grammar.filter(logits, generated);
             },

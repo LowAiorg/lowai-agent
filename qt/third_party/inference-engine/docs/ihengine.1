@@ -1,0 +1,303 @@
+.TH IHENGINE 1 "8 de diciembre de 2026" "ihengine 0.11.0" "Manual del usuario"
+.SH NOMBRE
+ihengine \- motor nativo de inferencia de LLM para archivos GGUF (CPU y OpenCL)
+.SH SINOPSIS
+.B ihengine
+.I comando
+.RI [ opciones ]
+.SH DESCRIPCIÓN
+.B ihengine
+ejecuta modelos GGUF en la CPU (float32 o cuantizada) y en GPUs Intel Gen9.5
+u otros dispositivos OpenCL. Los kernels OpenCL van embebidos en el binario y
+no requieren ninguna carpeta externa.
+.PP
+Sin argumentos se muestra una guía en español con los primeros pasos, los
+comandos y los ejemplos más habituales. La ayuda de un comando concreto está
+disponible con
+.B ihengine help
+.I comando
+o con
+.BR "ihengine " comando " --help" .
+.SH COMANDOS
+.TP
+.B download \fI[nombre]\fR
+Descarga un GGUF del catálogo, de Hugging Face o de una URL directa.
+.TP
+.B inspect --model \fIM.gguf\fR
+Emite el manifiesto completo del modelo.
+.TP
+.B validate --model \fIM.gguf\fR
+Valida arquitectura, conjunto de tensores y tokenizer.
+.TP
+.B plan --model \fIM.gguf\fR
+Congela un plan de ejecución y proyecta la memoria.
+.TP
+.B run --model \fIM.gguf\fR --prompt \fITEXTO\fR
+Generación desde un prompt; greedy por defecto y muestreo opcional.
+.TP
+.B chat --model \fIM.gguf\fR
+Chat multturno con plantilla y caché de prefijo. Sin
+.B --prompt
+abre un REPL con
+.BR /reset ,
+.B /stats
+y
+.BR /exit .
+.TP
+.B serve --model \fIM.gguf\fR [--port \fIN\fR]
+Servidor HTTP local compatible con OpenAI: \fI/v1/chat/completions\fR,
+\fI/v1/completions\fR, \fI/v1/models\fR, \fI/v1/embeddings\fR y
+\fI/health\fR. Acepta SSE, \fItools\fR, \fIresponse_format\fR JSON Schema,
+sesiones con snapshot y scheduler batched (\fB--batch-sequences\fR).
+.TP
+.B mcp --command \fICMD\fR | --http \fIURL\fR
+Cliente MCP por stdio o Streamable HTTP: herramientas, recursos y prompts.
+Las herramientas se exponen como \fBmcp__<tool>\fR o
+\fBmcp__<servidor>__<tool>\fR.
+.TP
+.B agent --model \fIM.gguf\fR --workspace \fIDIR\fR --prompt \fITEXTO\fR
+Bucle de herramientas sobre un sandbox.
+.TP
+.B bench --model \fIM.gguf\fR --pp \fIN\fR --tg \fIN\fR
+Mide prefill y decode sin profiling.
+.TP
+.B batch-probe --model \fIM.gguf\fR
+Mide la reutilización de pesos al procesar N tokens de una misma matriz (límite
+superior de batching, sin KV/atención).
+.TP
+.B batch-run --model \fIM.gguf\fR --sequences \fIN\fR
+Ejecuta N secuencias con KV por petición: referencia CPU (G2.1) o batching
+OpenCL (G2.2).
+.TP
+.B perplexity --model \fIM.gguf\fR --corpus \fIC.txt\fR
+Calcula la perplejidad con el protocolo de chunks.
+.TP
+.B trace --model \fIM.gguf\fR --trace-output \fIT.jsonl\fR
+Registra el timeline de kernels OpenCL.
+.TP
+.B gpu
+Sonda OpenCL de solo lectura.
+.TP
+.B kernels --model \fIM.gguf\fR
+Valida los operadores OpenCL contra la referencia C++.
+.TP
+.B bandwidth
+Mide el techo de lectura de memoria OpenCL.
+.TP
+.B tokenize --model \fIM.gguf\fR --prompt \fITEXTO\fR
+Muestra IDs y piezas del tokenizer.
+.TP
+.B compare-tokenizer --model \fIM.gguf\fR
+Compara el tokenizer con \fBllama-tokenize\fR (gate 10/10).
+.TP
+.B compare-logits --model \fIM.gguf\fR --oracle \fIFICHERO\fR
+Compara logits con un oráculo externo.
+.TP
+.B matvec --model \fIM.gguf\fR
+Banco numérico de un tensor real contra un oráculo escalar.
+.TP
+.B version
+Muestra la versión del motor.
+.SH SERVIDOR HTTP
+.B serve
+expone, por defecto en \fI127.0.0.1:8080\fR:
+.PP
+.nf
+GET  /health
+GET  /v1/models
+POST /v1/chat/completions
+POST /v1/completions
+POST /v1/embeddings
+.fi
+.PP
+Opciones principales: \fB--host\fR, \fB--port\fR, \fB--api-key\fR
+(\fIIH_API_KEY\fR), \fB--cors-origin\fR, \fB--max-body-mb\fR,
+\fB--max-concurrent\fR, \fB--max-tokens\fR, \fB--model-id\fR,
+\fB--batch-sequences\fR, \fB--max-sessions\fR, \fB--max-session-mb\fR,
+\fB--session-dir\fR, \fB--session-key\fR y \fB--session-kdf-iterations\fR.
+\fIIH_HTTP_LOG=1\fR registra cada petición.
+.SH MCP
+.B mcp
+descubre e invoca herramientas MCP. Acepta \fB--command\fR o \fB--http\fR
+repetibles, \fB--prefix\fR, \fB--header\fR, \fB--token\fR, \fB--timeout\fR,
+\fB--call\fR, \fB--read-resource\fR y \fB--get-prompt\fR.
+.SH GENERACIÓN
+.TP
+.B --temperature \fIT\fR
+Temperatura de muestreo; 0 usa greedy (por defecto en run/chat/agent).
+.TP
+.B --top-p \fIP\fR, --top-k \fIN\fR
+Nucleus sampling y top-k.
+.TP
+.B --min-p \fIP\fR, --typical-p \fIP\fR
+Filtros min-p y typical sampling.
+.TP
+.B --repeat-penalty \fIP\fR, --repeat-last-n \fIN\fR
+Penalización de repetición y ventana de historial (por defecto 1.0 y 64).
+.TP
+.B --presence-penalty \fIP\fR, --frequency-penalty \fIP\fR
+Penalizaciones de presencia y frecuencia.
+.TP
+.B --logit-bias \fIID:VAL[,ID:VAL...]\fR
+Sesgo aplicado a tokens concretos.
+.TP
+.B --seed \fIN\fR
+Semilla del muestreo; una semilla fija reproduce la salida en el mismo backend.
+.TP
+.B --stop \fITEXTO\fR
+Cadena de parada; puede repetirse. El texto de parada no forma parte de la
+respuesta.
+.TP
+.B --stop-token \fIID[,ID...]\fR
+Tokens de parada adicionales.
+.TP
+.B --logprobs
+Incluye el log-probability del token elegido en cada paso.
+.TP
+.B --top-logprobs \fIN\fR
+Incluye las N alternativas con mayor log-probability. Se calculan sobre la
+distribución ajustada (bias, penalizaciones y temperatura) antes de truncar con
+min-p, typical-p, top-p o top-k.
+.TP
+.B --json-schema \fIARCHIVO\fR
+Restringe la salida a un documento que valide contra el JSON Schema indicado
+(subconjunto: type, const, enum, properties, required,
+additionalProperties, items, minItems, maxItems, minLength, maxLength,
+minimum, maximum, anyOf y oneOf). La generación termina al completar un
+documento válido.
+.TP
+.B --grammar \fIARCHIVO\fR
+Gramática GBNF (reglas, literales, clases de bytes, `|`, `*`, `+`, `?`,
+`{m,n}`, grupos y referencias). Es alternativa a `--json-schema`; no se pueden
+usar ambas. No soporta clases Unicode.
+.TP
+.B --chat-template-dir \fIDIR\fR
+Directorio base seguro para `{% include %}` e `{% import %}` de
+`tokenizer.chat_template`. Sin este flag, include/import se rechazan. Se
+bloquean rutas absolutas, `..` y ficheros de más de 1 MiB.
+.PP
+La generación aplica, en orden: logit_bias, penalizaciones, temperatura, min-p,
+typical-p, top-p, top-k y softmax. La evidencia JSON de
+.B run
+incluye
+.B finish_reason
+y
+.B usage
+(tokens de prompt, completación y total).
+.SH DESCARGA DE MODELOS
+El comando
+.B download
+integra la descarga en el binario. Usa
+.B curl
+o, si no está,
+.B wget
+del sistema, reanuda descargas interrumpidas mediante un archivo
+.I .part
+y verifica la cabecera GGUF antes de aceptar el archivo. Para los modelos del
+catálogo también verifica el SHA-256 publicado por el repositorio;
+.B --sha256
+permite fijar otro hash.
+.PP
+Ejemplos:
+.PP
+.nf
+ihengine download --list
+ihengine download smollm2-135m
+ihengine download qwen2.5-3b
+ihengine download --repo ORG/REPO --file ARCHIVO.gguf
+ihengine download --url https://.../ARCHIVO.gguf --sha256 HASH
+.fi
+.PP
+El destino por defecto es
+.I ~/.local/share/ihengine/models
+y puede cambiarse con
+.B --output-dir
+o con la variable
+.BR IH_MODEL_DIR .
+.SH OPCIONES GENERALES
+.TP
+.B --model \fIARCHIVO\fR
+Modelo GGUF. Es obligatorio en los comandos que lo indican.
+.TP
+.B --backend \fIauto|cpu|opencl_gen9\fR
+Backend de ejecución. \fIauto\fR elige OpenCL o CPU cuantizada según memoria.
+.TP
+.B --cpu-quantized
+Mantiene los bloques Q4_K/Q6_K/Q8_0 en RAM en lugar de expandir a float32.
+.TP
+.B --gpu-layers \fIN\fR
+Split persistente: N capas en GPU y el resto en CPU.
+.TP
+.B --stream-layers \fIN\fR
+N capas residentes; el resto se sube por capa (transformers densos).
+.TP
+.B --kv-type \fIf32|f16|q8_0|q4_0\fR
+Tipo de la caché KV (f32 por defecto; q4_0 experimental).
+.TP
+.B --kv-paged, --kv-block-size, --kv-sinks, --kv-recent
+KV paginada con eviction sinks + ventana reciente.
+.TP
+.B --no-swa-kv, --no-flash-attn
+Controles de la KV SWA y de Flash Attention.
+.TP
+.B --context \fIN\fR
+Tamaño del contexto.
+.TP
+.B --device \fIN\fR
+Índice del dispositivo OpenCL.
+.TP
+.B --json
+Emite la evidencia o el resultado como JSON. En
+.B download --list
+emite el catálogo como array JSON.
+.TP
+.B --print-path
+En
+.B download
+imprime solo la ruta final del modelo; pensado para scripts.
+.TP
+.B --output \fIARCHIVO\fR
+Escribe la evidencia JSON.
+.TP
+.B --help
+Muestra la ayuda del comando.
+.SH ARCHIVOS
+.TP
+.I ~/.local/share/ihengine/models
+Directorio por defecto de modelos descargados.
+.SH VARIABLES DE ENTORNO
+.TP
+.B IH_MODEL_DIR
+Cambia el directorio de modelos.
+.TP
+.B IH_CPU_THREADS
+Limita el número de hilos de CPU.
+.TP
+.B IH_OPENCL_HALF_STORAGE
+Activa half storage en GPUs que no anuncian fp16.
+.TP
+.B NO_COLOR
+Desactiva el color de la ayuda cuando se asigna un valor no vacío.
+.SH CÓDIGOS DE SALIDA
+.TP
+.B 0
+Correcto.
+.TP
+.B 1
+Error de ejecución.
+.TP
+.B 2
+Uso o configuración incorrectos.
+.TP
+.B 3
+Modelo u operación no soportados.
+.TP
+.B 4
+Recurso no disponible (por ejemplo, GPU o descargador).
+.SH VÉASE TAMBIÉN
+.BR curl (1),
+.BR wget (1),
+.BR sha256sum (1)
+.PP
+Documentación del paquete:
+.I /usr/share/doc/ihengine/
