@@ -1,0 +1,92 @@
+{
+ "created_at": "2026-12-12T22:40:00+01:00",
+ "base_commit": "70343dc72fe85231fc2ca25c9ac97eab421a53df",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4,
+  "load_cpus": "0-3"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+  "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "7935fc83de9676891a1c4881394216b85a483df7cf050f0f22a5939b11dff303"
+ },
+ "configuration": {
+  "sessions": 10,
+  "backend": "cpu",
+  "context": 512,
+  "max_tokens": 16,
+  "stress": "taskset -c 0-3 stress-ng --cpu 4 --timeout 180s",
+  "idle_reference": "/tmp/opencode/cpu-4core-20.jsonl"
+ },
+ "load": {
+  "sessions": 10,
+  "turn1": {
+   "first_delta_median": 2.208,
+   "first_delta_p95": 2.509,
+   "wall_median": 2.421,
+   "wall_p95": 2.742,
+   "prefill_median": 2.205,
+   "generation_median": 0.157
+  },
+  "turn2": {
+   "first_delta_median": 0.579,
+   "first_delta_p95": 0.637,
+   "wall_median": 1.013,
+   "wall_p95": 1.895,
+   "prefill_median": 0.575,
+   "generation_median": 0.397
+  },
+  "turn3": {
+   "first_delta_median": 0.518,
+   "first_delta_p95": 0.842,
+   "wall_median": 0.904,
+   "wall_p95": 1.223,
+   "prefill_median": 0.511,
+   "generation_median": 0.351
+  }
+ },
+ "idle_reference": {
+  "sessions": 20,
+  "turn1": {
+   "first_delta_median": 1.032,
+   "first_delta_p95": 1.057,
+   "wall_median": 1.137,
+   "wall_p95": 1.16,
+   "prefill_median": 1.03,
+   "generation_median": 0.077
+  },
+  "turn2": {
+   "first_delta_median": 0.239,
+   "first_delta_p95": 0.249,
+   "wall_median": 0.432,
+   "wall_p95": 0.456,
+   "prefill_median": 0.237,
+   "generation_median": 0.172
+  },
+  "turn3": {
+   "first_delta_median": 0.246,
+   "first_delta_p95": 0.251,
+   "wall_median": 0.435,
+   "wall_p95": 0.446,
+   "prefill_median": 0.244,
+   "generation_median": 0.177
+  }
+ },
+ "frequency_samples_ghz": [
+  3.7,
+  2.6
+ ],
+ "power_sensor": "no disponible (sin RAPL accesible)",
+ "suite": {
+  "ctest": "26/26",
+  "check_docs": "OK"
+ },
+ "conclusion": "Con cuatro núcleos lógicos 0-3 saturados, el turno 1 en 4-7 sube de 1,03 s a 2,21 s de mediana y el turno 2 de 0,24 s a 0,58 s. La frecuencia observada quedó entre 2,60 y 3,70 GHz. No hay sensor de potencia accesible, así que la evidencia es de rendimiento y frecuencia, no de vatios. La serie de veinte sesiones en reposo sigue siendo la referencia principal."
+}

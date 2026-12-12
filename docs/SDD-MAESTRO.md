@@ -797,6 +797,12 @@ cuatro hilos, no como comparación limpia de ocho núcleos. No sustituye a proba
 equipos de dos y ocho núcleos físicos. Evidencia:
 [cpu-hilos-2-8-2026-12-12.json](evidencias/cpu-hilos-2-8-2026-12-12.json).
 
+Con las CPU lógicas 0-3 saturadas por `stress-ng` y Julia en 4-7, diez
+sesiones dieron 2,21 s de mediana en el turno 1 y 0,58 s en el turno 2, frente
+a 1,03 s y 0,24 s en reposo. La frecuencia registrada quedó entre 2,60 y
+3,70 GHz. No hay sensor de potencia accesible, así que no se publican vatios.
+Evidencia: [cpu-carga-10-2026-12-12.json](evidencias/cpu-carga-10-2026-12-12.json).
+
 ### Serie de veinte sesiones en OpenCL
 
 Veinte procesos sucesivos de LFM2.5-230M Q4_K_M en la Intel UHD 620, afinidad
@@ -867,6 +873,8 @@ en otra GPU. Evidencia:
 | Estado vacío | Ilustración y texto accesible | Render Qt |
 | Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M CPU/OpenCL y Qwen2.5-1.5B CPU; faltan Qwen0.5B y otras GPU. |
 | Afinidad de CPU | No usar más hilos que núcleos disponibles | Verificado con `sched_getaffinity` |
+| Carga controlada | Medir con CPU 0-3 saturadas | Turno 1: 2,21 s frente a 1,03 s en reposo |
+| Potencia y frecuencia | Registrar frecuencia y potencia | Frecuencia 2,60-3,70 GHz; sin sensor de potencia |
 | Paquete Debian | Contenido, motores y SDD | `check-qt-deb.sh` OK |
 | Actualización y desinstalación | 0.1.4 → 0.1.5 sin restos | 102 archivos; `check-qt-deb-lifecycle.sh` OK |
 | Fallo de disco al exportar | Error y destino no publicado | Prueba CTest con directorio de solo lectura |
@@ -913,7 +921,9 @@ en otra GPU. Evidencia:
 
 1. Repetir al menos veinte sesiones por configuración, alternando el orden de los
    modelos y separando carga en frío, primer turno y continuación.
-2. Repetir la serie CPU en reposo y en carga controlada, registrando frecuencia de CPU, potencia y versión exacta del ejecutable.
+2. Serie CPU en reposo y en carga controlada: hecha con frecuencia, hash del
+   ejecutable y `stress-ng`. La potencia no está disponible porque no hay sensor
+   RAPL accesible.
 3. Comparar la continuación con una sesión limpia que reciba el mismo historial:
    prefijo idéntico, divergencia en la última palabra, cambio de tema y contexto
    lleno. La edición del último turno, el contexto lleno, el prefijo idéntico,
@@ -994,6 +1004,7 @@ Prioridades:
 - [Reconocimiento dflash/DSpark 2026-12-12](evidencias/dflash-2026-12-12.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Hilos y afinidad 2/4/8 2026-12-12](evidencias/cpu-hilos-2-8-2026-12-12.json)
+- [Carga controlada CPU 2026-12-12](evidencias/cpu-carga-10-2026-12-12.json)
 - [Ciclo de vida del paquete Debian 2026-12-12](evidencias/paquete-lifecycle-2026-12-12.json)
 - [Serie Qwen2.5-1.5B CPU 2026-12-12](evidencias/cpu-qwen15-20-2026-12-12.json)
 - [Prueba de ciclo de vida](../scripts/ci/check-qt-deb-lifecycle.sh)
@@ -1201,6 +1212,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [catalogo-head.json](evidencias/catalogo-head.json)
 - [catalogo-hf-metadatos.json](evidencias/catalogo-hf-metadatos.json)
 - [catalogo-hf-verificacion.json](evidencias/catalogo-hf-verificacion.json)
+- [cpu-carga-10-2026-12-12.json](evidencias/cpu-carga-10-2026-12-12.json)
 - [cpu-hilos-2-8-2026-12-12.json](evidencias/cpu-hilos-2-8-2026-12-12.json)
 - [cpu-qwen15-20-2026-12-12.json](evidencias/cpu-qwen15-20-2026-12-12.json)
 - [continuacion-gemma3-cpu-turbo3.json](evidencias/continuacion-gemma3-cpu-turbo3.json)
