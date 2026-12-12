@@ -383,6 +383,17 @@ private:
     Tensor expert_down_;
     Tensor expert_ids_;
     Tensor expert_weights_;
+    // Grouped MoE prefill: one flat assignment list ordered by expert plus a
+    // token-ordered index for the final weighted reduction.
+    Tensor moe_route_tokens_;
+    Tensor moe_route_weights_;
+    Tensor moe_expert_offsets_;
+    Tensor moe_block_experts_;
+    Tensor moe_block_offsets_;
+    Tensor moe_token_slots_;
+    Tensor moe_token_weights_;
+    Tensor moe_grouped_act_;
+    Tensor moe_grouped_partial_;
     // Compact per-layer routing table: all expert token lists in one buffer so
     // the host writes once per layer instead of once per active expert.
     Tensor route_ids_;

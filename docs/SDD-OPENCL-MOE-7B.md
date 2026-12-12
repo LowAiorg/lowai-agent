@@ -1,6 +1,6 @@
 # SDD · Menor latencia de inferencia OpenCL para MoE de 7–8B en Julia
 
-**12 de diciembre de 2026 · Propuesta de diseño y primera medición en la UHD 620**
+**12 de diciembre de 2026 · Diseño, implementación y medición en la UHD 620**
 
 **Decisión propuesta.** Empezar por retirar de la ruta interactiva la espera de CPU tras cada kernel y medir en Julia. A continuación, reducir el trabajo para el primer texto visible reutilizando el prefijo y agrupando el cálculo de expertos durante la lectura del prompt. Para acelerar los tokens siguientes, priorizar la salida Q6_K y las proyecciones de LFM2.5, y la atención con contexto largo de OLMoE. Conservar la CPU cuantizada como alternativa medible en la misma máquina.
 
@@ -10,7 +10,7 @@ El caso de uso es una conversación local, una secuencia y un usuario. El objeti
 |---|---|---|
 | P0 · Integración | Julia espera cada lanzamiento con el perfilado por defecto. El banco lo desactiva. | **Medido:** Julia usa perfilado desactivado y decode `sg` desde el 12 dic. |
 | P1 · Conversaciones | Ante una divergencia parcial del historial se pierde todo el prefijo en GPU. | **Implementado:** instantáneas de turno por conversación; medido en CPU y OpenCL. |
-| P1 · Lectura del prompt | Desde tres tokens nuevos el router vuelve a CPU en cada capa MoE y se lanzan cinco kernels por experto utilizado. | Comparar el camino actual, rutas compactas en CPU y agrupación completa en GPU. |
+| P1 · Lectura del prompt | Desde tres tokens nuevos el router vuelve a CPU en cada capa MoE y se lanzan cinco kernels por experto utilizado. | **Implementado:** prefill agrupado por experto; 2832 → 1111 lanzamientos y −22 % de prefill. |
 | P1 · Generación | La selección de expertos de un token ya se hace en GPU. Julia y el banco eligen distintas variantes de multiplicación. | Probar subgrupos por operación y retirar inicializaciones redundantes donde se pruebe la escritura completa. |
 | P2 · Contexto | A 2.048 posiciones la caché de claves y valores FP32 ocupa 48 MiB en LFM y 512 MiB en OLMoE. | Separar el efecto de FP16 del de paralelizar la atención sobre posiciones. |
 | P3 · Condicional | CPU y GPU comparten memoria y potencia. La generación especulativa añade verificación y restauración. | Exigir ventaja sostenida frente a la mejor ruta sencilla y exacta antes de aumentar la complejidad. |
@@ -36,10 +36,34 @@ repeticiones por variante:
 
 La ruta genérica con T4 y lote 128 es la mejor en esta GPU. Los kernels Intel de
 expertos fueron unas tres veces más lentos en prefill. T8, T1 y los lotes 64/32
-no mejoran. KV f16 queda empatado en prefill y no se adopta. Se confirma el P0: Julia ya usa perfilado
-desactivado y decode por subgrupos. La agrupación completa del prefill MoE en GPU
-sigue pendiente. Evidencia:
+no mejoran. KV f16 queda empatado en prefill y no se adopta. Se confirma el P0:
+Julia ya usa perfilado desactivado y decode por subgrupos. Evidencia:
 [gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json).
+
+## Prefill MoE agrupado
+
+La ruta agrupada mantiene el router en CPU y construye una lista plana de
+asignaciones ordenada por experto, otra ordenada por token y un índice de bloques
+de cuatro tokens. Tres kernels por capa sustituyen los lanzamientos por experto:
+
+1. `moe_grouped_gate_up_act_q4k` calcula gate, up y activación.
+2. `moe_grouped_down_q4k/q6k` escribe la salida parcial por asignación.
+3. `moe_grouped_reduce_f32` suma las K asignaciones de cada token en el orden de
+   experto de la ruta anterior.
+
+Se activa para gate/up Q4_K y down Q4_K/Q6_K cuando el bloque tiene tres o más
+tokens. El resto conserva el camino por experto.
+
+| Medición | Por experto | Agrupado |
+|---|---:|---:|
+| Lanzamientos de kernel | 2.832 | **1.111** |
+| Prefill, 3 pares alternos | 4,17 s | **3,27 s** |
+| Generación, 16 tokens | 2,51 s | **2,44 s** |
+| Texto con 16 tokens | idéntico | idéntico |
+| Texto con 64 tokens | idéntico | idéntico |
+
+La reducción de lanzamientos es del 61 % y el prefill baja alrededor del 22 %.
+Evidencia: [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json).
 
 <a id="estado"></a>
 
@@ -47,7 +71,7 @@ sigue pendiente. Evidencia:
 
 La consulta a GitHub del 12 de diciembre confirmó que `origin` apunta a `lordpietre/julia`, que redirige a [LowAiorg/julia](https://github.com/LowAiorg/julia). La rama predeterminada es `main`. Antes de integrar el motor, el `HEAD` local, la referencia local `origin/main` y la punta remota coincidían en [fe7bdf6caaf4946ab7331eae115251b92a9a09e9](https://github.com/LowAiorg/julia/commit/fe7bdf6caaf4946ab7331eae115251b92a9a09e9), del 9 de diciembre a las 03:41:58 en Madrid. GitHub devolvió `identical`, 0 por delante y 0 por detrás. El árbol de ese commit en ambos lados es `8bf93d55b6b959b1a1915eb6b2aa1c61529b55d6`.
 
-**Estado previo a la integración.** Ese commit por sí solo no contiene el motor. Antes de este documento había 31 archivos modificados, 1 eliminado (`instalar-qt-intelhd.sh`), 170 sin seguimiento y ninguno preparado. De ellos, 157 sin seguimiento corresponden al motor integrado. El [CMake publicado](https://github.com/LowAiorg/julia/blob/fe7bdf6caaf4946ab7331eae115251b92a9a09e9/qt/engine/CMakeLists.txt) admite un motor externo opcional mediante `JULIA_IH_ENGINE_DIR`. La copia de trabajo admitía `JULIA_INFERENCE_ENGINE_DIR`. Tras la integración, el [CMake de Julia](../qt/engine/CMakeLists.txt#L1) compila directamente el árbol incluido en el repositorio. Los cambios de rendimiento de este SDD siguen pendientes. [ORIGIN](../qt/third_party/inference-engine/ORIGIN) declara la revisión local `61a1f355bb49fc3fb66fd9319b0793e9b10e405f` de `intelhd-ia`. No se verificó su equivalencia con una rama externa de ese proyecto.
+**Estado previo a la integración.** Ese commit por sí solo no contiene el motor. Antes de este documento había 31 archivos modificados, 1 eliminado (`instalar-qt-intelhd.sh`), 170 sin seguimiento y ninguno preparado. De ellos, 157 sin seguimiento corresponden al motor integrado. El [CMake publicado](https://github.com/LowAiorg/julia/blob/fe7bdf6caaf4946ab7331eae115251b92a9a09e9/qt/engine/CMakeLists.txt) admite un motor externo opcional mediante `JULIA_IH_ENGINE_DIR`. La copia de trabajo admitía `JULIA_INFERENCE_ENGINE_DIR`. Tras la integración, el [CMake de Julia](../qt/engine/CMakeLists.txt#L1) compila directamente el árbol incluido en el repositorio. La integración, las instantáneas de conversación y el prefill MoE agrupado ya están implementados; la atención larga y la generación especulativa siguen pendientes. [ORIGIN](../qt/third_party/inference-engine/ORIGIN) declara la revisión local `61a1f355bb49fc3fb66fd9319b0793e9b10e405f` de `intelhd-ia`. No se verificó su equivalencia con una rama externa de ese proyecto.
 
 El análisis se refiere a la copia de trabajo examinada el 12 de diciembre. Los enlaces relativos identifican la implementación incluida en Julia. Huellas SHA-256 de las cuatro piezas principales, con rutas del motor relativas a `qt/third_party/inference-engine/`.
 

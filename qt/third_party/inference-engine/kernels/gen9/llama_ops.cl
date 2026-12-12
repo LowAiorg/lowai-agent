@@ -3499,6 +3499,278 @@ __kernel void matvec_q6k_expert_tokens_t4(
     }
 }
 
+// Grouped MoE prefill: one launch covers every expert. The grid is
+// (rows * 8, token tiles, experts); expert_offsets indexes one flat list of
+// assignments ordered by expert. Empty experts and tiles return immediately.
+SG8
+__kernel void moe_grouped_gate_up_act_q4k(
+        __global const uchar * gate_weights,
+        __global const uchar * up_weights,
+        __global const float * x,
+        __global float * out,
+        const int cols,
+        __global const int * route_tokens,
+        __global const int * expert_offsets,
+        __global const int * block_experts,
+        __global const int * block_offsets,
+        const int gate_stride,
+        const int up_stride,
+        const int x_stride,
+        const int relu) {
+    const int gid = (int) get_global_id(0);
+    const int row = gid >> 3;
+    const int lane = gid & 7;
+    const int within = lane * 4;
+    const int block = (int) get_global_id(1);
+    const int expert = block_experts[block];
+    const int start = expert_offsets[expert];
+    const int n = expert_offsets[expert + 1] - start;
+    const int base_slot = block_offsets[block];
+    if (base_slot >= n) return;
+    const int count = min(4, n - base_slot);
+    const int rows = (int) get_global_size(0) >> 3;
+    const int blocks = cols >> 8;
+    const __global uchar * gate_base =
+        gate_weights + (size_t) expert * gate_stride + (size_t) row * blocks * 144;
+    const __global uchar * up_base =
+        up_weights + (size_t) expert * up_stride + (size_t) row * blocks * 144;
+    const __global float * xs[4];
+    #pragma unroll
+    for (int t = 0; t < 4; ++t) {
+        const int slot = min(base_slot + t, n - 1);
+        xs[t] = x + (size_t) route_tokens[start + slot] * x_stride;
+    }
+    float sg[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    float su[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (int b = 0; b < blocks; ++b) {
+        const __global uchar * gblk = gate_base + b * 144;
+        const __global uchar * ublk = up_base + b * 144;
+        const float gd = (float) vload_half(0, (const __global half *) gblk);
+        const float gdm = (float) vload_half(0, (const __global half *) (gblk + 2));
+        const float ud = (float) vload_half(0, (const __global half *) ublk);
+        const float udm = (float) vload_half(0, (const __global half *) (ublk + 2));
+        int gsc[8];
+        int gmn[8];
+        int usc[8];
+        int umn[8];
+        for (int j = 0; j < 4; ++j) {
+            gsc[j] = (int) (gblk[4 + j] & 0x3F);
+            gmn[j] = (int) (gblk[8 + j] & 0x3F);
+            gsc[j + 4] = (int) ((gblk[12 + j] & 0x0F) | ((gblk[4 + j] >> 2) & 0x30));
+            gmn[j + 4] = (int) ((gblk[12 + j] >> 4) | ((gblk[8 + j] >> 2) & 0x30));
+            usc[j] = (int) (ublk[4 + j] & 0x3F);
+            umn[j] = (int) (ublk[8 + j] & 0x3F);
+            usc[j + 4] = (int) ((ublk[12 + j] & 0x0F) | ((ublk[4 + j] >> 2) & 0x30));
+            umn[j + 4] = (int) ((ublk[12 + j] >> 4) | ((ublk[8 + j] >> 2) & 0x30));
+        }
+        const __global uchar * gq = gblk + 16;
+        const __global uchar * uq = ublk + 16;
+        #pragma unroll
+        for (int pair = 0; pair < 4; ++pair) {
+            const int even = pair * 2;
+            const int odd = even + 1;
+            const float gs0 = gd * (float) gsc[even];
+            const float gm0 = gdm * (float) gmn[even];
+            const float gs1 = gd * (float) gsc[odd];
+            const float gm1 = gdm * (float) gmn[odd];
+            const float us0 = ud * (float) usc[even];
+            const float um0 = udm * (float) umn[even];
+            const float us1 = ud * (float) usc[odd];
+            const float um1 = udm * (float) umn[odd];
+            const int4 gpacked = convert_int4(vload4(0, gq + pair * 32 + within));
+            const int4 upacked = convert_int4(vload4(0, uq + pair * 32 + within));
+            const int offset = b * 256 + pair * 64;
+            #pragma unroll
+            for (int t = 0; t < 4; ++t) {
+                const __global float * xp = xs[t];
+                const float4 xv0 = vload4(0, xp + offset + within);
+                const float4 xv1 = vload4(0, xp + offset + 32 + within);
+                const float xs0 = xv0.x + xv0.y + xv0.z + xv0.w;
+                const float xs1 = xv1.x + xv1.y + xv1.z + xv1.w;
+                sg[t] += gs0 * dot(convert_float4(gpacked & 0x0F), xv0) - gm0 * xs0;
+                sg[t] += gs1 * dot(convert_float4((gpacked >> 4) & 0x0F), xv1) - gm1 * xs1;
+                su[t] += us0 * dot(convert_float4(upacked & 0x0F), xv0) - um0 * xs0;
+                su[t] += us1 * dot(convert_float4((upacked >> 4) & 0x0F), xv1) - um1 * xs1;
+            }
+        }
+    }
+    #pragma unroll
+    for (int t = 0; t < 4; ++t) {
+        const float gate = sub_group_reduce_add(sg[t]);
+        const float up = sub_group_reduce_add(su[t]);
+        if (t < count && lane == 0) {
+            const float activated = relu != 0 ? max(gate, 0.0f)
+                                              : gate / (1.0f + exp(-gate));
+            out[(size_t) (start + base_slot + t) * rows + row] = activated * up;
+        }
+    }
+}
+
+SG8
+__kernel void moe_grouped_down_q4k(
+        __global const uchar * weights,
+        __global const float * act,
+        __global float * out,
+        const int cols,
+        __global const int * expert_offsets,
+        __global const int * block_experts,
+        __global const int * block_offsets,
+        const int expert_stride,
+        const int x_stride) {
+    const int gid = (int) get_global_id(0);
+    const int row = gid >> 3;
+    const int lane = gid & 7;
+    const int within = lane * 4;
+    const int block = (int) get_global_id(1);
+    const int expert = block_experts[block];
+    const int start = expert_offsets[expert];
+    const int n = expert_offsets[expert + 1] - start;
+    const int base_slot = block_offsets[block];
+    if (base_slot >= n) return;
+    const int count = min(4, n - base_slot);
+    const int rows = (int) get_global_size(0) >> 3;
+    const int blocks = cols >> 8;
+    const __global uchar * base =
+        weights + (size_t) expert * expert_stride + (size_t) row * blocks * 144;
+    const __global float * xs[4];
+    #pragma unroll
+    for (int t = 0; t < 4; ++t) {
+        const int slot = min(base_slot + t, n - 1);
+        xs[t] = act + (size_t) (start + slot) * x_stride;
+    }
+    float sums[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (int b = 0; b < blocks; ++b) {
+        const __global uchar * blk = base + b * 144;
+        const float d = (float) vload_half(0, (const __global half *) blk);
+        const float dmin = (float) vload_half(0, (const __global half *) (blk + 2));
+        int sc[8];
+        int mn[8];
+        for (int j = 0; j < 4; ++j) {
+            sc[j] = (int) (blk[4 + j] & 0x3F);
+            mn[j] = (int) (blk[8 + j] & 0x3F);
+            sc[j + 4] = (int) ((blk[12 + j] & 0x0F) | ((blk[4 + j] >> 2) & 0x30));
+            mn[j + 4] = (int) ((blk[12 + j] >> 4) | ((blk[8 + j] >> 2) & 0x30));
+        }
+        const __global uchar * qs = blk + 16;
+        #pragma unroll
+        for (int pair = 0; pair < 4; ++pair) {
+            const int even = pair * 2;
+            const int odd = even + 1;
+            const float scale0 = d * (float) sc[even];
+            const float minv0 = dmin * (float) mn[even];
+            const float scale1 = d * (float) sc[odd];
+            const float minv1 = dmin * (float) mn[odd];
+            const int4 packed = convert_int4(vload4(0, qs + pair * 32 + within));
+            const int offset = b * 256 + pair * 64;
+            #pragma unroll
+            for (int t = 0; t < 4; ++t) {
+                const float4 xv0 = vload4(0, xs[t] + offset + within);
+                const float4 xv1 = vload4(0, xs[t] + offset + 32 + within);
+                sums[t] += scale0 * dot(convert_float4(packed & 0x0F), xv0) -
+                           minv0 * (xv0.x + xv0.y + xv0.z + xv0.w);
+                sums[t] += scale1 * dot(convert_float4((packed >> 4) & 0x0F), xv1) -
+                           minv1 * (xv1.x + xv1.y + xv1.z + xv1.w);
+            }
+        }
+    }
+    #pragma unroll
+    for (int t = 0; t < 4; ++t) {
+        const float total = sub_group_reduce_add(sums[t]);
+        if (t < count && lane == 0)
+            out[(size_t) (start + base_slot + t) * rows + row] = total;
+    }
+}
+
+SG8
+__kernel void moe_grouped_down_q6k(
+        __global const uchar * weights,
+        __global const float * act,
+        __global float * out,
+        const int cols,
+        __global const int * expert_offsets,
+        __global const int * block_experts,
+        __global const int * block_offsets,
+        const int expert_stride,
+        const int x_stride) {
+    const int gid = (int) get_global_id(0);
+    const int row = gid >> 3;
+    const int lane = gid & 7;
+    const int within = lane * 4;
+    const int block = (int) get_global_id(1);
+    const int expert = block_experts[block];
+    const int start = expert_offsets[expert];
+    const int n = expert_offsets[expert + 1] - start;
+    const int base_slot = block_offsets[block];
+    if (base_slot >= n) return;
+    const int count = min(4, n - base_slot);
+    const int rows = (int) get_global_size(0) >> 3;
+    const int blocks = cols >> 8;
+    const __global uchar * base =
+        weights + (size_t) expert * expert_stride + (size_t) row * blocks * 210;
+    const __global float * xs[4];
+    #pragma unroll
+    for (int t = 0; t < 4; ++t) {
+        const int slot = min(base_slot + t, n - 1);
+        xs[t] = act + (size_t) (start + slot) * x_stride;
+    }
+    float sums[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (int b = 0; b < blocks; ++b) {
+        const __global uchar * blk = base + b * 210;
+        const __global uchar * ql = blk;
+        const __global uchar * qh = blk + 128;
+        const __global char * scales = (const __global char *) (blk + 192);
+        const float d = (float) vload_half(0, (const __global half *) (blk + 208));
+        const int offset = b * 256;
+        #pragma unroll
+        for (int g = 0; g < 2; ++g) {
+            const int4 qh4 = convert_int4(vload4(0, qh + g * 32 + within));
+            const int4 qlA = convert_int4(vload4(0, ql + (g * 2) * 32 + within));
+            const int4 qlB = convert_int4(vload4(0, ql + (g * 2 + 1) * 32 + within));
+            #pragma unroll
+            for (int t = 0; t < 4; ++t) {
+                const int s = g * 4 + t;
+                const float scale = (within < 16) ? d * (float) scales[s * 2]
+                                                  : d * (float) scales[s * 2 + 1];
+                const int4 ql4 = (t & 1) ? qlB : qlA;
+                const int4 low = (t & 2) ? (ql4 >> 4) : (ql4 & 0x0F);
+                const int4 value = (low | (((qh4 >> (t * 2)) & 0x03) << 4)) - 32;
+                const float4 fvalue = convert_float4(value);
+                #pragma unroll
+                for (int u = 0; u < 4; ++u) {
+                    const float4 xv = vload4(0, xs[u] + offset + s * 32 + within);
+                    sums[u] += scale * dot(fvalue, xv);
+                }
+            }
+        }
+    }
+    #pragma unroll
+    for (int t = 0; t < 4; ++t) {
+        const float total = sub_group_reduce_add(sums[t]);
+        if (t < count && lane == 0)
+            out[(size_t) (start + base_slot + t) * rows + row] = total;
+    }
+}
+
+// One work-item per (token, embedding dimension). It sums the K assignments of
+// that token in the same expert order used by the per-expert scatter path.
+__kernel void moe_grouped_reduce_f32(
+        __global float * out,
+        __global const float * partial,
+        __global const int * token_slots,
+        __global const float * token_weights,
+        const int topk,
+        const int n_embd) {
+    const int dim = (int) get_global_id(0);
+    const int token = (int) get_global_id(1);
+    if (dim >= n_embd) return;
+    float sum = 0.0f;
+    for (int i = 0; i < topk; ++i) {
+        const int slot = token_slots[token * topk + i];
+        sum += partial[(size_t) slot * n_embd + dim] * token_weights[token * topk + i];
+    }
+    out[(size_t) token * n_embd + dim] = sum;
+}
+
 // H4n: eight token slots per workgroup column. Same per-token accumulation as
 // the T4 kernel; weight blocks are decoded once for up to eight tokens.
 SG8

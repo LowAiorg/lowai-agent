@@ -640,6 +640,24 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
         expert_up_.buffer = scratch(max_batch_ * moe_ff);
         expert_act_.buffer = scratch(max_batch_ * moe_ff);
         expert_down_.buffer = scratch(max_batch_ * n_embd);
+        const size_t grouped_slots = static_cast<size_t>(max_batch_) * 8;
+        moe_route_tokens_.buffer =
+            runtime_.create_empty_buffer(grouped_slots * sizeof(int32_t));
+        moe_route_weights_.buffer = scratch(grouped_slots);
+        moe_expert_offsets_.buffer = runtime_.create_empty_buffer(
+            static_cast<size_t>(spec_.expert_count + 1) * sizeof(int32_t));
+        // Worst case one block per assignment when experts have very uneven
+        // token lists; a few extra KiB are cheaper than an overflow.
+        const size_t grouped_blocks = grouped_slots;
+        moe_block_experts_.buffer =
+            runtime_.create_empty_buffer(grouped_blocks * sizeof(int32_t));
+        moe_block_offsets_.buffer =
+            runtime_.create_empty_buffer(grouped_blocks * sizeof(int32_t));
+        moe_token_slots_.buffer =
+            runtime_.create_empty_buffer(grouped_slots * sizeof(int32_t));
+        moe_token_weights_.buffer = scratch(grouped_slots);
+        moe_grouped_act_.buffer = scratch(grouped_slots * moe_ff);
+        moe_grouped_partial_.buffer = scratch(grouped_slots * n_embd);
         expert_ids_.buffer =
             runtime_.create_empty_buffer(static_cast<size_t>(max_batch_) * sizeof(int32_t));
         expert_weights_.buffer = scratch(max_batch_);
@@ -3137,9 +3155,6 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                             row[expert] / weight_sum);
                     }
                 }
-                run("zero_f32", {static_cast<size_t>(count * n_embd)},
-                    {KernelArg::buffer_arg(moe_out_.buffer),
-                     KernelArg::int_arg(static_cast<int32_t>(count * n_embd))});
                 auto expert_stride = [](const Tensor & tensor) -> int64_t {
                     const int64_t block_bytes = tensor.type == "Q6_K"   ? 210
                                                 : tensor.type == "Q4_K" ? 144
@@ -3178,6 +3193,147 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                 const std::string gate_kernel = expert_tokens_kernel(layer.gate_exps);
                 const std::string up_kernel = expert_tokens_kernel(layer.up_exps);
                 const std::string down_kernel = expert_tokens_kernel(layer.down_exps);
+                const bool grouped_prefill =
+                    !moe_intel_ && layer.expert_used <= 8 && count >= 3 &&
+                    spec_.expert_count > 0 &&
+                    layer.gate_exps.type == "Q4_K" &&
+                    layer.up_exps.type == "Q4_K" &&
+                    (layer.down_exps.type == "Q4_K" ||
+                     layer.down_exps.type == "Q6_K");
+                bool grouped_done = false;
+                if (grouped_prefill) {
+                    const int64_t topk = layer.expert_used;
+                    const int64_t total = count * topk;
+                    const size_t capacity =
+                        static_cast<size_t>(max_batch_) * 8;
+                    if (total > 0 && static_cast<size_t>(total) <= capacity) {
+                        std::vector<int32_t> route_tokens(
+                            static_cast<size_t>(total), 0);
+                        std::vector<float> route_weights(
+                            static_cast<size_t>(total), 0.0f);
+                        std::vector<int32_t> expert_offsets(
+                            static_cast<size_t>(layer.experts) + 1, 0);
+                        std::vector<int32_t> token_slots(
+                            static_cast<size_t>(total), 0);
+                        std::vector<float> token_weights(
+                            static_cast<size_t>(total), 0.0f);
+                        std::vector<int32_t> token_cursor(
+                            static_cast<size_t>(count), 0);
+                        std::vector<int32_t> block_experts;
+                        std::vector<int32_t> block_offsets;
+                        int64_t cursor = 0;
+                        for (int64_t expert = 0; expert < layer.experts; ++expert) {
+                            expert_offsets[static_cast<size_t>(expert)] =
+                                static_cast<int32_t>(cursor);
+                            const auto & token_list =
+                                tokens_by_expert[static_cast<size_t>(expert)];
+                            const auto & weight_list =
+                                weights_by_expert[static_cast<size_t>(expert)];
+                            for (int64_t base_slot = 0;
+                                 base_slot < static_cast<int64_t>(token_list.size());
+                                 base_slot += 4) {
+                                block_experts.push_back(static_cast<int32_t>(expert));
+                                block_offsets.push_back(static_cast<int32_t>(base_slot));
+                            }
+                            for (size_t index = 0; index < token_list.size(); ++index) {
+                                const int32_t token = token_list[index];
+                                route_tokens[static_cast<size_t>(cursor)] = token;
+                                route_weights[static_cast<size_t>(cursor)] =
+                                    weight_list[index];
+                                const int64_t position =
+                                    int64_t(token) * topk +
+                                    token_cursor[static_cast<size_t>(token)]++;
+                                if (position >= 0 && position < total) {
+                                    token_slots[static_cast<size_t>(position)] =
+                                        static_cast<int32_t>(cursor);
+                                    token_weights[static_cast<size_t>(position)] =
+                                        weight_list[index];
+                                }
+                                ++cursor;
+                            }
+                        }
+                        expert_offsets[static_cast<size_t>(layer.experts)] =
+                            static_cast<int32_t>(cursor);
+                        const size_t num_blocks = block_experts.size();
+                        if (num_blocks > 0 && cursor == total) {
+                            runtime_.write_buffer(
+                                moe_route_tokens_.buffer, route_tokens.data(),
+                                route_tokens.size() * sizeof(int32_t));
+                            runtime_.write_buffer(
+                                moe_route_weights_.buffer, route_weights.data(),
+                                route_weights.size() * sizeof(float));
+                            runtime_.write_buffer(
+                                moe_expert_offsets_.buffer, expert_offsets.data(),
+                                expert_offsets.size() * sizeof(int32_t));
+                            runtime_.write_buffer(
+                                moe_block_experts_.buffer, block_experts.data(),
+                                block_experts.size() * sizeof(int32_t));
+                            runtime_.write_buffer(
+                                moe_block_offsets_.buffer, block_offsets.data(),
+                                block_offsets.size() * sizeof(int32_t));
+                            runtime_.write_buffer(
+                                moe_token_slots_.buffer, token_slots.data(),
+                                token_slots.size() * sizeof(int32_t));
+                            runtime_.write_buffer(
+                                moe_token_weights_.buffer, token_weights.data(),
+                                token_weights.size() * sizeof(float));
+                            run("moe_grouped_gate_up_act_q4k",
+                                {static_cast<size_t>(layer.gate_exps.rows * 8),
+                                 num_blocks},
+                                {8, 1},
+                                {KernelArg::buffer_arg(layer.gate_exps.buffer),
+                                 KernelArg::buffer_arg(layer.up_exps.buffer),
+                                 KernelArg::buffer_arg(norm_.buffer),
+                                 KernelArg::buffer_arg(moe_grouped_act_.buffer),
+                                 KernelArg::int_arg(static_cast<int32_t>(
+                                     layer.gate_exps.cols)),
+                                 KernelArg::buffer_arg(moe_route_tokens_.buffer),
+                                 KernelArg::buffer_arg(moe_expert_offsets_.buffer),
+                                 KernelArg::buffer_arg(moe_block_experts_.buffer),
+                                 KernelArg::buffer_arg(moe_block_offsets_.buffer),
+                                 KernelArg::int_arg(static_cast<int32_t>(gate_block)),
+                                 KernelArg::int_arg(static_cast<int32_t>(up_block)),
+                                 KernelArg::int_arg(static_cast<int32_t>(n_embd)),
+                                 KernelArg::int_arg(spec_.moe_relu ? 1 : 0)});
+                            const std::string grouped_down =
+                                layer.down_exps.type == "Q6_K"
+                                    ? "moe_grouped_down_q6k"
+                                    : "moe_grouped_down_q4k";
+                            run(grouped_down,
+                                {static_cast<size_t>(layer.down_exps.rows * 8),
+                                 num_blocks},
+                                {8, 1},
+                                {KernelArg::buffer_arg(layer.down_exps.buffer),
+                                 KernelArg::buffer_arg(moe_grouped_act_.buffer),
+                                 KernelArg::buffer_arg(moe_grouped_partial_.buffer),
+                                 KernelArg::int_arg(static_cast<int32_t>(
+                                     layer.down_exps.cols)),
+                                 KernelArg::buffer_arg(moe_expert_offsets_.buffer),
+                                 KernelArg::buffer_arg(moe_block_experts_.buffer),
+                                 KernelArg::buffer_arg(moe_block_offsets_.buffer),
+                                 KernelArg::int_arg(static_cast<int32_t>(down_block)),
+                                 KernelArg::int_arg(static_cast<int32_t>(moe_ff))});
+                            run("moe_grouped_reduce_f32",
+                                {static_cast<size_t>(n_embd),
+                                 static_cast<size_t>(count)},
+                                {},
+                                {KernelArg::buffer_arg(moe_out_.buffer),
+                                 KernelArg::buffer_arg(moe_grouped_partial_.buffer),
+                                 KernelArg::buffer_arg(moe_token_slots_.buffer),
+                                 KernelArg::buffer_arg(moe_token_weights_.buffer),
+                                 KernelArg::int_arg(static_cast<int32_t>(topk)),
+                                 KernelArg::int_arg(static_cast<int32_t>(n_embd))});
+                            grouped_done = true;
+                        } else {
+                            // The grouped route could not be built; use the
+                            // per-expert fallback below.
+                        }
+                    }
+                }
+                    if (!grouped_done) {
+                run("zero_f32", {static_cast<size_t>(count * n_embd)},
+                    {KernelArg::buffer_arg(moe_out_.buffer),
+                     KernelArg::int_arg(static_cast<int32_t>(count * n_embd))});
                 std::vector<int32_t> route_ids;
                 std::vector<float> route_weights;
                 if (!moe_intel_) {
@@ -3375,6 +3531,7 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                     runtime_.release_buffer(ids_view);
                     runtime_.release_buffer(weights_view);
                     }
+                }
                 }
                 if (spec_.residual_scale != 1.0) {
                     run("scale_f32", {static_cast<size_t>(count * n_embd)},

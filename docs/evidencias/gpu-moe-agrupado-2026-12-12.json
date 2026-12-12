@@ -1,0 +1,172 @@
+{
+ "created_at": "2026-12-12T19:00:00+01:00",
+ "base_commit": "839fb721ad54bc37b77e7c6f4d6c95e99e7a99e7",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-8b-a1b",
+  "path": "/tmp/opencode/models/LFM2.5-8B-A1B-Q4_K_M.gguf",
+  "sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+  "revision": "49c14831707011e64d70b2ebd8462ba08d608434"
+ },
+ "binaries": {
+  "per_expert": "73c5a477e628fa87dce9279ea09f70022e38b2cb295d7e823b7904f599466710",
+  "grouped": "2057416c672e6c82c5d31231ef83dcf44420bab9a592ffc5730fb7fc6e282b8e"
+ },
+ "source_sha256": {
+  "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl": "6fb52632949d25165198df20bcba666478519e4c1f72661502dcfcf98c04c3c0",
+  "qt/third_party/inference-engine/src/gpu_model.cpp": "26c0eab82f7f6c0528eed085a1b5514f0910ce42fbb44956a0b3dc7f3c232f8c",
+  "qt/third_party/inference-engine/src/gpu_model.hpp": "bd3605d477ea8188c28d15008d765a1f68ca9f2eaaeed2a9ef4e4b0d09829d09"
+ },
+ "configuration": {
+  "context": 512,
+  "max_tokens": 16,
+  "temperature": 0.0,
+  "prompt": "Escribe una frase breve sobre el mar.",
+  "ab": "tres pares alternos per_expert/grouped, una sesión por proceso"
+ },
+ "ab_pairs": {
+  "per_expert": [
+   {
+    "variant": "base",
+    "run": 1,
+    "backend": "opencl_gen9",
+    "load_seconds": 4.29,
+    "first_delta_seconds": 4.17,
+    "wall_seconds": 6.69,
+    "prefill_seconds": 4.166227088000596,
+    "generation_seconds": 2.5052053710023756,
+    "generated_tokens": 16,
+    "moe_intel": null,
+    "moe_reuse": null,
+    "kv_type": "f32",
+    "text": "<think>\nThe user wants: \"Escribe una frase breve sobre el mar"
+   },
+   {
+    "variant": "base",
+    "run": 1,
+    "backend": "opencl_gen9",
+    "load_seconds": 4.62,
+    "first_delta_seconds": 4.1,
+    "wall_seconds": 6.68,
+    "prefill_seconds": 4.095623630997579,
+    "generation_seconds": 2.55226600700189,
+    "generated_tokens": 16,
+    "moe_intel": null,
+    "moe_reuse": null,
+    "kv_type": "f32",
+    "text": "<think>\nThe user wants: \"Escribe una frase breve sobre el mar"
+   },
+   {
+    "variant": "base",
+    "run": 1,
+    "backend": "opencl_gen9",
+    "load_seconds": 4.68,
+    "first_delta_seconds": 4.87,
+    "wall_seconds": 7.28,
+    "prefill_seconds": 4.870621060999838,
+    "generation_seconds": 2.3833817369995813,
+    "generated_tokens": 16,
+    "moe_intel": null,
+    "moe_reuse": null,
+    "kv_type": "f32",
+    "text": "<think>\nThe user wants: \"Escribe una frase breve sobre el mar"
+   }
+  ],
+  "grouped": [
+   {
+    "variant": "base",
+    "run": 1,
+    "backend": "opencl_gen9",
+    "load_seconds": 4.53,
+    "first_delta_seconds": 3.28,
+    "wall_seconds": 5.74,
+    "prefill_seconds": 3.272527908000484,
+    "generation_seconds": 2.4434132159985893,
+    "generated_tokens": 16,
+    "moe_intel": false,
+    "moe_reuse": 4,
+    "kv_type": "f32",
+    "text": "<think>\nThe user wants: \"Escribe una frase breve sobre el mar"
+   },
+   {
+    "variant": "base",
+    "run": 1,
+    "backend": "opencl_gen9",
+    "load_seconds": 4.76,
+    "first_delta_seconds": 3.85,
+    "wall_seconds": 6.47,
+    "prefill_seconds": 3.84893043899865,
+    "generation_seconds": 2.593470627998613,
+    "generated_tokens": 16,
+    "moe_intel": false,
+    "moe_reuse": 4,
+    "kv_type": "f32",
+    "text": "<think>\nThe user wants: \"Escribe una frase breve sobre el mar"
+   },
+   {
+    "variant": "base",
+    "run": 1,
+    "backend": "opencl_gen9",
+    "load_seconds": 4.4,
+    "first_delta_seconds": 3.26,
+    "wall_seconds": 5.68,
+    "prefill_seconds": 3.2530361429999175,
+    "generation_seconds": 2.3982592379979906,
+    "generated_tokens": 16,
+    "moe_intel": false,
+    "moe_reuse": 4,
+    "kv_type": "f32",
+    "text": "<think>\nThe user wants: \"Escribe una frase breve sobre el mar"
+   }
+  ],
+  "summary": {
+   "per_expert": {
+    "runs": 3,
+    "prefill_median": 4.166,
+    "generation_median": 2.505,
+    "first_delta_median": 4.17
+   },
+   "grouped": {
+    "runs": 3,
+    "prefill_median": 3.273,
+    "generation_median": 2.443,
+    "first_delta_median": 3.28
+   }
+  }
+ },
+ "trace": {
+  "per_expert": {
+   "launches": 2832,
+   "device_seconds": 0.953,
+   "span_seconds": 1.294
+  },
+  "grouped": {
+   "launches": 1111,
+   "device_seconds": 0.975,
+   "span_seconds": 1.239
+  }
+ },
+ "correctness": {
+  "prompt16_same_text": true,
+  "prompt64_same_text": true,
+  "prompt64_per_expert_seconds": {
+   "prefill": 3.757,
+   "generation": 8.706
+  },
+  "prompt64_grouped_seconds": {
+   "prefill": 3.199,
+   "generation": 8.039
+  }
+ },
+ "suite": {
+  "ctest": "25/25",
+  "check_docs": "OK"
+ },
+ "conclusion": "El prefill MoE agrupado reduce los lanzamientos de 2832 a 1111 y, en la comparación alterna, el prefill mediano baja de 4,17 s a 3,27 s (~22 %). La generación queda igual o algo mejor. El texto generado coincide con la ruta anterior en 16 y 64 tokens. La ruta se activa para gate/up Q4_K y down Q4_K/Q6_K con lotes de tres o más tokens; el resto conserva el camino por experto."
+}
