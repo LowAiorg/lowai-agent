@@ -97,6 +97,7 @@ public:
     const std::string &chatTemplate() const;
     int64_t context() const;
     int64_t vocabSize() const;
+    int threads() const;
     bool opencl() const;
     bool openclProfiling() const;
     const std::string &decodeVariant() const;

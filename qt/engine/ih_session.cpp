@@ -1,5 +1,9 @@
 #include "ih_session.h"
 
+#ifdef __linux__
+#include <sched.h>
+#endif
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -44,6 +48,17 @@ constexpr size_t kHistoryTextLimit = 8000;
 // safe on machines where a KV snapshot is large.
 constexpr size_t kMaxCachePoints = 4;
 constexpr size_t kMaxCachePointBytes = 192u * 1024u * 1024u;
+
+unsigned availableCpus() {
+#ifdef __linux__
+    cpu_set_t set;
+    if (sched_getaffinity(0, sizeof(set), &set) == 0) {
+        const int count = CPU_COUNT(&set);
+        if (count > 0) return static_cast<unsigned>(count);
+    }
+#endif
+    return std::max(1u, std::thread::hardware_concurrency());
+}
 
 std::string lowerAscii(std::string text) {
     for (char &c : text)
@@ -475,6 +490,7 @@ struct Session::Impl {
     std::string device;
     std::string decodeVariant = "vec";
     std::string kvType = "f32";
+    int threads = 4;
     bool gpuProfiling = true;
     bool moeIntel = false;
     int moeReuse = 4;
@@ -566,9 +582,10 @@ struct Session::Impl {
             }
             // Four workers is the sweet spot on the reference four-core CPU;
             // more threads oversubscribe and increase time to first token.
-            const auto hardware = std::max(1u, std::thread::hardware_concurrency());
+            const auto hardware = availableCpus();
             options.threads = int(std::min({unsigned(options.threads > 0 ? options.threads : 4),
                                             hardware, 4u}));
+            threads = options.threads;
             if (!std::getenv("IH_CPU_THREADS")) {
                 const std::string threads = std::to_string(options.threads);
                 setenv("IH_CPU_THREADS", threads.c_str(), 0);
@@ -986,6 +1003,7 @@ const std::string &Session::family() const { return impl_->family; }
 const std::string &Session::chatTemplate() const { return impl_->templateName; }
 int64_t Session::context() const { return impl_->context; }
 int64_t Session::vocabSize() const { return impl_->spec.vocab_size; }
+int Session::threads() const { return impl_->threads; }
 bool Session::opencl() const { return impl_->opencl; }
 bool Session::openclProfiling() const { return impl_->gpuProfiling; }
 const std::string &Session::decodeVariant() const { return impl_->decodeVariant; }

@@ -1,5 +1,9 @@
 #include "speculative.h"
 
+#ifdef __linux__
+#include <sched.h>
+#endif
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -26,6 +30,17 @@ namespace {
 
 constexpr int64_t kHistoryMessages = 40;
 constexpr size_t kHistoryTextLimit = 8000;
+
+unsigned availableCpus() {
+#ifdef __linux__
+    cpu_set_t set;
+    if (sched_getaffinity(0, sizeof(set), &set) == 0) {
+        const int count = CPU_COUNT(&set);
+        if (count > 0) return static_cast<unsigned>(count);
+    }
+#endif
+    return std::max(1u, std::thread::hardware_concurrency());
+}
 
 struct Model {
     std::unique_ptr<ih::GgufModel> gguf;
@@ -214,7 +229,7 @@ struct SpeculativeSession::Impl {
             error = "Faltan el modelo objetivo o el modelo draft.";
             return false;
         }
-        const auto hardware = std::max(1u, std::thread::hardware_concurrency());
+        const auto hardware = availableCpus();
         options.threads = int(std::min({unsigned(options.threads > 0 ? options.threads : 4),
                                         hardware, 4u}));
         if (!std::getenv("IH_CPU_THREADS")) {

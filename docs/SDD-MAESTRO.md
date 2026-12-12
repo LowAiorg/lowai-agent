@@ -753,6 +753,24 @@ taskset -c 4-7 python3 qt/tests/chat_latency.py --sessions 20 --backend cpu .bui
 
 Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY=PASSIVE`, cuatro continuaciones generativas terminaron entre 1,73 y 2,12 s en dos sesiones. Repitieron la confusión de identidad. En otra sesión se acortó la instrucción inicial para explicitar que los recuerdos describen al usuario y a sus mascotas. El primer prompt pasó de 97 a 70 tokens. El modelo distinguió a la mascota, pero repitió «Sí, me refiero a tu gato» en ambas peticiones y añadió texto al acuse de recibo. Se conservó la configuración predeterminada mientras se amplía la comparación con más conversaciones.
 
+### Hilos y afinidad de CPU
+
+El motor lee la máscara de afinidad (`sched_getaffinity`) y usa como máximo
+cuatro hilos y nunca más que núcleos disponibles. En el mismo i5-8265U:
+
+| Afinidad | Hilos efectivos | Turno 1, primer fragmento | Turno 2 | Turno 3 |
+|---|---:|---:|---:|---:|
+| 4-5 | 2 | 2,49 s | 0,52 s | 0,51 s |
+| 4-7 | 4 | 1,03 s | 0,24 s | 0,25 s |
+| 0-7 | 4 (tope) | 1,74 s | 0,40 s | 0,41 s |
+
+Valores medianos de veinte sesiones. El p95 del turno 1 fue 2,92 s con dos
+hilos y 1,06 s con cuatro en 4-7. La afinidad 0-7 incluye las CPU lógicas 0-3,
+ocupadas por el escritorio durante la prueba; sirve para comprobar el tope de
+cuatro hilos, no como comparación limpia de ocho núcleos. No sustituye a probar
+equipos de dos y ocho núcleos físicos. Evidencia:
+[cpu-hilos-2-8-2026-12-12.json](evidencias/cpu-hilos-2-8-2026-12-12.json).
+
 ### Serie de veinte sesiones en OpenCL
 
 Veinte procesos sucesivos de LFM2.5-230M Q4_K_M en la Intel UHD 620, afinidad
@@ -822,6 +840,8 @@ en otra GPU. Evidencia:
 | Cambio de motor | Relanza y conserva conversación | Prueba de protocolo |
 | Estado vacío | Ilustración y texto accesible | Render Qt |
 | Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M en CPU, 80 turnos. Las demás configuraciones siguen pendientes. |
+| Afinidad de CPU | No usar más hilos que núcleos disponibles | Verificado con `sched_getaffinity` |
+| Dos y ocho hilos | Confirmar el tope de cuatro | 2 hilos → 2,49 s; 4 hilos → 1,03 s; 0-7 también 4 hilos |
 | GPU real | Dispositivo, contexto y generación registrados | Verificado en UHD 620 con LFM2.5 |
 | Perfilado OpenCL | Desactivado por defecto y declarado en `ready` | Verificado |
 | Decode OpenCL | `sg` por defecto con caída a `vec`/`scalar` | Verificado |
@@ -872,7 +892,8 @@ en otra GPU. Evidencia:
    reapertura MV2 tras reiniciar, rechazo de una herramienta y fallo de disco
    durante la exportación.
 5. Repetir la matriz en un equipo de dos núcleos y en uno de ocho para confirmar
-   el límite de cuatro hilos.
+   el límite de cuatro hilos. La afinidad 4-5 y 0-7 ya confirma el tope y la
+   lectura de núcleos disponibles; falta hardware físico distinto.
 
 ## 10. Riesgos y hoja de ruta
 
@@ -941,6 +962,7 @@ Prioridades:
 - [Generación especulativa 2026-12-12](evidencias/gpu-speculative-2026-12-12.json)
 - [Reconocimiento dflash/DSpark 2026-12-12](evidencias/dflash-2026-12-12.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
+- [Hilos y afinidad 2/4/8 2026-12-12](evidencias/cpu-hilos-2-8-2026-12-12.json)
 - [Evidencias históricas](evidencias/)
 
 [Resumen CPU](evidencias/latencia-2026-12-09-resumen.json) · [Mediciones OpenCL](evidencias/latencia-opencl-2026-12-09.jsonl) · [Resumen OpenCL](evidencias/latencia-opencl-2026-12-09-resumen.json)
@@ -1145,6 +1167,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [catalogo-head.json](evidencias/catalogo-head.json)
 - [catalogo-hf-metadatos.json](evidencias/catalogo-hf-metadatos.json)
 - [catalogo-hf-verificacion.json](evidencias/catalogo-hf-verificacion.json)
+- [cpu-hilos-2-8-2026-12-12.json](evidencias/cpu-hilos-2-8-2026-12-12.json)
 - [continuacion-gemma3-cpu-turbo3.json](evidencias/continuacion-gemma3-cpu-turbo3.json)
 - [diff-check.log](evidencias/continuacion-sdd/diff-check.log)
 - [julia-fmt.log](evidencias/continuacion-sdd/julia-fmt.log)

@@ -290,6 +290,7 @@ int main() {
                       {"model_family", fromUtf8(familyName)},
                       {"chat_template", fromUtf8(templateName)}};
     if (!deviceName.empty()) ready.insert("device", fromUtf8(deviceName));
+    if (session) ready.insert("threads", session->threads());
     if (speculative) {
         ready.insert("speculative", true);
         ready.insert("draft_model", fromUtf8(speculative->draftModel()));
