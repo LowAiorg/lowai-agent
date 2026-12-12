@@ -633,8 +633,13 @@ struct Session::Impl {
                 const bool sg = decodeVariant == "sg";
                 const bool fuseKv = envFlag("JULIA_OPENCL_FUSE_KV", false);
                 kvType = envString("JULIA_OPENCL_KV_TYPE", "f32");
-                if (kvType != "f16" && kvType != "f32") kvType = "f32";
-                const auto kv = kvType == "f16" ? ih::KvType::f16 : ih::KvType::f32;
+                if (kvType != "f16" && kvType != "f32" && kvType != "q8_0" &&
+                    kvType != "q4_0")
+                    kvType = "f32";
+                const auto kv = kvType == "f16"   ? ih::KvType::f16
+                                : kvType == "q8_0" ? ih::KvType::q8_0
+                                : kvType == "q4_0" ? ih::KvType::q4_0
+                                                   : ih::KvType::f32;
                 moeIntel = envFlag("JULIA_OPENCL_MOE_INTEL", false);
                 const auto reuse = envString("JULIA_OPENCL_MOE_REUSE", "4");
                 moeReuse = reuse == "8" ? 8 : (reuse == "1" ? 1 : 4);

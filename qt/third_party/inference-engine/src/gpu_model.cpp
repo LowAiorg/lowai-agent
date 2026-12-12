@@ -1566,7 +1566,8 @@ void OpenCLModel::run_attention(int64_t layer_index, int64_t tokens, int64_t sta
             attn_sg32_ && spec_.key_length <= 128 &&
             spec_.key_length % 32 == 0;
         const std::string flash_name =
-            quant ? "attention_flash_quant"
+            quant ? (sg32_attention ? "attention_flash_quant_sg"
+                                    : "attention_flash_quant")
                   : (kv_type_ == KvType::f16
                          ? (sg32_attention ? "attention_flash_f16_sg"
                                            : "attention_flash_f16")

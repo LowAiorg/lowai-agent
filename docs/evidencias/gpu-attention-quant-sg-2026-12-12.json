@@ -1,0 +1,73 @@
+{
+ "created_at": "2026-12-12T20:20:00+01:00",
+ "base_commit": "b38cd230648483dd59f99687be9b6c8830a13a56",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "2ae7dfe1d03a3e3bc3fb0cf90863f80546723c57eb310aebef984a6d96643450"
+ },
+ "source_sha256": {
+  "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl": "407a961eab50b30c972f8c7178c194b8fd510edfcee29e37fbe8d5766ad4a4a0",
+  "qt/third_party/inference-engine/src/gpu_model.cpp": "f859e59b4f6f6c355aacc02a3a6606b582943f41e1b00d2944946a880e307284",
+  "qt/engine/ih_session.cpp": "12015ad1b34a30382403609509fbc4b935c8cfde63c490e9f20a5a329c262488"
+ },
+ "configuration": {
+  "context": 2048,
+  "prompt_bytes": 6000,
+  "max_tokens": 16,
+  "runs_per_case": 2,
+  "kv_types": [
+   "q8_0",
+   "q4_0"
+  ]
+ },
+ "results": {
+  "q8_0": {
+   "prefill_seconds": [
+    10.02,
+    10.694
+   ],
+   "generation_seconds": [
+    0.576,
+    0.584
+   ]
+  },
+  "q4_0": {
+   "prefill_seconds": [
+    10.927,
+    10.921
+   ],
+   "generation_seconds": [
+    0.616,
+    0.592
+   ]
+  },
+  "reference_f32": {
+   "prefill_seconds": [
+    9.426,
+    9.44
+   ]
+  },
+  "reference_f16": {
+   "prefill_seconds": [
+    9.238,
+    9.284
+   ]
+  }
+ },
+ "suite": {
+  "ctest": "25/25",
+  "check_docs": "OK"
+ },
+ "conclusion": "La atención SG32 también cubre KV cuantizada (q8_0 y q4_0). Ambas rutas compilan y generan el mismo texto, pero en la UHD 620 son más lentas que f16/f32: ~10,0-10,7 s q8_0 y ~10,9 s q4_0 frente a ~9,3-9,4 s. Se mantienen opt-in para presión de memoria, no como opción rápida por defecto."
+}

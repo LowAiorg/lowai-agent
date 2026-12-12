@@ -82,7 +82,7 @@ def verify(engine, backend):
                 raise RuntimeError(f"OpenCL profiling must be off by default: {ready}")
             if ready.get("decode_variant") not in ("sg", "vec", "scalar"):
                 raise RuntimeError(f"Missing decode variant: {ready}")
-            if ready.get("kv_type") not in ("f32", "f16"):
+            if ready.get("kv_type") not in ("f32", "f16", "q8_0", "q4_0"):
                 raise RuntimeError(f"Missing KV type: {ready}")
             if "moe_intel" not in ready or "moe_reuse" not in ready:
                 raise RuntimeError(f"Missing MoE plan: {ready}")
