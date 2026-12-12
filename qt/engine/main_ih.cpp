@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <csignal>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,7 @@
 #include "ih_session.h"
 #include "indexer.h"
 #include "knowledge.h"
+#include "speculative.h"
 #include "settings.h"
 
 namespace {
@@ -104,6 +106,10 @@ QJsonObject describeOutput(const julia_ih::GenerationOutput &output,
         event.insert("cached_tokens", qint64(output.cachedTokens));
         event.insert("generated_tokens", qint64(output.generatedTokens));
         event.insert("generation_seconds", output.totalSeconds - output.prefillSeconds);
+        if (output.draftProposed > 0) {
+            event.insert("draft_proposed", qint64(output.draftProposed));
+            event.insert("draft_accepted", qint64(output.draftAccepted));
+        }
         if (!id.isEmpty()) event.insert("id", id);
         return event;
     }
@@ -179,6 +185,42 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
     return true;
 }
 
+bool runSpeculative(julia_ih::SpeculativeSession *session, const QJsonObject &request,
+                    QJsonObject *out, QString *error) {
+    if (request.value("action").toString() != "chat") {
+        *error = "El modo especulativo solo admite la acción chat.";
+        return false;
+    }
+    if (!request.value("text").isString() ||
+        request.value("text").toString().trimmed().isEmpty()) {
+        *error = "Falta el mensaje.";
+        return false;
+    }
+    const auto text = toUtf8(request.value("text").toString());
+    std::vector<julia_ih::HistoryEntry> history;
+    for (const auto &value : request.value("history").toArray()) {
+        const auto item = value.toObject();
+        auto role = item.value("role").toString();
+        if (role == "tool") role = "assistant";
+        if ((role != "user" && role != "assistant") || !item.value("text").isString())
+            continue;
+        history.push_back({toUtf8(role), toUtf8(item.value("text").toString()),
+                           toUtf8(item.value("timestamp").toString())});
+    }
+    std::function<void(const std::string &)> delta;
+    if (request.value("stream").toBool())
+        delta = [](const std::string &piece) {
+            event({{"type", "delta"}, {"text", fromUtf8(piece)}});
+        };
+    julia_ih::GenerationOutput output;
+    if (!session->generateChat(text, history, &output, delta)) {
+        *error = fromUtf8(output.error.empty() ? session->error() : output.error);
+        return false;
+    }
+    *out = describeOutput(output, "answer");
+    return true;
+}
+
 }  // namespace
 
 int main() {
@@ -207,30 +249,58 @@ int main() {
     options.device = toUtf8(qEnvironmentVariable("JULIA_INFERENCE_DEVICE", qEnvironmentVariable("JULIA_IH_DEVICE")));
 
     event({{"type", "status"}, {"text", "Cargando modelo local…"}});
-    julia_ih::Session session(options);
-    if (!session.load()) {
-        event({{"type", "error"}, {"text", fromUtf8(session.error())}});
-        return 1;
+    const auto draftPath = qEnvironmentVariable("JULIA_SPECULATIVE_MODEL").trimmed();
+    const int draftTokens = qEnvironmentVariableIntValue("JULIA_SPECULATIVE_TOKENS");
+    std::unique_ptr<julia_ih::Session> session;
+    std::unique_ptr<julia_ih::SpeculativeSession> speculative;
+    if (!draftPath.isEmpty()) {
+        speculative = std::make_unique<julia_ih::SpeculativeSession>(
+            options, toUtf8(draftPath), draftTokens > 0 ? draftTokens : 4);
+        if (!speculative->load()) {
+            event({{"type", "error"}, {"text", fromUtf8(speculative->error())}});
+            return 1;
+        }
+    } else {
+        session = std::make_unique<julia_ih::Session>(options);
+        if (!session->load()) {
+            event({{"type", "error"}, {"text", fromUtf8(session->error())}});
+            return 1;
+        }
     }
 
+    const bool opencl = speculative ? speculative->opencl() : session->opencl();
+    const auto backendName = speculative ? speculative->backend() : session->backend();
+    const auto familyName = speculative ? speculative->family() : session->family();
+    const auto templateName =
+        speculative ? speculative->chatTemplate() : session->chatTemplate();
+    const auto deviceName = speculative ? speculative->device() : session->device();
+    const int contextSize = int(speculative ? speculative->context() : session->context());
     QJsonObject ready{{"type", "ready"},
-                      {"text", session.opencl() ? "Lista · inference-engine (OpenCL)"
-                                                : "Lista · inference-engine (CPU cuantizada)"},
+                      {"text", speculative
+                                   ? (opencl ? "Lista · inference-engine (OpenCL especulativo)"
+                                             : "Lista · inference-engine (CPU especulativo)")
+                                   : (opencl ? "Lista · inference-engine (OpenCL)"
+                                             : "Lista · inference-engine (CPU cuantizada)")},
                       {"engine", "julia-cpp"},
                       {"inference_engine", "inference-engine"},
-                      {"backend", fromUtf8(session.backend())},
-                      {"n_ctx", int(session.context())},
+                      {"backend", fromUtf8(backendName)},
+                      {"n_ctx", contextSize},
                       {"gpu_layers_requested", settings.gpuLayers},
-                      {"gpu_offload_supported", session.opencl()},
-                      {"model_family", fromUtf8(session.family())},
-                      {"chat_template", fromUtf8(session.chatTemplate())}};
-    if (!session.device().empty()) ready.insert("device", fromUtf8(session.device()));
-    if (session.opencl()) {
-        ready.insert("opencl_profiling", session.openclProfiling());
-        ready.insert("decode_variant", fromUtf8(session.decodeVariant()));
-        ready.insert("kv_type", fromUtf8(session.kvType()));
-        ready.insert("moe_intel", session.moeIntel());
-        ready.insert("moe_reuse", session.moeReuse());
+                      {"gpu_offload_supported", opencl},
+                      {"model_family", fromUtf8(familyName)},
+                      {"chat_template", fromUtf8(templateName)}};
+    if (!deviceName.empty()) ready.insert("device", fromUtf8(deviceName));
+    if (speculative) {
+        ready.insert("speculative", true);
+        ready.insert("draft_model", fromUtf8(speculative->draftModel()));
+        ready.insert("draft_tokens", int(speculative->draftTokens()));
+    }
+    if (session && opencl) {
+        ready.insert("opencl_profiling", session->openclProfiling());
+        ready.insert("decode_variant", fromUtf8(session->decodeVariant()));
+        ready.insert("kv_type", fromUtf8(session->kvType()));
+        ready.insert("moe_intel", session->moeIntel());
+        ready.insert("moe_reuse", session->moeReuse());
     }
     event(ready);
 
@@ -275,7 +345,11 @@ int main() {
         }
         event({{"type", "status"}, {"text", "Generando respuesta…"}});
         QJsonObject response;
-        if (!runGeneration(&session, request, settings, &response, &error)) {
+        const bool generated =
+            speculative
+                ? runSpeculative(speculative.get(), request, &response, &error)
+                : runGeneration(session.get(), request, settings, &response, &error);
+        if (!generated) {
             event({{"type", "error"}, {"text", error}});
             continue;
         }

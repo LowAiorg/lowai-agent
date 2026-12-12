@@ -255,6 +255,7 @@ produce respuestas válidas. La evidencia está en
 | Detener sin reiniciar | `SIGTERM` cancela el turno entre tokens; el proceso y las instantáneas siguen disponibles. |
 | OpenCL sin perfilado | Evita `clWaitForEvents` por kernel y agrupa los envíos; el estado se publica en `ready`. |
 | Decode por subgrupos | GEMV SG8/SG16 para decodificar un token, con caída segura a `vec` o `scalar`. |
+| Generación especulativa | Modo experimental con modelo draft; verifica bloques y restaura la instantánea si se rechazan. |
 | Índice de memoria por hilo | Persiste los hechos con su fecha; una corrección o un olvido reemplaza el valor anterior. |
 
 En una comparación con Qwen2.5-1.5B Q4_K_M en CPU, dos peticiones sin historial compartieron el comienzo del prompt. Primero se pidió una frase sobre la nieve y después una sobre la lluvia. La segunda petición se repitió en un proceso recién cargado. Con contexto 512, cuatro hilos y ocho tokens de salida, la sesión existente reutilizó 70 de 79 tokens y necesitó 4,59 s de prefill. El proceso limpio reutilizó cero y necesitó 31,83 s. Ambos devolvieron el mismo texto y contabilizaron ocho tokens de salida, truncados por el límite. Es una comparación puntual con carga variable. La equivalencia de un turno acredita este caso de divergencia, y quedan por ensayar contextos llenos y otras plantillas.
@@ -300,6 +301,12 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
    recurrente se reinicia en la primera petición. La ruta fusionada de shortconv
    sigue opt-in. Falta repetir en otras GPU y controladores antes de generalizar
    el resultado.
+6. **Generación especulativa.** Implementada como modo experimental con
+   `JULIA_SPECULATIVE_MODEL`. Verifica bloques de draft y restaura la instantánea
+   del objetivo si hay rechazo. El par 230M → 1.2B produce el mismo texto pero no
+   acelera porque la aceptación es baja. Falta un draft compatible con el
+   vocabulario de 128k del 8B; el DSpark usa la arquitectura `dflash`, aún no
+   soportada.
 
 ### 5.5 Observabilidad
 
@@ -580,6 +587,10 @@ un directorio de compilación nuevo con `-DCMAKE_DISABLE_FIND_PACKAGE_OpenCL=ON`
 `JULIA_OPENCL_DECODE_VARIANT=sg|vec|scalar` elige la variante de decode.
 `JULIA_OPENCL_KV_TYPE=f16|f32|q8_0|q4_0` cambia el tipo de la caché KV.
 `JULIA_OPENCL_FUSE_KV=1` activa la escritura fusionada de K/V como experimento.
+`JULIA_SPECULATIVE_MODEL` activa el modo especulativo con un GGUF draft y
+`JULIA_SPECULATIVE_TOKENS` fija el bloque (2–8, por defecto 4). Ambos modelos
+deben compartir tokenizer y vocabulario; el modo solo admite chat y temperatura
+cero.
 
 ```bash
 JULIA_INFERENCE_BACKEND=opencl_gen9 JULIA_INFERENCE_DEVICE=UHD JULIA_CPP_MODEL=/ruta/modelo.gguf ./iniciar.sh
@@ -707,6 +718,15 @@ JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
 python3 qt/tests/rewind_matrix.py .build/qt-sdd/engine/julia-inference-engine
 ```
 
+La generación especulativa compara el texto del objetivo normal con el modo
+draft. Necesita dos GGUF con el mismo tokenizer.
+
+```bash
+JULIA_TEST_MODEL=/ruta/LFM2.5-1.2B-Instruct-Q4_K_M.gguf \
+JULIA_TEST_DRAFT_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
+python3 qt/tests/speculative.py .build/qt-sdd/engine/julia-inference-engine
+```
+
 ### Serie de veinte sesiones en CPU
 
 Se lanzaron veinte procesos sucesivos de inference-engine con LFM2.5-230M Q4_K_M sobre el i5-8265U, Linux, afinidad 4–7, cuatro hilos y caché de archivos del sistema compartida. Cada proceso recibió cuatro peticiones después de `ready`. La latencia corresponde al cliente de protocolo. Esta serie excluye el dibujado de Qt y el arranque del proceso. Durante parte del ensayo hubo una compilación en las CPU lógicas 0–3 del mismo portátil. Ambos grupos comparten recursos físicos. Las cifras representan carga de escritorio variable. La mediana usa las dos observaciones centrales y el p95 la decimonovena de veinte ordenadas.
@@ -815,6 +835,10 @@ en otra GPU. Evidencia:
 | Total dispositivo OpenCL | Menos tiempo con el mismo texto | 13,86 s → 10,49 s (−24 %) |
 | Atención f16 SG32 | La caché f16 también usa subgrupos | Prefill largo ~13,2 s → ~9,3 s |
 | Atención cuantizada SG32 | q8_0/q4_0 usan subgrupos y fallback | q8_0 ~10,0-10,7 s; q4_0 ~10,9 s; opt-in |
+| Draft compatible | Mismo tokenizer y vocabulario | Verificado: 230M y 1.2B, 65.536 tokens |
+| Texto especulativo | Idéntico al objetivo greedy | Verificado con dos prompts |
+| Aceleración especulativa | Debe superar al objetivo | Pendiente: 230M → 1.2B es más lento (6,1-8,6 s frente a 3,9 s) |
+| Draft 8B | 128k y arquitectura soportada | Pendiente: DSpark usa `dflash`, no soportada |
 | Fallback de atención | KV cuantizada y GPU sin SG32 conservan la ruta anterior | Sin cambios de texto |
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
@@ -863,10 +887,11 @@ Prioridades:
    MV2 por relevancia: completado; siguiente paso, embeddings neuronales e
    índice persistente sobre MV2.
 4. OpenCL de la UHD 620: completado con perfilado desactivado, decode `sg`,
-   prefill MoE agrupado y atención flash por subgrupos. Quedan la generación
-   especulativa y repetir en otras GPU/controladores; conservar UHD 620 como
-   referencia.
-5. Empaquetado limpio y pruebas de actualización/desinstalación.
+   prefill MoE agrupado y atención flash por subgrupos. Falta repetir en otras
+   GPU/controladores; conservar UHD 620 como referencia.
+5. Generación especulativa: implementada y correcta; falta un draft compatible
+   con aceptación suficiente (el DSpark del 8B usa `dflash`, aún no soportada).
+6. Empaquetado limpio y pruebas de actualización/desinstalación.
 
 ## 11. Evidencia y referencias
 
@@ -905,6 +930,7 @@ Prioridades:
 - [Atención flash SG32 2026-12-12](evidencias/gpu-attention-sg-2026-12-12.json)
 - [Atención f16 SG32 2026-12-12](evidencias/gpu-attention-f16-sg-2026-12-12.json)
 - [Atención cuantizada SG32 2026-12-12](evidencias/gpu-attention-quant-sg-2026-12-12.json)
+- [Generación especulativa 2026-12-12](evidencias/gpu-speculative-2026-12-12.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Evidencias históricas](evidencias/)
 
@@ -1136,6 +1162,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [gpu-attention-f16-sg-2026-12-12.json](evidencias/gpu-attention-f16-sg-2026-12-12.json)
 - [gpu-attention-quant-sg-2026-12-12.json](evidencias/gpu-attention-quant-sg-2026-12-12.json)
 - [gpu-attention-sg-2026-12-12.json](evidencias/gpu-attention-sg-2026-12-12.json)
+- [gpu-speculative-2026-12-12.json](evidencias/gpu-speculative-2026-12-12.json)
 - [gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json)
 - [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json)
 - [gpu-tunado-2026-12-12.json](evidencias/gpu-tunado-2026-12-12.json)

@@ -1,0 +1,473 @@
+#include "speculative.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "architecture.hpp"
+#include "chat.hpp"
+#include "chat_template.hpp"
+#include "cpu.hpp"
+#include "generation.hpp"
+#include "gguf.hpp"
+#include "gpu_model.hpp"
+#include "opencl_runtime.hpp"
+#include "tokenizer.hpp"
+#include "weights.hpp"
+
+namespace julia_ih {
+namespace {
+
+constexpr int64_t kHistoryMessages = 40;
+constexpr size_t kHistoryTextLimit = 8000;
+
+struct Model {
+    std::unique_ptr<ih::GgufModel> gguf;
+    ih::ArchitectureSpec spec;
+    ih::GgufTokenizer tokenizer;
+    ih::ChatTemplate chat;
+    ih::LlamaWeights weights;
+    std::unique_ptr<ih::LlamaCpu> cpu;
+    std::unique_ptr<ih::OpenCLModel> gpu;
+};
+
+void resetModel(Model &model) {
+    if (model.cpu) model.cpu->reset();
+    if (model.gpu) model.gpu->reset();
+}
+
+std::vector<uint8_t> snapshotModel(const Model &model) {
+    if (model.cpu) return model.cpu->snapshot_state();
+    if (model.gpu) return model.gpu->export_session_state();
+    return {};
+}
+
+void restoreModel(Model &model, const std::vector<uint8_t> &state) {
+    if (state.empty()) return;
+    if (model.cpu) model.cpu->restore_state(state);
+    else if (model.gpu) model.gpu->import_session_state(state);
+}
+
+std::vector<float> forwardModel(Model &model, const std::vector<int32_t> &tokens,
+                                int64_t start, ih::LogitRows rows) {
+    if (model.cpu) return model.cpu->forward(tokens, start, rows);
+    if (!model.gpu) return {};
+    using GpuRows = ih::OpenCLModel::LogitRows;
+    const GpuRows gpuRows = rows == ih::LogitRows::all
+                                ? GpuRows::all
+                                : (rows == ih::LogitRows::last ? GpuRows::last
+                                                               : GpuRows::none);
+    return model.gpu->forward(tokens, start, gpuRows, nullptr);
+}
+
+int32_t argmax(const float *values, int64_t count) {
+    if (count <= 0) return -1;
+    int32_t best = 0;
+    float bestValue = values[0];
+    for (int64_t index = 1; index < count; ++index) {
+        if (values[index] > bestValue) {
+            bestValue = values[index];
+            best = static_cast<int32_t>(index);
+        }
+    }
+    return best;
+}
+
+int32_t argmax(const std::vector<float> &values) {
+    return argmax(values.data(), static_cast<int64_t>(values.size()));
+}
+
+std::string trimUtf8(const std::string &text) {
+    size_t begin = 0;
+    size_t end = text.size();
+    auto space = [](unsigned char value) {
+        return value == ' ' || value == '\t' || value == '\n' || value == '\r' ||
+               value == '\f' || value == '\v';
+    };
+    while (begin < end && space(static_cast<unsigned char>(text[begin]))) ++begin;
+    while (end > begin && space(static_cast<unsigned char>(text[end - 1]))) --end;
+    return text.substr(begin, end - begin);
+}
+
+void addStopToken(std::vector<int32_t> *ids, const ih::GgufTokenizer &tokenizer,
+                  const char *text) {
+    try {
+        const auto encoded = tokenizer.encode(text, false, true);
+        if (encoded.size() != 1) return;
+        if (std::find(ids->begin(), ids->end(), encoded.front()) == ids->end())
+            ids->push_back(encoded.front());
+    } catch (...) {
+    }
+}
+
+std::vector<int32_t> stopIdsFor(const ih::GgufTokenizer &tokenizer,
+                                const ih::ChatTemplate &chat) {
+    std::vector<int32_t> ids;
+    if (const auto eos = tokenizer.metadata().eos_id) ids.push_back(int32_t(*eos));
+    if (!chat.known()) return ids;
+    switch (chat.family()) {
+        case ih::ChatFamily::llama3:
+            addStopToken(&ids, tokenizer, "<|eot_id|>");
+            addStopToken(&ids, tokenizer, "<|eom_id|>");
+            break;
+        case ih::ChatFamily::chatml:
+            addStopToken(&ids, tokenizer, "<|im_end|>");
+            break;
+        case ih::ChatFamily::granite:
+            addStopToken(&ids, tokenizer, "<|end_of_text|>");
+            break;
+        case ih::ChatFamily::gemma3:
+            addStopToken(&ids, tokenizer, "<end_of_turn>");
+            break;
+        case ih::ChatFamily::olmo:
+            break;
+    }
+    return ids;
+}
+
+bool sameTokenizer(ih::GgufTokenizer &left, ih::GgufTokenizer &right) {
+    if (left.metadata().vocab_size != right.metadata().vocab_size) return false;
+    const int64_t vocab = left.metadata().vocab_size;
+    for (int64_t id = 0; id < vocab; ++id) {
+        if (left.token_bytes(static_cast<int32_t>(id)) !=
+            right.token_bytes(static_cast<int32_t>(id)))
+            return false;
+    }
+    return true;
+}
+
+bool loadModel(Model &model, const std::string &path, int64_t context,
+               const std::string &backend,
+               const std::optional<std::string> &device, std::string *error,
+               bool &opencl) {
+    try {
+        model.gguf = std::make_unique<ih::GgufModel>(path, std::nullopt, false);
+        model.gguf->open();
+        model.spec = ih::resolve_architecture(*model.gguf);
+        const auto validation = ih::validate_model(*model.gguf);
+        if (!validation.ok()) {
+            std::string detail;
+            for (size_t index = 0; index < validation.errors.size() && index < 4;
+                 ++index) {
+                if (index) detail += "; ";
+                detail += validation.errors[index];
+            }
+            *error = "El modelo no es válido: " + detail;
+            return false;
+        }
+        model.tokenizer = ih::GgufTokenizer::from_gguf(model.gguf->metadata());
+        model.chat = ih::ChatTemplate::from_metadata(model.gguf->metadata());
+        const int64_t effective = std::max<int64_t>(
+            32, std::min<int64_t>(context, model.spec.context_length > 0
+                                              ? model.spec.context_length
+                                              : context));
+        if (backend == "opencl_gen9") {
+            model.gpu = std::make_unique<ih::OpenCLModel>(
+                *model.gguf, model.spec, effective, device, false, true, true,
+                true, true, false, true, true, true, true, false, 4);
+            opencl = true;
+        } else {
+            model.weights = ih::load_llama_weights(*model.gguf, model.spec, true);
+            model.cpu = std::make_unique<ih::LlamaCpu>(model.weights, effective);
+        }
+        return true;
+    } catch (const std::exception &failure) {
+        *error = std::string("No se pudo cargar el modelo: ") + failure.what();
+        return false;
+    }
+}
+
+}  // namespace
+
+struct SpeculativeSession::Impl {
+    SessionOptions options;
+    std::string draftPath;
+    int64_t draftTokens = 4;
+    Model target;
+    Model draft;
+    std::string backend;
+    std::string device;
+    std::string templateName;
+    std::string error;
+    std::vector<int32_t> stopIds;
+    int64_t context = 0;
+    bool opencl = false;
+
+    Impl(SessionOptions value, std::string path, int64_t tokens)
+        : options(std::move(value)), draftPath(std::move(path)),
+          draftTokens(std::max<int64_t>(2, std::min<int64_t>(tokens, 8))) {}
+
+    bool load() {
+        if (options.modelPath.empty() || draftPath.empty()) {
+            error = "Faltan el modelo objetivo o el modelo draft.";
+            return false;
+        }
+        const auto hardware = std::max(1u, std::thread::hardware_concurrency());
+        options.threads = int(std::min({unsigned(options.threads > 0 ? options.threads : 4),
+                                        hardware, 4u}));
+        if (!std::getenv("IH_CPU_THREADS")) {
+            const std::string threads = std::to_string(options.threads);
+            setenv("IH_CPU_THREADS", threads.c_str(), 0);
+        }
+        backend = options.backend;
+        if (backend.empty()) backend = options.gpuLayers > 0 ? "opencl_gen9" : "cpu";
+        if (backend == "auto") {
+            try {
+                ih::select_opencl_device(std::nullopt);
+                backend = "opencl_gen9";
+            } catch (...) {
+                backend = "cpu";
+            }
+        }
+        std::optional<std::string> deviceFilter;
+        if (!options.device.empty()) deviceFilter = options.device;
+        if (backend == "opencl_gen9") {
+            const auto selected = ih::select_opencl_device(deviceFilter);
+            device = selected.name;
+        }
+        context = options.context;
+        if (!loadModel(target, options.modelPath, context, backend, deviceFilter,
+                       &error, opencl))
+            return false;
+        if (!loadModel(draft, draftPath, context, backend, deviceFilter, &error,
+                       opencl))
+            return false;
+        context = std::min<int64_t>(
+            context, target.spec.context_length > 0 ? target.spec.context_length
+                                                    : context);
+        context = std::max<int64_t>(32, context);
+        if (!sameTokenizer(target.tokenizer, draft.tokenizer)) {
+            error = "El modelo draft no comparte el tokenizer y vocabulario del objetivo.";
+            return false;
+        }
+        templateName = target.chat.name();
+        stopIds = stopIdsFor(target.tokenizer, target.chat);
+        return true;
+    }
+
+    std::vector<float> prefill(Model &model, const std::vector<int32_t> &ids,
+                               double *seconds) {
+        resetModel(model);
+        const int64_t chunkSize =
+            model.gpu ? std::min<int64_t>(128, model.gpu->max_batch()) : 128;
+        std::vector<float> logits;
+        const auto started = std::chrono::steady_clock::now();
+        for (int64_t offset = 0; offset < static_cast<int64_t>(ids.size());
+             offset += chunkSize) {
+            const int64_t count =
+                std::min<int64_t>(chunkSize, static_cast<int64_t>(ids.size()) - offset);
+            std::vector<int32_t> chunk(
+                ids.begin() + static_cast<std::ptrdiff_t>(offset),
+                ids.begin() + static_cast<std::ptrdiff_t>(offset + count));
+            const bool last = offset + count >= static_cast<int64_t>(ids.size());
+            logits = forwardModel(model, chunk, offset,
+                                  last ? ih::LogitRows::last : ih::LogitRows::none);
+        }
+        const auto finished = std::chrono::steady_clock::now();
+        *seconds = std::chrono::duration<double>(finished - started).count();
+        return logits;
+    }
+
+    bool generate(const std::string &text,
+                  const std::vector<HistoryEntry> &history,
+                  GenerationOutput *output,
+                  const std::function<void(const std::string &)> &delta) {
+        output->ok = false;
+        if (options.temperature != 0.0) {
+            error = "La generación especulativa solo admite temperatura cero.";
+            return false;
+        }
+        try {
+            std::vector<ih::ChatMessage> messages;
+            messages.push_back({"system", options.systemPrompt});
+            const size_t begin =
+                history.size() > size_t(kHistoryMessages)
+                    ? history.size() - size_t(kHistoryMessages)
+                    : 0;
+            for (size_t index = begin; index < history.size(); ++index) {
+                const auto &entry = history[index];
+                if ((entry.role != "user" && entry.role != "assistant") ||
+                    entry.text.empty())
+                    continue;
+                messages.push_back({entry.role, entry.text.substr(0, kHistoryTextLimit)});
+            }
+            messages.push_back({"user", text});
+            const auto rendered = target.chat.render(messages, true);
+            const auto ids = target.tokenizer.encode(rendered, true, true);
+            if (int64_t(ids.size()) >= context) {
+                error = "La petición no cabe en el contexto configurado.";
+                return false;
+            }
+            const int64_t maxNew =
+                std::min<int64_t>(options.maxTokens, context - int64_t(ids.size()));
+            if (maxNew <= 0) {
+                error = "No queda espacio para generar.";
+                return false;
+            }
+
+            const auto started = std::chrono::steady_clock::now();
+            double targetPrefill = 0.0;
+            double draftPrefill = 0.0;
+            auto targetLogits = prefill(target, ids, &targetPrefill);
+            auto draftLogits = prefill(draft, ids, &draftPrefill);
+            const int64_t vocab = target.spec.vocab_size;
+            if (int64_t(targetLogits.size()) != vocab ||
+                int64_t(draftLogits.size()) != vocab) {
+                error = "El prefill no devolvió los logits esperados.";
+                return false;
+            }
+            int64_t targetPos = int64_t(ids.size());
+            int64_t draftPos = int64_t(ids.size());
+            std::vector<int32_t> emitted;
+            std::string answer;
+            bool stopped = false;
+            int64_t proposed = 0;
+            int64_t acceptedDraft = 0;
+
+            auto emit = [&](int32_t token) {
+                if (std::find(stopIds.begin(), stopIds.end(), token) !=
+                    stopIds.end()) {
+                    stopped = true;
+                    return false;
+                }
+                emitted.push_back(token);
+                const auto piece = target.tokenizer.token_text(token, false);
+                answer += piece;
+                if (delta) delta(piece);
+                return true;
+            };
+
+            while (int64_t(emitted.size()) < maxNew && !stopped) {
+                const int64_t remaining = maxNew - int64_t(emitted.size());
+                const int64_t block = std::min<int64_t>(draftTokens, remaining);
+                if (block <= 0) break;
+
+                const auto draftSnapshot = snapshotModel(draft);
+                const int64_t draftPosBefore = draftPos;
+                std::vector<int32_t> proposals;
+                proposals.reserve(static_cast<size_t>(block));
+                for (int64_t index = 0; index < block; ++index) {
+                    const int32_t token = argmax(draftLogits);
+                    proposals.push_back(token);
+                    draftLogits = forwardModel(draft, {token}, draftPos,
+                                               ih::LogitRows::last);
+                    ++draftPos;
+                }
+
+                const auto targetSnapshot = snapshotModel(target);
+                const int64_t targetPosBefore = targetPos;
+                auto batch = forwardModel(target, proposals, targetPos,
+                                          ih::LogitRows::all);
+                targetPos += block;
+                int64_t accepted = 0;
+                int32_t correction = -1;
+                for (int64_t index = 0; index < block; ++index) {
+                    const float *row =
+                        index == 0
+                            ? targetLogits.data()
+                            : batch.data() + (index - 1) * vocab;
+                    const int32_t predicted = argmax(row, vocab);
+                    if (predicted != proposals[static_cast<size_t>(index)]) {
+                        correction = predicted;
+                        break;
+                    }
+                    ++accepted;
+                }
+
+                proposed += block;
+                acceptedDraft += accepted;
+                if (accepted == block) {
+                    targetLogits.assign(batch.end() - vocab, batch.end());
+                    for (const auto token : proposals) {
+                        if (!emit(token)) break;
+                    }
+                    if (stopped || int64_t(emitted.size()) >= maxNew) break;
+                    const int32_t bonus = argmax(targetLogits);
+                    if (!emit(bonus)) break;
+                    targetLogits = forwardModel(target, {bonus}, targetPos,
+                                                ih::LogitRows::last);
+                    draftLogits = forwardModel(draft, {bonus}, draftPos,
+                                               ih::LogitRows::last);
+                    ++targetPos;
+                    ++draftPos;
+                } else {
+                    restoreModel(target, targetSnapshot);
+                    restoreModel(draft, draftSnapshot);
+                    targetPos = targetPosBefore;
+                    draftPos = draftPosBefore;
+                    std::vector<int32_t> replay(
+                        proposals.begin(),
+                        proposals.begin() + static_cast<std::ptrdiff_t>(accepted));
+                    replay.push_back(correction);
+                    targetLogits = forwardModel(target, replay, targetPos,
+                                                ih::LogitRows::last);
+                    draftLogits = forwardModel(draft, replay, draftPos,
+                                               ih::LogitRows::last);
+                    targetPos += int64_t(replay.size());
+                    draftPos += int64_t(replay.size());
+                    for (const auto token : replay) {
+                        if (!emit(token)) break;
+                    }
+                }
+            }
+
+            const auto finished = std::chrono::steady_clock::now();
+            output->ok = true;
+            output->text = trimUtf8(answer);
+            output->promptTokens = int64_t(ids.size());
+            output->generatedTokens = int64_t(emitted.size());
+            output->cachedTokens = 0;
+            output->prefillSeconds = targetPrefill + draftPrefill;
+            output->totalSeconds =
+                std::chrono::duration<double>(finished - started).count();
+            output->finishReason = stopped ? "stop" : "length";
+            output->draftProposed = proposed;
+            output->draftAccepted = acceptedDraft;
+            return true;
+        } catch (const std::exception &failure) {
+            error = std::string("Falló la generación especulativa: ") + failure.what();
+            return false;
+        }
+    }
+};
+
+SpeculativeSession::SpeculativeSession(SessionOptions target,
+                                       std::string draftModelPath,
+                                       int64_t draftTokens)
+    : impl_(std::make_unique<Impl>(std::move(target), std::move(draftModelPath),
+                                   draftTokens)) {}
+
+SpeculativeSession::~SpeculativeSession() = default;
+
+bool SpeculativeSession::load() { return impl_->load(); }
+
+const std::string &SpeculativeSession::error() const { return impl_->error; }
+
+bool SpeculativeSession::generateChat(
+    const std::string &text, const std::vector<HistoryEntry> &history,
+    GenerationOutput *output, std::function<void(const std::string &)> delta) {
+    return impl_->generate(text, history, output, delta);
+}
+
+const std::string &SpeculativeSession::backend() const { return impl_->backend; }
+const std::string &SpeculativeSession::device() const { return impl_->device; }
+const std::string &SpeculativeSession::family() const {
+    return impl_->target.spec.architecture;
+}
+const std::string &SpeculativeSession::chatTemplate() const {
+    return impl_->templateName;
+}
+const std::string &SpeculativeSession::draftModel() const {
+    return impl_->draftPath;
+}
+int64_t SpeculativeSession::context() const { return impl_->context; }
+int64_t SpeculativeSession::draftTokens() const { return impl_->draftTokens; }
+bool SpeculativeSession::opencl() const { return impl_->opencl; }
+
+}  // namespace julia_ih

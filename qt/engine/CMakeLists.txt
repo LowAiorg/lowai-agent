@@ -46,7 +46,7 @@ target_include_directories(julia-engine-settings PRIVATE "${CMAKE_CURRENT_SOURCE
 target_include_directories(julia-engine-settings PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 add_executable(julia-engine-cpp main.cpp)
 target_link_libraries(julia-engine-cpp PRIVATE julia-engine-settings Qt6::Core ${JULIA_LLAMA_TARGET})
-add_executable(julia-inference-engine main_ih.cpp ih_session.cpp ih_session.h)
+add_executable(julia-inference-engine main_ih.cpp ih_session.cpp ih_session.h speculative.cpp speculative.h)
 target_link_libraries(julia-inference-engine PRIVATE julia-engine-settings Qt6::Core ihengine_core)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Network)
 add_library(julia-download-verify model_download_verify.cpp model_download.h)

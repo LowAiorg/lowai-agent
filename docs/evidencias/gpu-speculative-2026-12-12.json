@@ -1,0 +1,116 @@
+{
+ "created_at": "2026-12-12T20:45:00+01:00",
+ "base_commit": "6ef14ab0a6624bcfc00ebcf0ff8aeb9f42b64e60",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "models": {
+  "target": {
+   "id": "lfm2.5-1.2b-instruct",
+   "path": "/tmp/opencode/models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+   "sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+   "vocab": 65536
+  },
+  "draft": {
+   "id": "lfm2.5-230m",
+   "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+   "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+   "vocab": 65536
+  },
+  "dflash_draft": {
+   "id": "lfm2.5-8b-a1b-dspark",
+   "sha256": "017278ec4409671890f2722a690a52dba59f5f02eff604f0c1e79cf52f7c4ae8",
+   "status": "unsupported: architecture dflash; no se puede usar con el motor actual"
+  }
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "bb26375022f44f397892694fd8ff7af05ea419941d651aff878404fb803a148e"
+ },
+ "source_sha256": {
+  "qt/engine/speculative.h": "ff14ba50aabf0f5723a488f6875995430d4f256ad9d01af5a7ef2d2faa1cece9",
+  "qt/engine/speculative.cpp": "6fe84a5bd521650c193866ae47cade54056dd39c4abceda0636d1809e328baa0",
+  "qt/engine/main_ih.cpp": "8182414386b0201e14ebc7dc15f5c6a8b650cf3c1100a7847747291ea13c29b9",
+  "qt/tests/speculative.py": "98f4a4d954ad382bb2670ddce1e1c0e3e694d51a88b1e5fb612f949d1b456b9c"
+ },
+ "configuration": {
+  "context": 512,
+  "max_tokens": 32,
+  "temperature": 0.0,
+  "backend": "opencl_gen9",
+  "env": "JULIA_SPECULATIVE_MODEL=230M; JULIA_SPECULATIVE_TOKENS=K",
+  "verification": "el objetivo verifica un bloque de K tokens y restaura su instantánea si hay rechazo",
+  "prompt": "Explica en dos frases por qué el cielo es azul."
+ },
+ "results": {
+  "normal_seconds": 3.926,
+  "speculative": [
+   {
+    "k": 2,
+    "seconds": 6.243,
+    "proposed": 33,
+    "accepted": 16
+   },
+   {
+    "k": 3,
+    "seconds": 6.606,
+    "proposed": 46,
+    "accepted": 17
+   },
+   {
+    "k": 4,
+    "seconds": 6.104,
+    "proposed": 52,
+    "accepted": 19
+   },
+   {
+    "k": 6,
+    "seconds": 8.599,
+    "proposed": 73,
+    "accepted": 20
+   },
+   {
+    "k": 8,
+    "seconds": 8.597,
+    "proposed": 97,
+    "accepted": 20
+   }
+  ]
+ },
+ "correctness": {
+  "same_text": true,
+  "prompts": 2,
+  "test_command": "JULIA_TEST_MODEL=1.2B JULIA_TEST_DRAFT_MODEL=230M python3 qt/tests/speculative.py ..."
+ },
+ "suite": {
+  "ctest": "26/26",
+  "check_docs": "OK"
+ },
+ "conclusion": "La generación especulativa está implementada y produce exactamente el mismo texto que el objetivo con greedy. En este par (230M draft, 1.2B target) no acelera: la aceptación es ~35-60 % según K y el objetivo acaba procesando más tokens de los que ahorra; el resultado es 6,1-8,6 s frente a 3,9 s. Para el 8B hace falta un draft compatible de 128k; el DSpark descargado usa la arquitectura dflash, que el motor no soporta todavía. El modo queda experimental y aislado por entorno.",
+ "test_output": [
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "prompt": "Explica en dos frases por qué el cielo es azul.",
+   "normal_seconds": 3.926,
+   "speculative_seconds": 6.087,
+   "proposed": 52,
+   "accepted": 19,
+   "text": "El cielo es azul porque la luz del sol se dispersa en la atmósfera.  \nEs porque los gases de la atmósfera hacen que"
+  },
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "prompt": "Escribe una lista breve de tres consejos para estudiar mejor.",
+   "normal_seconds": 3.926,
+   "speculative_seconds": 6.886,
+   "proposed": 56,
+   "accepted": 18,
+   "text": "Claro, Julia. Aquí tienes tres consejos rápidos:  \n1. Organiza tu tiempo bien.  \n2. Toma notas claras"
+  }
+ ]
+}

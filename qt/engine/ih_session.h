@@ -65,6 +65,8 @@ struct GenerationOutput {
     double totalSeconds = 0.0;
     std::string finishReason;
     MemoryFacts memory;
+    int64_t draftProposed = 0;
+    int64_t draftAccepted = 0;
 };
 
 class Session {

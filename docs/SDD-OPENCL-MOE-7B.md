@@ -13,7 +13,7 @@ El caso de uso es una conversación local, una secuencia y un usuario. El objeti
 | P1 · Lectura del prompt | Desde tres tokens nuevos el router vuelve a CPU en cada capa MoE y se lanzan cinco kernels por experto utilizado. | **Implementado:** prefill agrupado por experto; 2832 → 1111 lanzamientos y −22 % de prefill. |
 | P1 · Generación | La selección de expertos de un token ya se hace en GPU. Julia y el banco eligen distintas variantes de multiplicación. | Probar subgrupos por operación y retirar inicializaciones redundantes donde se pruebe la escritura completa. |
 | P2 · Contexto | A 2.048 posiciones la caché de claves y valores FP32 ocupa 48 MiB en LFM y 512 MiB en OLMoE. | **Implementado:** atención flash SG32 en f32, f16 y KV cuantizada. F16 empata o gana ligeramente en prefill largo y sigue algo peor en contexto 512; q8_0/q4_0 funcionan pero son más lentos en la UHD 620. F32 es el valor por defecto. |
-| P3 · Condicional | CPU y GPU comparten memoria y potencia. La generación especulativa añade verificación y restauración. | Exigir ventaja sostenida frente a la mejor ruta sencilla y exacta antes de aumentar la complejidad. |
+| P3 · Condicional | CPU y GPU comparten memoria y potencia. La generación especulativa añade verificación y restauración. | **Implementado como modo experimental:** 230M → 1.2B es correcto pero no acelera por baja aceptación. Falta un draft compatible con el 8B (DSpark usa `dflash`, no soportada). |
 
 [Estado del repositorio](#estado) · [Datos del modelo](#modelos) · [Costes](#costes) · [Ruta de Julia](#ruta) · [Diseño](#diseno) · [Validación](#validacion) · [Entrega](#entrega)
 
