@@ -3212,9 +3212,13 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                 const std::string gate_kernel = expert_tokens_kernel(layer.gate_exps);
                 const std::string up_kernel = expert_tokens_kernel(layer.up_exps);
                 const std::string down_kernel = expert_tokens_kernel(layer.down_exps);
+                const char * grouped_env =
+                    std::getenv("JULIA_OPENCL_MOE_GROUPED");
+                const bool grouped_allowed =
+                    !(grouped_env != nullptr && grouped_env[0] == '0');
                 const bool grouped_prefill =
-                    !moe_intel_ && layer.expert_used <= 8 && count >= 3 &&
-                    spec_.expert_count > 0 &&
+                    grouped_allowed && !moe_intel_ && layer.expert_used <= 8 &&
+                    count >= 3 && spec_.expert_count > 0 &&
                     layer.gate_exps.type == "Q4_K" &&
                     layer.up_exps.type == "Q4_K" &&
                     (layer.down_exps.type == "Q4_K" ||

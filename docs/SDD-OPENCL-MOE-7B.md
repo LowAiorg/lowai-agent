@@ -63,6 +63,8 @@ tokens. El resto conserva el camino por experto.
 | Texto con 64 tokens | idéntico | idéntico |
 
 La reducción de lanzamientos es del 61 % y el prefill baja alrededor del 22 %.
+La misma ruta se validó con OLMoE-1B-7B-0125 (64 expertos, 8 activos): mismo
+texto y prefill 2,75 s frente a 3,55 s de la ruta por experto (~23 % menos).
 Una variante T8 del gate/up agrupado (`JULIA_OPENCL_MOE_T8=1`) quedó en 3,20 s
 frente a 2,93 s de T4; se conserva solo como control opt-in. Separar gate y up
 en dos kernel T8 (`JULIA_OPENCL_MOE_T8_SPLIT=1`) dio 3,60 s, también peor. La

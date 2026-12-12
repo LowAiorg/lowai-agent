@@ -1,0 +1,82 @@
+{
+ "created_at": "2026-12-12T21:00:00+01:00",
+ "base_commit": "0bde36784ddb7a07d61d9cc6d4580fa750f3ca48",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "olmoe-1b-7b-0125-instruct",
+  "path": "/tmp/opencode/models/OLMoE-1B-7B-0125-Instruct-Q4_K_M.gguf",
+  "sha256": "4ddc0e53159ed512b8dd67914a66e27bc618f694672ba43a9a0454eabd9c684f",
+  "revision": "1f84a9c70672fc6099788682658ba4f71c649f64",
+  "vocab": 50304,
+  "experts": 64,
+  "active_experts": 8
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "f326a61edb46ab2fe0672622519a49a0ccfd5032b028529d0996d5adcb97cd11"
+ },
+ "source_sha256": {
+  "qt/third_party/inference-engine/src/gpu_model.cpp": "0af4a43227582a1619c8baad42bb8e43d01ef8f669c5f30fe92f0f76a2a6d7db",
+  "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl": "407a961eab50b30c972f8c7178c194b8fd510edfcee29e37fbe8d5766ad4a4a0"
+ },
+ "configuration": {
+  "context": 512,
+  "max_tokens": 16,
+  "temperature": 0.0,
+  "backend": "opencl_gen9",
+  "prompt": "Hola. Responde en una frase: ¿qué es el mar?",
+  "runs_per_case": 2,
+  "grouped_control": "JULIA_OPENCL_MOE_GROUPED=0"
+ },
+ "results": {
+  "grouped": [
+   {
+    "wall": 4.0,
+    "prefill": 2.748,
+    "gen": 1.251,
+    "text": "¡Hola! El mar es el océano que nos rodea y"
+   },
+   {
+    "wall": 4.012,
+    "prefill": 2.758,
+    "gen": 1.254,
+    "text": "¡Hola! El mar es el océano que nos rodea y"
+   }
+  ],
+  "per_expert": [
+   {
+    "wall": 4.83,
+    "prefill": 3.484,
+    "gen": 1.345,
+    "text": "¡Hola! El mar es el océano que nos rodea y"
+   },
+   {
+    "wall": 4.972,
+    "prefill": 3.625,
+    "gen": 1.346,
+    "text": "¡Hola! El mar es el océano que nos rodea y"
+   }
+  ],
+  "grouped_summary": {
+   "prefill_median": 2.753,
+   "generation_median": 1.252,
+   "wall_median": 4.006
+  },
+  "per_expert_summary": {
+   "prefill_median": 3.554,
+   "generation_median": 1.345,
+   "wall_median": 4.901
+  }
+ },
+ "suite": {
+  "ctest": "26/26",
+  "check_docs": "OK"
+ },
+ "conclusion": "El prefill MoE agrupado también funciona con OLMoE (64 expertos, 8 activos): mismo texto y prefill 2,75 s frente a 3,55 s (~23 % menos). Valida la ruta por experto con tokens, offsets y reducción en una arquitectura distinta de LFM2.5-8B."
+}

@@ -142,7 +142,9 @@ mejor; los kernels Intel de expertos fueron unas tres veces más lentos
 (11,3 s de prefill), T8 no mejoró, T1 empeoró y los lotes 64/32 tampoco. KV f16
 quedó empatado en prefill. El prefill MoE agrupado reduce los lanzamientos de
 2.832 a 1.111 y, en tres pares alternos, baja el prefill de 4,17 s a 3,27 s
-(−22 %) manteniendo el mismo texto con 16 y 64 tokens.
+(−22 %) manteniendo el mismo texto con 16 y 64 tokens. La misma ruta se validó
+con OLMoE-1B-7B-0125 (64 expertos, 8 activos): prefill 2,75 s frente a 3,55 s
+(−23 %) y el mismo texto.
 
 La atención flash f32 usa reducción por subgrupos de 32 lanes. En un prompt de
 6.000 bytes con contexto 2.048, el tiempo de atención bajó de 7,57 s a 3,45 s
@@ -587,6 +589,8 @@ un directorio de compilación nuevo con `-DCMAKE_DISABLE_FIND_PACKAGE_OpenCL=ON`
 `JULIA_OPENCL_DECODE_VARIANT=sg|vec|scalar` elige la variante de decode.
 `JULIA_OPENCL_KV_TYPE=f16|f32|q8_0|q4_0` cambia el tipo de la caché KV.
 `JULIA_OPENCL_FUSE_KV=1` activa la escritura fusionada de K/V como experimento.
+`JULIA_OPENCL_MOE_GROUPED=0` desactiva el prefill MoE agrupado y conserva la ruta
+por experto como control.
 `JULIA_SPECULATIVE_MODEL` activa el modo especulativo con un GGUF draft y
 `JULIA_SPECULATIVE_TOKENS` fija el bloque (2–8, por defecto 4). Ambos modelos
 deben compartir tokenizer y vocabulario; el modo solo admite chat y temperatura
@@ -831,6 +835,7 @@ en otra GPU. Evidencia:
 | MoE KV f16 | Sin ventaja en prefill | 3,54 s frente a 3,50 s; no se adopta |
 | Prefill MoE agrupado | Menos lanzamientos y mismo texto | 2.832 → 1.111 lanzamientos; 4,17 s → 3,27 s |
 | Equivalencia MoE | Mismo texto que la ruta por experto | Verificado con 16 y 64 tokens |
+| MoE agrupado en OLMoE | 64 expertos, 8 activos, mismo texto | Prefill 2,75 s frente a 3,55 s |
 | Atención flash SG32 | Atención de contexto largo más rápida | 7,57 s → 3,45 s (−54 %) |
 | Total dispositivo OpenCL | Menos tiempo con el mismo texto | 13,86 s → 10,49 s (−24 %) |
 | Atención f16 SG32 | La caché f16 también usa subgrupos | Prefill largo ~13,2 s → ~9,3 s |
@@ -927,6 +932,7 @@ Prioridades:
 - [Tunado OpenCL UHD 620 2026-12-12](evidencias/gpu-tunado-2026-12-12.json)
 - [MoE 8B en OpenCL 2026-12-12](evidencias/gpu-moe-2026-12-12.json)
 - [Prefill MoE agrupado 2026-12-12](evidencias/gpu-moe-agrupado-2026-12-12.json)
+- [Prefill MoE agrupado en OLMoE 2026-12-12](evidencias/gpu-moe-olmoe-2026-12-12.json)
 - [Atención flash SG32 2026-12-12](evidencias/gpu-attention-sg-2026-12-12.json)
 - [Atención f16 SG32 2026-12-12](evidencias/gpu-attention-f16-sg-2026-12-12.json)
 - [Atención cuantizada SG32 2026-12-12](evidencias/gpu-attention-quant-sg-2026-12-12.json)
@@ -1165,6 +1171,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [gpu-speculative-2026-12-12.json](evidencias/gpu-speculative-2026-12-12.json)
 - [gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json)
 - [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json)
+- [gpu-moe-olmoe-2026-12-12.json](evidencias/gpu-moe-olmoe-2026-12-12.json)
 - [gpu-tunado-2026-12-12.json](evidencias/gpu-tunado-2026-12-12.json)
 - [incompatible-codellama-7b-2026-12-06.json](evidencias/incompatible-codellama-7b-2026-12-06.json)
 - [incompatible-deepseek-coder-6.7b-2026-12-06.json](evidencias/incompatible-deepseek-coder-6.7b-2026-12-06.json)
