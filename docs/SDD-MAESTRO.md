@@ -765,6 +765,20 @@ taskset -c 4-7 python3 qt/tests/chat_latency.py --sessions 20 --backend cpu .bui
 
 Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY=PASSIVE`, cuatro continuaciones generativas terminaron entre 1,73 y 2,12 s en dos sesiones. Repitieron la confusión de identidad. En otra sesión se acortó la instrucción inicial para explicitar que los recuerdos describen al usuario y a sus mascotas. El primer prompt pasó de 97 a 70 tokens. El modelo distinguió a la mascota, pero repitió «Sí, me refiero a tu gato» en ambas peticiones y añadió texto al acuse de recibo. Se conservó la configuración predeterminada mientras se amplía la comparación con más conversaciones.
 
+### Serie de veinte sesiones con Qwen2.5-1.5B
+
+Mismo protocolo y equipo, perfil de calidad Qwen2.5-1.5B Q4_K_M en CPU:
+
+| Turno | Primer fragmento, mediana / p95 (s) | Respuesta completa, mediana (s) |
+|---|---:|---:|
+| 1 | 8,163 / 8,853 | 8,639 |
+| 2 | 2,221 / 2,232 | 3,559 |
+| 3 | 2,877 / 3,227 | 4,490 |
+
+El turno 1 confirma que el perfil de calidad no es interactivo en este equipo.
+Los turnos con caché mejoran, pero siguen por encima del perfil rápido.
+Evidencia: [cpu-qwen15-20-2026-12-12.json](evidencias/cpu-qwen15-20-2026-12-12.json).
+
 ### Hilos y afinidad de CPU
 
 El motor lee la máscara de afinidad (`sched_getaffinity`) y usa como máximo
@@ -851,7 +865,7 @@ en otra GPU. Evidencia:
 | Enrutador rápido | Lista, lee y crea con rutas seguras | Prueba CTest |
 | Cambio de motor | Relanza y conserva conversación | Prueba de protocolo |
 | Estado vacío | Ilustración y texto accesible | Render Qt |
-| Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M en CPU, 80 turnos. Las demás configuraciones siguen pendientes. |
+| Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M CPU/OpenCL y Qwen2.5-1.5B CPU; faltan Qwen0.5B y otras GPU. |
 | Afinidad de CPU | No usar más hilos que núcleos disponibles | Verificado con `sched_getaffinity` |
 | Paquete Debian | Contenido, motores y SDD | `check-qt-deb.sh` OK |
 | Actualización y desinstalación | 0.1.4 → 0.1.5 sin restos | 102 archivos; `check-qt-deb-lifecycle.sh` OK |
@@ -979,6 +993,7 @@ Prioridades:
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Hilos y afinidad 2/4/8 2026-12-12](evidencias/cpu-hilos-2-8-2026-12-12.json)
 - [Ciclo de vida del paquete Debian 2026-12-12](evidencias/paquete-lifecycle-2026-12-12.json)
+- [Serie Qwen2.5-1.5B CPU 2026-12-12](evidencias/cpu-qwen15-20-2026-12-12.json)
 - [Prueba de ciclo de vida](../scripts/ci/check-qt-deb-lifecycle.sh)
 - [Evidencias históricas](evidencias/)
 
@@ -1185,6 +1200,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [catalogo-hf-metadatos.json](evidencias/catalogo-hf-metadatos.json)
 - [catalogo-hf-verificacion.json](evidencias/catalogo-hf-verificacion.json)
 - [cpu-hilos-2-8-2026-12-12.json](evidencias/cpu-hilos-2-8-2026-12-12.json)
+- [cpu-qwen15-20-2026-12-12.json](evidencias/cpu-qwen15-20-2026-12-12.json)
 - [continuacion-gemma3-cpu-turbo3.json](evidencias/continuacion-gemma3-cpu-turbo3.json)
 - [diff-check.log](evidencias/continuacion-sdd/diff-check.log)
 - [julia-fmt.log](evidencias/continuacion-sdd/julia-fmt.log)

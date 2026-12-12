@@ -1,0 +1,59 @@
+{
+ "created_at": "2026-12-12T22:20:00+01:00",
+ "base_commit": "3241e0cb0d3cae004ffa9ebe6b56ab6498047ed2",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4
+ },
+ "model": {
+  "id": "qwen2.5-1.5b",
+  "path": "/home/x/.local/share/julia/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "7935fc83de9676891a1c4881394216b85a483df7cf050f0f22a5939b11dff303"
+ },
+ "configuration": {
+  "backend": "cpu",
+  "context": 512,
+  "max_tokens": 16,
+  "sessions": 20,
+  "temperature": 0.0
+ },
+ "stats": {
+  "sessions": 20,
+  "turn1": {
+   "first_delta_median": 8.163,
+   "first_delta_p95": 8.853,
+   "wall_median": 8.639,
+   "wall_p95": 9.332,
+   "prefill_median": 8.161,
+   "generation_median": 0.485
+  },
+  "turn2": {
+   "first_delta_median": 2.221,
+   "first_delta_p95": 2.232,
+   "wall_median": 3.559,
+   "wall_p95": 3.625,
+   "prefill_median": 2.22,
+   "generation_median": 1.341
+  },
+  "turn3": {
+   "first_delta_median": 2.877,
+   "first_delta_p95": 3.227,
+   "wall_median": 4.49,
+   "wall_p95": 4.845,
+   "prefill_median": 2.876,
+   "generation_median": 1.614
+  },
+  "peak_rss_kib_median": 1095998
+ },
+ "suite": {
+  "ctest": "26/26",
+  "check_docs": "OK"
+ },
+ "conclusion": "Serie de veinte sesiones del perfil de calidad Qwen2.5-1.5B Q4_K_M en CPU. El turno 1 queda en 8,16 s de mediana y 8,85 s de p95; los turnos con caché en 2,22/2,88 s. Confirma que el perfil de calidad no cumple el presupuesto interactivo; no se presenta como perfil rápido."
+}
