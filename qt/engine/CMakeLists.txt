@@ -39,7 +39,7 @@ add_library(julia-blake3 STATIC ../third_party/blake3/blake3.c ../third_party/bl
 target_include_directories(julia-blake3 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/blake3")
 target_compile_definitions(julia-blake3 PRIVATE BLAKE3_NO_SSE2 BLAKE3_NO_SSE41 BLAKE3_NO_AVX2 BLAKE3_NO_AVX512 BLAKE3_USE_NEON=0)
 find_package(zstd CONFIG REQUIRED)
-add_library(julia-engine-settings mv2_frames.cpp mv2_frames.h mv2_writer.cpp mv2_writer.h settings.cpp settings.h knowledge.cpp knowledge.h catalog.cpp catalog.h indexer.cpp indexer.h mv2_preflight.cpp mv2_preflight.h ../src/file_tools.cpp ../src/file_tools.h)
+add_library(julia-engine-settings mv2_frames.cpp mv2_frames.h mv2_writer.cpp mv2_writer.h mv2_search.cpp mv2_search.h settings.cpp settings.h knowledge.cpp knowledge.h catalog.cpp catalog.h indexer.cpp indexer.h mv2_preflight.cpp mv2_preflight.h ../src/file_tools.cpp ../src/file_tools.h)
 target_link_libraries(julia-engine-settings PUBLIC Qt6::Core julia-blake3 PRIVATE zstd::libzstd_shared)
 target_include_directories(julia-engine-settings PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_include_directories(julia-engine-settings PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")

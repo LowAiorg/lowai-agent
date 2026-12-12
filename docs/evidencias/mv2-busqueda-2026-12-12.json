@@ -1,0 +1,54 @@
+{
+ "created_at": "2026-12-12T15:45:00+01:00",
+ "base_commit": "3aacef7f0f7ae23ffba6023ab6940cbf3af9adfa",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "source_sha256": {
+  "qt/engine/mv2_search.h": "cac08a519d4d7fafa6b3f7ec044e205ba72c7db4546fca55349367ebf928cc78",
+  "qt/engine/mv2_search.cpp": "776d3babc599ed077a2b64b81ab0678ddf4bb2239cf28c691b323f8619149a87",
+  "qt/tests/mv2_search_test.cpp": "91edb101cb5ef2cf42c17ef2009d1b60bc70edafabd23250bbd650c616a825f1",
+  "qt/src/main.cpp": "a5d5022f4e651b15a61552e67d3f7bb995fa110cc08b1934719afc59cb27b7ef",
+  "qt/engine/CMakeLists.txt": "7a963c27738daede2430e0c797cc6be94f4c4d802e12154bc840a6e91c067a65",
+  "qt/CMakeLists.txt": "a37766d40688a645d6d0c573fa6491310e54435b254b460c42017ce79f5314ba"
+ },
+ "binary": {
+  "path": ".build/qt-sdd/mv2-search-test",
+  "sha256": "7c7f1c8d1603f8556abe7989f1263c6ef59f23cfd1153a7f6fc7f8bae52341f9"
+ },
+ "command": "QT_QPA_PLATFORM=offscreen .build/qt-sdd/mv2-search-test",
+ "suite": {
+  "ctest": "22/22"
+ },
+ "cases": [
+  {
+   "name": "extracción",
+   "result": "solo conversation_segments; user/assistant; memoria y tombstones"
+  },
+  {
+   "name": "consulta_gato",
+   "result": "conv-a primera",
+   "score": 3.78512
+  },
+  {
+   "name": "consulta_perro",
+   "result": "conv-b primera"
+  },
+  {
+   "name": "mayúsculas_y_acentos",
+   "result": "PERRO y núbe resuelven a la conversación correcta"
+  },
+  {
+   "name": "sin_coincidencias",
+   "result": "vacío"
+  },
+  {
+   "name": "vacía_y_limite",
+   "result": "devuelve todas o el límite indicado"
+  },
+  {
+   "name": "frames_mismo_id",
+   "result": "se fusionan en una conversación"
+  }
+ ],
+ "scope": "Recuperación léxica local por tf-idf sobre conversaciones confirmadas de una memoria MV2. No usa embeddings neuronales ni envía datos fuera del equipo.",
+ "conclusion": "La búsqueda extrae solo conversaciones confirmadas, ignora otros segmentos y ordena por relevancia. Las consultas con mayúsculas o acentos se pliegan; una consulta sin coincidencias devuelve vacío."
+}

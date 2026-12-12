@@ -7,6 +7,7 @@
 #ifdef JULIA_UI_MV2
 #include "mv2_writer.h"
 #include "mv2_preflight.h"
+#include "mv2_search.h"
 #endif
 
 #include <QAction>
@@ -27,6 +28,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QLineEdit>
 #include <QLocale>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -106,6 +108,9 @@ public:
         importMv2_ = addAction(chatMenu, "Retomar conversación MV2…", QStyle::SP_DialogOpenButton);
         importMv2_->setObjectName("import-mv2");
         connect(importMv2_, &QAction::triggered, this, [this] { resumeMv2(); });
+        searchMv2_ = addAction(chatMenu, "&Buscar en una memoria MV2…", QStyle::SP_FileDialogContentsView);
+        searchMv2_->setObjectName("search-mv2");
+        connect(searchMv2_, &QAction::triggered, this, [this] { searchMv2(); });
         exportMv2_ = addAction(chatMenu, "&Exportar texto a una memoria MV2…", QStyle::SP_DialogSaveButton);
         exportMv2_->setObjectName("export-mv2");
         connect(exportMv2_, &QAction::triggered, this, [this] { exportConversationMv2(); });
@@ -551,56 +556,67 @@ private:
         render();
     }
 #ifdef JULIA_UI_MV2
+    bool importMv2Conversation(const Mv2Conversation &conversation) {
+        QString error;
+        if (!store_->importPreview(conversation.history, &error, conversation.title)) {
+            QMessageBox::warning(this, "Memoria MV2", error);
+            return false;
+        }
+        if (!store_->setMemoryState(conversation.memory, conversation.forgotten, &error)) {
+            QMessageBox::warning(this, "Memoria MV2", error);
+            return false;
+        }
+        refreshConversations();
+        render();
+        return true;
+    }
+
     void resumeMv2() {
         const auto path = QFileDialog::getExistingDirectory(this, "Abrir memoria MV2");
         if (path.isEmpty()) return;
         const auto report = inspectMv2Memory(path, true);
-        QStringList labels;
-        QList<QJsonArray> histories;
-        QList<QJsonObject> memories;
-        QList<QJsonObject> forgotten;
-        if (report.value("ok").toBool()) {
-            for (const auto &segment : report.value("segmentos").toArray()) {
-                const auto object = segment.toObject();
-                if (!object.value("segmento").toString().startsWith("conversation_segments/")) continue;
-                for (const auto &frame : object.value("frames").toArray()) {
-                    const auto bytes = QByteArray::fromBase64(frame.toObject().value("contenido_base64").toString().toLatin1());
-                    const auto record = QJsonDocument::fromJson(bytes).object();
-                    QJsonArray history;
-                    for (const auto &message : record.value("messages").toArray()) {
-                        const auto entry = message.toObject();
-                        const auto role = entry.value("role").toString().toLower();
-                        if (role != "user" && role != "assistant") continue;
-                        const auto content = entry.value("content").toString();
-                        if (content.isEmpty()) continue;
-                        history.append(QJsonObject{{"role", role}, {"text", content}, {"timestamp", entry.value("timestamp")}});
-                    }
-                    if (history.isEmpty()) continue;
-                    labels << QString("%1 · %2").arg(histories.size() + 1).arg(history.first().toObject().value("text").toString().left(64));
-                    histories << history;
-                    memories << record.value("memory").toObject();
-                    forgotten << record.value("memory_forget").toObject();
-                }
-            }
-        }
-        if (labels.isEmpty()) {
+        const auto conversations = extractMv2Conversations(report);
+        if (conversations.isEmpty()) {
             QMessageBox::warning(this, "Memoria MV2", "No se pudo recuperar una conversación confirmada de esta memoria.");
             return;
         }
+        QStringList labels;
+        for (int index = 0; index < conversations.size(); ++index)
+            labels << QString("%1 · %2").arg(index + 1).arg(conversations[index].firstMessage.left(64));
         const auto choice = QInputDialog::getItem(this, "Retomar memoria", "Conversación", labels, 0, false);
         if (choice.isEmpty()) return;
-        const auto index = labels.indexOf(choice);
-        QString error;
-        if (!store_->importPreview(histories.at(index), &error, choice)) {
-            QMessageBox::warning(this, "Memoria MV2", error);
+        importMv2Conversation(conversations.at(labels.indexOf(choice)));
+    }
+
+    void searchMv2() {
+        const auto path = QFileDialog::getExistingDirectory(this, "Abrir memoria MV2");
+        if (path.isEmpty()) return;
+        const auto report = inspectMv2Memory(path, true);
+        const auto conversations = extractMv2Conversations(report);
+        if (conversations.isEmpty()) {
+            QMessageBox::warning(this, "Buscar en MV2", "No se pudo recuperar una conversación confirmada de esta memoria.");
             return;
         }
-        if (!store_->setMemoryState(memories.at(index), forgotten.at(index), &error)) {
-            QMessageBox::warning(this, "Memoria MV2", error);
+        bool accepted = false;
+        const auto query = QInputDialog::getText(this, "Buscar en memoria MV2",
+                                                 "Palabras clave:", QLineEdit::Normal,
+                                                 QString(), &accepted);
+        if (!accepted) return;
+        const auto matches = searchMv2Conversations(conversations, query, 8);
+        if (matches.isEmpty()) {
+            QMessageBox::information(this, "Buscar en MV2", "No hay conversaciones que coincidan con la búsqueda.");
             return;
         }
-        refreshConversations();
-        render();
+        QStringList labels;
+        for (const auto &match : matches) {
+            const auto &conversation = conversations.at(match.index);
+            labels << QString("%1 · %2 — %3").arg(match.index + 1)
+                          .arg(conversation.title.left(48), match.snippet.left(120));
+        }
+        const auto choice = QInputDialog::getItem(this, "Resultados de la búsqueda",
+                                                  "Conversación", labels, 0, false);
+        if (choice.isEmpty()) return;
+        importMv2Conversation(conversations.at(matches.at(labels.indexOf(choice)).index));
     }
     void exportConversationMv2() {
         if (!store_ || backend_.busy() || agentActive_) return;
@@ -957,6 +973,7 @@ private:
         const bool dictating = dictation_.state() != QProcess::NotRunning;
 #ifdef JULIA_UI_MV2
         importMv2_->setEnabled(available && !dictating);
+        searchMv2_->setEnabled(available && !dictating);
         exportMv2_->setEnabled(available && !dictating);
 #endif
         send_->setEnabled(available && backend_.canSend() && !dictating);
@@ -999,6 +1016,7 @@ private:
     QAction *cancelButton_ = nullptr;
 #ifdef JULIA_UI_MV2
     QAction *importMv2_ = nullptr;
+    QAction *searchMv2_ = nullptr;
     QAction *exportMv2_ = nullptr;
 #endif
     QAction *modelsButton_ = nullptr;
