@@ -1,0 +1,121 @@
+{
+ "created_at": "2026-12-12T16:35:00+01:00",
+ "base_commit": "028f28dfed067a3f4174a04ca6126149edaefebd",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": [
+   "CPU(s):                                   8"
+  ],
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+  "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+  "bytes": 153406304,
+  "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "0e57e9921d3feb7ad2098c07d1c7d6e38a59838a005b4af8ff404fec40b9e637"
+ },
+ "source_sha256": {
+  "qt/tests/rewind_full_context.py": "76b4431e3daf444b0c0e936958afd02002884333f13585bdb027714d3c7bd4d3",
+  "qt/engine/ih_session.cpp": "af983ddb66db7cae5d4c2fcbf0aceb7a0743019e050473a3224b20ab2d3f7d82",
+  "qt/engine/ih_session.h": "c66e3a43c53d8467e2a900144e466334bdc9c4b5c128e4a289eab4945b267026",
+  "qt/CMakeLists.txt": "bb12f43ef6d1d18ad820113510767545c75e522f2221380121e541c5a1e0ec42"
+ },
+ "configuration": {
+  "context": 512,
+  "max_tokens": 16,
+  "temperature": 0.0,
+  "backend": [
+   "cpu",
+   "opencl_gen9"
+  ],
+  "scenario": "12 turnos hasta recortar la ventana; se edita la última pregunta",
+  "prompt_tokens_final": 380,
+  "cached_tokens": 0,
+  "safe_behavior": "sin prefijo restaurable se reinicia el estado y se reprocesa el prompt"
+ },
+ "command": "taskset -c 4-7 python3 qt/tests/rewind_full_context.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu|opencl_gen9",
+ "cpu_sessions": [
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "warm_cached_tokens": 0,
+   "warm_prompt_tokens": 380,
+   "clean_prompt_tokens": 380,
+   "warm_peak_rss_kib": 329160,
+   "clean_peak_rss_kib": 251668,
+   "answer": "El mar es un lienzo de colores y sonidos, donde los barcos"
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "warm_cached_tokens": 0,
+   "warm_prompt_tokens": 380,
+   "clean_prompt_tokens": 380,
+   "warm_peak_rss_kib": 306100,
+   "clean_peak_rss_kib": 251308,
+   "answer": "El mar es un lienzo de colores y sonidos, donde los barcos"
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "warm_cached_tokens": 0,
+   "warm_prompt_tokens": 380,
+   "clean_prompt_tokens": 380,
+   "warm_peak_rss_kib": 306136,
+   "clean_peak_rss_kib": 251508,
+   "answer": "El mar es un lienzo de colores y sonidos, donde los barcos"
+  }
+ ],
+ "opencl_sessions": [
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "warm_cached_tokens": 0,
+   "warm_prompt_tokens": 380,
+   "clean_prompt_tokens": 380,
+   "warm_peak_rss_kib": 542856,
+   "clean_peak_rss_kib": 445164,
+   "answer": "El mar es un lienzo de colores y texturas, donde los barcos"
+  },
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "warm_cached_tokens": 0,
+   "warm_prompt_tokens": 380,
+   "clean_prompt_tokens": 380,
+   "warm_peak_rss_kib": 542760,
+   "clean_peak_rss_kib": 445056,
+   "answer": "El mar es un lienzo de colores y texturas, donde los barcos"
+  }
+ ],
+ "summary": {
+  "cpu_sessions": 3,
+  "opencl_sessions": 2,
+  "same_answer_per_backend": true,
+  "warm_cached_tokens": [
+   0
+  ],
+  "prompt_tokens": [
+   380
+  ],
+  "warm_peak_rss_kib_cpu_median": 306136,
+  "clean_peak_rss_kib_cpu_median": 251508
+ },
+ "suite": {
+  "ctest": "24/24",
+  "check_docs": "OK"
+ },
+ "conclusion": "Con 12 turnos la ventana se recorta a 380 tokens de prompt. La edición de la última pregunta no encontró un prefijo restaurable (0 tokens en caché), el motor reinició el estado y la respuesta coincidió con la sesión limpia. Se repitió 3/3 en CPU y 2/2 en OpenCL; el pico de RSS del proceso caliente incluye las instantáneas de los turnos recortados."
+}

@@ -256,7 +256,9 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
    la petición diverge, se restaura la más reciente de ese hilo que sigue siendo
    prefijo. La equivalencia con una sesión limpia y el cambio de conversación
    están medidos en la sección 9. La cancelación con `SIGTERM` conserva el
-   proceso; queda probar la restauración con el contexto lleno.
+   proceso. Con el contexto lleno se recortan turnos completos; si el prefijo
+   restaurable desaparece, el motor reinicia el estado y reproduce la respuesta
+   de una sesión limpia.
 3. **Planificador JSON.** La caché de máscaras ya evita repetir validaciones; la
    siguiente mejora es un índice de transiciones por estado y un vocabulario
    reducido para las claves estructurales.
@@ -595,8 +597,8 @@ Cubre backend, conversaciones, contenido, herramientas, propuestas, render del
 chat, diálogo de modelos, protocolo de ambos motores, ajustes, conocimiento,
 catálogo, indexador, MV2, búsqueda por relevancia sobre MV2, descarga, el índice
 de memoria por conversación, la fusión de memoria entre conversaciones, la
-equivalencia de la restauración LFM2, el cambio de conversación y la cancelación
-con `SIGTERM` cuando se aporta `JULIA_TEST_MODEL`. La
+equivalencia de la restauración LFM2, el cambio de conversación, el contexto
+lleno y la cancelación con `SIGTERM` cuando se aporta `JULIA_TEST_MODEL`. La
 prueba de chat comprueba que el avatar de Julia se renderiza, que el evento
 `answer` guarda el índice de memoria, que la memoria MV2 se puede exportar y
 retomar y que la acción de olvidar persiste sus tombstones.
@@ -651,6 +653,14 @@ responde con `cancelled`, sigue vivo y atiende otra petición.
 ```bash
 JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
 python3 qt/tests/cancel_generation.py .build/qt-sdd/engine/julia-inference-engine
+```
+
+El contexto lleno se ejercita con doce turnos hasta que el motor recorta la
+ventana y después edita la última pregunta.
+
+```bash
+JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
+python3 qt/tests/rewind_full_context.py .build/qt-sdd/engine/julia-inference-engine
 ```
 
 ### Serie de veinte sesiones en CPU
@@ -708,6 +718,8 @@ Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY
 | Aislamiento de puntos | Otra conversación no reutiliza los tokens de A | Verificado: 0 tokens en caché y misma salida que sesión limpia |
 | Cancelar generación | `SIGTERM` marca `cancelled` y el proceso sigue vivo | Verificado: 3/3 CPU y 2/2 OpenCL; siguiente turno correcto |
 | Prefijo cancelado | El texto parcial no avanza la caché | El motor reinicia el estado y conserva las instantáneas |
+| Contexto lleno | La edición coincide con una sesión limpia | Verificado: 3/3 CPU y 2/2 OpenCL; prompt recortado a 380 tokens |
+| Contexto sin prefijo | Si no queda prefijo restaurable, se reinicia de forma segura | Verificado: 0 tokens en caché y misma respuesta |
 
 ### 9.4 Pruebas que faltan antes de anunciar el perfil rápido
 
@@ -716,8 +728,9 @@ Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY
 2. Repetir la serie CPU en reposo y en carga controlada, registrando frecuencia de CPU, potencia y versión exacta del ejecutable.
 3. Comparar la continuación con una sesión limpia que reciba el mismo historial:
    prefijo idéntico, divergencia en la última palabra, cambio de tema y contexto
-   lleno. La edición del último turno ya está cubierta; faltan los otros tres
-   escenarios.
+   lleno. La edición del último turno y el contexto lleno ya están cubiertos;
+   faltan el prefijo idéntico, la divergencia en la última palabra y el cambio
+   de tema.
 4. Probar recuerdos contradictorios y su fusión entre dos conversaciones,
    reapertura MV2 tras reiniciar, rechazo de una herramienta y fallo de disco
    durante la exportación.
@@ -739,7 +752,7 @@ Prioridades:
 
 1. Medir veinte sesiones y publicar p50/p95.
 2. Instantánea del estado LFM2: completada para reintentos del último turno,
-   cambio de conversación y cancelación; queda el contexto lleno.
+   cambio de conversación, cancelación y contexto lleno.
 3. Índice de memoria por hilo, olvido, fusión entre conversaciones y búsqueda
    MV2 por relevancia: completado; siguiente paso, embeddings neuronales e
    índice persistente sobre MV2.
@@ -761,6 +774,8 @@ Prioridades:
 - [Evidencia de cambio de conversación](evidencias/cambio-conversacion-lfm2-2026-12-12.json)
 - [Prueba de cancelación](../qt/tests/cancel_generation.py)
 - [Evidencia de cancelación](evidencias/cancelacion-lfm2-2026-12-12.json)
+- [Prueba de contexto lleno](../qt/tests/rewind_full_context.py)
+- [Evidencia de contexto lleno](evidencias/contexto-lleno-lfm2-2026-12-12.json)
 - [Pruebas del motor](../qt/tests/engine_protocol_test.cpp)
 - [Adaptador de sesión](../qt/engine/ih_session.cpp)
 - [Ventana Qt](../qt/src/main.cpp)
@@ -1011,6 +1026,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [paquete-sdd-2026-12-06.json](evidencias/paquete-sdd-2026-12-06.json)
 - [cambio-conversacion-lfm2-2026-12-12.json](evidencias/cambio-conversacion-lfm2-2026-12-12.json)
 - [cancelacion-lfm2-2026-12-12.json](evidencias/cancelacion-lfm2-2026-12-12.json)
+- [contexto-lleno-lfm2-2026-12-12.json](evidencias/contexto-lleno-lfm2-2026-12-12.json)
 - [memoria-compartida-2026-12-12.json](evidencias/memoria-compartida-2026-12-12.json)
 - [memoria-indice-2026-12-12.json](evidencias/memoria-indice-2026-12-12.json)
 - [mv2-busqueda-2026-12-12.json](evidencias/mv2-busqueda-2026-12-12.json)
