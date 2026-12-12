@@ -1,0 +1,85 @@
+{
+ "created_at": "2026-12-12T20:00:00+01:00",
+ "base_commit": "50ddaf40230188c096d3f30175df1d51728f7216",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+  "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062"
+ },
+ "binaries": {
+  "before_sg32": "73c5a477e628fa87dce9279ea09f70022e38b2cb295d7e823b7904f599466710",
+  "after_sg32": "7891efc7009e6cdd84e063252a69adffa3862c4d9558b0d74d4e400f751c23da"
+ },
+ "source_sha256": {
+  "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl": "c9f12cb3c4488d2b3f00ce7d7ab3c7684d858ba89b240421833ae73522e02350",
+  "qt/third_party/inference-engine/src/gpu_model.cpp": "7909603a3862a96f539d97e6cd1f153e60cdc6a59332615b5dff9ef72d2ad956"
+ },
+ "configuration": {
+  "context": 2048,
+  "prompt_bytes": 6000,
+  "max_tokens": 16,
+  "temperature": 0.0,
+  "runs_per_case": 2,
+  "prompt": "texto largo + pregunta sobre el texto"
+ },
+ "results": {
+  "f16_before": {
+   "prefill_seconds": [
+    13.047,
+    13.345
+   ],
+   "generation_seconds": [
+    0.733,
+    0.726
+   ]
+  },
+  "f16_after": {
+   "prefill_seconds": [
+    9.238,
+    9.284
+   ],
+   "generation_seconds": [
+    0.506,
+    0.499
+   ]
+  },
+  "f32_before": {
+   "prefill_seconds": [
+    13.562,
+    13.62
+   ],
+   "generation_seconds": [
+    0.73,
+    0.725
+   ]
+  },
+  "f32_after": {
+   "prefill_seconds": [
+    9.426,
+    9.44
+   ],
+   "generation_seconds": [
+    0.508,
+    0.509
+   ]
+  }
+ },
+ "summary": {
+  "f16_prefill_improvement_percent": 29.2,
+  "f32_prefill_improvement_percent": 30.5,
+  "f16_vs_f32_after_percent": 2.0,
+  "same_text": true
+ },
+ "suite": {
+  "ctest": "25/25",
+  "check_docs": "OK"
+ },
+ "conclusion": "La atención SG32 también se aplicó a KV f16. En el prompt largo, f16 bajó de ~13,2 s a ~9,3 s y f32 de ~13,6 s a ~9,4 s. Con SG32, f16 queda ~2 % por delante de f32 en prefill largo y ahorra memoria, pero en contexto 512 sigue siendo algo más lento; f32 permanece por defecto por calidad y previsibilidad."
+}

@@ -1562,14 +1562,16 @@ void OpenCLModel::run_attention(int64_t layer_index, int64_t tokens, int64_t sta
         args.push_back(KernelArg::int_arg(static_cast<int32_t>(layer.block_size)));
         args.push_back(KernelArg::int_arg(static_cast<int32_t>(layer.sinks)));
         args.push_back(KernelArg::int_arg(static_cast<int32_t>(layer.recent)));
+        const bool sg32_attention =
+            attn_sg32_ && spec_.key_length <= 128 &&
+            spec_.key_length % 32 == 0;
         const std::string flash_name =
             quant ? "attention_flash_quant"
                   : (kv_type_ == KvType::f16
-                         ? "attention_flash_f16"
-                         : ((attn_sg32_ && spec_.key_length <= 128 &&
-                             spec_.key_length % 32 == 0)
-                                ? "attention_flash_f32_sg"
-                                : "attention_flash_f32"));
+                         ? (sg32_attention ? "attention_flash_f16_sg"
+                                           : "attention_flash_f16")
+                         : (sg32_attention ? "attention_flash_f32_sg"
+                                           : "attention_flash_f32"));
         run(flash_name,
             {static_cast<size_t>(tokens * spec_.key_length),
              static_cast<size_t>(layer.n_heads)},

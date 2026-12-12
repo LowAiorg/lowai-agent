@@ -146,8 +146,11 @@ quedó empatado en prefill. El prefill MoE agrupado reduce los lanzamientos de
 
 La atención flash f32 usa reducción por subgrupos de 32 lanes. En un prompt de
 6.000 bytes con contexto 2.048, el tiempo de atención bajó de 7,57 s a 3,45 s
-(−54 %) y el total de dispositivo de 13,86 s a 10,49 s (−24 %). La ruta anterior
-se conserva para KV f16/cuantizada y dispositivos sin subgrupos de 32.
+(−54 %) y el total de dispositivo de 13,86 s a 10,49 s (−24 %). La misma
+reducción se aplicó a KV f16: el prefill largo bajó de ~13,2 s a ~9,3 s. Con
+SG32, f16 queda ~2 % por delante de f32 en prefill largo y ahorra memoria, pero
+sigue siendo algo más lento en contexto 512; f32 permanece por defecto. La ruta
+anterior se conserva para KV cuantizada y dispositivos sin subgrupos de 32.
 
 La primera petición debe reiniciar el estado recurrente: los buffers OpenCL se
 crean vacíos y el estado shortconv de LFM2 no puede leerse con basura. El motor
@@ -807,7 +810,8 @@ en otra GPU. Evidencia:
 | Equivalencia MoE | Mismo texto que la ruta por experto | Verificado con 16 y 64 tokens |
 | Atención flash SG32 | Atención de contexto largo más rápida | 7,57 s → 3,45 s (−54 %) |
 | Total dispositivo OpenCL | Menos tiempo con el mismo texto | 13,86 s → 10,49 s (−24 %) |
-| Fallback de atención | KV f16/quant y GPU sin SG32 conservan la ruta anterior | Sin cambios de texto |
+| Atención f16 SG32 | La caché f16 también usa subgrupos | Prefill largo ~13,2 s → ~9,3 s |
+| Fallback de atención | KV cuantizada y GPU sin SG32 conservan la ruta anterior | Sin cambios de texto |
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
 | Aislamiento de puntos | Otra conversación no reutiliza los tokens de A | Verificado: 0 tokens en caché y misma salida que sesión limpia |
@@ -895,6 +899,7 @@ Prioridades:
 - [MoE 8B en OpenCL 2026-12-12](evidencias/gpu-moe-2026-12-12.json)
 - [Prefill MoE agrupado 2026-12-12](evidencias/gpu-moe-agrupado-2026-12-12.json)
 - [Atención flash SG32 2026-12-12](evidencias/gpu-attention-sg-2026-12-12.json)
+- [Atención f16 SG32 2026-12-12](evidencias/gpu-attention-f16-sg-2026-12-12.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Evidencias históricas](evidencias/)
 
@@ -1123,6 +1128,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [gemma3-cuda-turbo3-final-1800.json](evidencias/gemma3-cuda-turbo3-final-1800.json)
 - [gpu-inferencia-larga.json](evidencias/gpu-inferencia-larga.json)
 - [gpu-optimizacion-2026-12-12.json](evidencias/gpu-optimizacion-2026-12-12.json)
+- [gpu-attention-f16-sg-2026-12-12.json](evidencias/gpu-attention-f16-sg-2026-12-12.json)
 - [gpu-attention-sg-2026-12-12.json](evidencias/gpu-attention-sg-2026-12-12.json)
 - [gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json)
 - [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json)
