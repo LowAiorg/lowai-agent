@@ -12,11 +12,18 @@ import tempfile
 import time
 
 
-def measure(engine, model, session, backend):
+def measure(engine, model, session, backend, cold=False):
+    if cold:
+        descriptor = os.open(model, os.O_RDONLY)
+        try:
+            os.posix_fadvise(descriptor, 0, 0, os.POSIX_FADV_DONTNEED)
+        finally:
+            os.close(descriptor)
     with tempfile.TemporaryDirectory() as home:
         env = dict(os.environ, JULIA_HOME=home, JULIA_CPP_MODEL=model,
                    JULIA_CPP_CONTEXT="512", JULIA_CPP_MAX_TOKENS="16",
                    JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
+        process_started = time.monotonic()
         with subprocess.Popen([engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               text=True, bufsize=1) as proc:
             first_text = None
@@ -35,6 +42,7 @@ def measure(engine, model, session, backend):
 
             try:
                 receive("ready")
+                load_seconds = round(time.monotonic() - process_started, 3)
                 history = []
                 for question in ("Mi gato se llama Nube. Responde solo: entendido.",
                                  "Escribe una frase breve sobre mi gato.",
@@ -48,7 +56,9 @@ def measure(engine, model, session, backend):
                     elapsed = time.monotonic() - start
                     status = Path(f"/proc/{proc.pid}/status").read_text()
                     peak_kib = int(next(line for line in status.splitlines() if line.startswith("VmHWM:")).split()[1])
-                    print(json.dumps(dict(session=session, backend=backend, peak_rss_kib=peak_kib, model=Path(model).name, turn=len(history)//2 + 1,
+                    print(json.dumps(dict(session=session, backend=backend, cold=cold,
+                                          load_seconds=load_seconds, peak_rss_kib=peak_kib,
+                                          model=Path(model).name, turn=len(history)//2 + 1,
                                           first_delta_seconds=round(first_text-start, 3) if first_text else None,
                                           wall_seconds=round(elapsed, 3), **answer),
                                      ensure_ascii=False), flush=True)
@@ -65,9 +75,11 @@ if __name__ == "__main__":
     parser.add_argument("models", nargs="+")
     parser.add_argument("--sessions", type=int, default=1)
     parser.add_argument("--backend", choices=("cpu", "opencl_gen9"), default="cpu")
+    parser.add_argument("--cold", action="store_true",
+                        help="pide al sistema descartar las páginas del GGUF antes de cada sesión")
     args = parser.parse_args()
     if args.sessions < 1:
         parser.error("--sessions debe ser positivo")
     for session in range(1, args.sessions + 1):
         for candidate in args.models:
-            measure(args.engine, candidate, session, args.backend)
+            measure(args.engine, candidate, session, args.backend, args.cold)
