@@ -1,0 +1,74 @@
+{
+ "created_at": "2026-12-12T23:00:00+01:00",
+ "base_commit": "ae75c5b5f68258cb8674a76a7c3bfe679d50fd4a",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": "Intel Core i5-8265U",
+  "affinity": "4-7",
+  "threads": 4
+ },
+ "models": {
+  "lfm2.5-230m": {
+   "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062"
+  },
+  "qwen2.5-1.5b": {
+   "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+  }
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "7935fc83de9676891a1c4881394216b85a483df7cf050f0f22a5939b11dff303"
+ },
+ "configuration": {
+  "pairs": 10,
+  "order": "LFM2 seguido de Qwen en cada par",
+  "backend": "cpu",
+  "context": 512,
+  "max_tokens": 16
+ },
+ "lfm2.5-230m": {
+  "turn1": {
+   "first_delta_median": 1.026,
+   "first_delta_p95": 1.202,
+   "wall_median": 1.131,
+   "prefill_median": 1.024
+  },
+  "turn2": {
+   "first_delta_median": 0.243,
+   "first_delta_p95": 0.255,
+   "wall_median": 0.436,
+   "prefill_median": 0.241
+  },
+  "turn3": {
+   "first_delta_median": 0.249,
+   "first_delta_p95": 0.277,
+   "wall_median": 0.441,
+   "prefill_median": 0.247
+  }
+ },
+ "qwen2.5-1.5b": {
+  "turn1": {
+   "first_delta_median": 8.188,
+   "first_delta_p95": 9.742,
+   "wall_median": 8.668,
+   "prefill_median": 8.186
+  },
+  "turn2": {
+   "first_delta_median": 2.248,
+   "first_delta_p95": 2.577,
+   "wall_median": 3.599,
+   "prefill_median": 2.247
+  },
+  "turn3": {
+   "first_delta_median": 2.872,
+   "first_delta_p95": 3.202,
+   "wall_median": 4.503,
+   "prefill_median": 2.87
+  }
+ },
+ "suite": {
+  "ctest": "26/26",
+  "check_docs": "OK"
+ },
+ "conclusion": "Diez pares alternos LFM2→Qwen no muestran sesgo de orden: LFM2 queda en 1,03/0,24/0,25 s y Qwen en 8,19/2,25/2,87 s, en línea con las series separadas. Se mantiene la diferencia de perfiles y no se detecta calentamiento acumulado relevante en esta muestra."
+}

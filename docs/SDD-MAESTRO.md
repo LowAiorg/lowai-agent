@@ -779,6 +779,11 @@ El turno 1 confirma que el perfil de calidad no es interactivo en este equipo.
 Los turnos con caché mejoran, pero siguen por encima del perfil rápido.
 Evidencia: [cpu-qwen15-20-2026-12-12.json](evidencias/cpu-qwen15-20-2026-12-12.json).
 
+Diez pares alternos LFM2→Qwen no muestran sesgo de orden: LFM2 queda en
+1,03/0,24/0,25 s y Qwen en 8,19/2,25/2,87 s, en línea con las series
+separadas. Evidencia:
+[cpu-order-10-2026-12-12.json](evidencias/cpu-order-10-2026-12-12.json).
+
 ### Hilos y afinidad de CPU
 
 El motor lee la máscara de afinidad (`sched_getaffinity`) y usa como máximo
@@ -874,6 +879,7 @@ en otra GPU. Evidencia:
 | Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M CPU/OpenCL y Qwen2.5-1.5B CPU; faltan Qwen0.5B y otras GPU. |
 | Afinidad de CPU | No usar más hilos que núcleos disponibles | Verificado con `sched_getaffinity` |
 | Carga controlada | Medir con CPU 0-3 saturadas | Turno 1: 2,21 s frente a 1,03 s en reposo |
+| Orden alterno | LFM2 y Qwen sin sesgo de orden | 10 pares; medianas estables |
 | Potencia y frecuencia | Registrar frecuencia y potencia | Frecuencia 2,60-3,70 GHz; sin sensor de potencia |
 | Paquete Debian | Contenido, motores y SDD | `check-qt-deb.sh` OK |
 | Actualización y desinstalación | 0.1.4 → 0.1.5 sin restos | 102 archivos; `check-qt-deb-lifecycle.sh` OK |
@@ -919,8 +925,9 @@ en otra GPU. Evidencia:
 
 ### 9.4 Pruebas que faltan antes de anunciar el perfil rápido
 
-1. Repetir al menos veinte sesiones por configuración, alternando el orden de los
-   modelos y separando carga en frío, primer turno y continuación.
+1. Veinte sesiones por configuración: hechas para LFM2 CPU/OpenCL y Qwen1.5B
+   CPU; diez pares alternos no muestran sesgo de orden. Falta aislar la carga en
+   frío del primer turno y de la continuación.
 2. Serie CPU en reposo y en carga controlada: hecha con frecuencia, hash del
    ejecutable y `stress-ng`. La potencia no está disponible porque no hay sensor
    RAPL accesible.
@@ -1005,6 +1012,7 @@ Prioridades:
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Hilos y afinidad 2/4/8 2026-12-12](evidencias/cpu-hilos-2-8-2026-12-12.json)
 - [Carga controlada CPU 2026-12-12](evidencias/cpu-carga-10-2026-12-12.json)
+- [Orden alterno LFM2/Qwen 2026-12-12](evidencias/cpu-order-10-2026-12-12.json)
 - [Ciclo de vida del paquete Debian 2026-12-12](evidencias/paquete-lifecycle-2026-12-12.json)
 - [Serie Qwen2.5-1.5B CPU 2026-12-12](evidencias/cpu-qwen15-20-2026-12-12.json)
 - [Prueba de ciclo de vida](../scripts/ci/check-qt-deb-lifecycle.sh)
@@ -1214,6 +1222,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [catalogo-hf-verificacion.json](evidencias/catalogo-hf-verificacion.json)
 - [cpu-carga-10-2026-12-12.json](evidencias/cpu-carga-10-2026-12-12.json)
 - [cpu-hilos-2-8-2026-12-12.json](evidencias/cpu-hilos-2-8-2026-12-12.json)
+- [cpu-order-10-2026-12-12.json](evidencias/cpu-order-10-2026-12-12.json)
 - [cpu-qwen15-20-2026-12-12.json](evidencias/cpu-qwen15-20-2026-12-12.json)
 - [continuacion-gemma3-cpu-turbo3.json](evidencias/continuacion-gemma3-cpu-turbo3.json)
 - [diff-check.log](evidencias/continuacion-sdd/diff-check.log)
