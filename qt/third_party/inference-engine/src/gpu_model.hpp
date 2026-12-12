@@ -391,8 +391,8 @@ private:
     Tensor moe_expert_offsets_;
     Tensor moe_block_experts_;
     Tensor moe_block_offsets_;
-    Tensor moe_down_block_experts_;
-    Tensor moe_down_block_offsets_;
+    Tensor moe_t8_block_experts_;
+    Tensor moe_t8_block_offsets_;
     Tensor moe_token_slots_;
     Tensor moe_token_weights_;
     Tensor moe_grouped_act_;

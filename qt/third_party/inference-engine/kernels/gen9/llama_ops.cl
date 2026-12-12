@@ -3609,6 +3609,115 @@ __kernel void moe_grouped_gate_up_act_q4k(
 }
 
 SG8
+__kernel void moe_grouped_gate_up_act_q4k_t8(
+        __global const uchar * gate_weights,
+        __global const uchar * up_weights,
+        __global const float * x,
+        __global float * out,
+        const int cols,
+        __global const int * route_tokens,
+        __global const int * expert_offsets,
+        __global const int * block_experts,
+        __global const int * block_offsets,
+        const int gate_stride,
+        const int up_stride,
+        const int x_stride,
+        const int relu) {
+    const int gid = (int) get_global_id(0);
+    const int row = gid >> 3;
+    const int lane = gid & 7;
+    const int within = lane * 4;
+    const int block = (int) get_global_id(1);
+    const int expert = block_experts[block];
+    const int start = expert_offsets[expert];
+    const int n = expert_offsets[expert + 1] - start;
+    const int base_slot = block_offsets[block];
+    if (base_slot >= n) return;
+    const int count = min(8, n - base_slot);
+    const int rows = (int) get_global_size(0) >> 3;
+    const int blocks = cols >> 8;
+    const __global uchar * gate_base =
+        gate_weights + (size_t) expert * gate_stride + (size_t) row * blocks * 144;
+    const __global uchar * up_base =
+        up_weights + (size_t) expert * up_stride + (size_t) row * blocks * 144;
+    const __global float * xs[8];
+    #pragma unroll
+    for (int t = 0; t < 8; ++t) {
+        const int slot = min(base_slot + t, n - 1);
+        xs[t] = x + (size_t) route_tokens[start + slot] * x_stride;
+    }
+    float sg[8];
+    float su[8];
+    #pragma unroll
+    for (int t = 0; t < 8; ++t) {
+        sg[t] = 0.0f;
+        su[t] = 0.0f;
+    }
+    for (int b = 0; b < blocks; ++b) {
+        const __global uchar * gblk = gate_base + b * 144;
+        const __global uchar * ublk = up_base + b * 144;
+        const float gd = (float) vload_half(0, (const __global half *) gblk);
+        const float gdm = (float) vload_half(0, (const __global half *) (gblk + 2));
+        const float ud = (float) vload_half(0, (const __global half *) ublk);
+        const float udm = (float) vload_half(0, (const __global half *) (ublk + 2));
+        int gsc[8];
+        int gmn[8];
+        int usc[8];
+        int umn[8];
+        for (int j = 0; j < 4; ++j) {
+            gsc[j] = (int) (gblk[4 + j] & 0x3F);
+            gmn[j] = (int) (gblk[8 + j] & 0x3F);
+            gsc[j + 4] = (int) ((gblk[12 + j] & 0x0F) | ((gblk[4 + j] >> 2) & 0x30));
+            gmn[j + 4] = (int) ((gblk[12 + j] >> 4) | ((gblk[8 + j] >> 2) & 0x30));
+            usc[j] = (int) (ublk[4 + j] & 0x3F);
+            umn[j] = (int) (ublk[8 + j] & 0x3F);
+            usc[j + 4] = (int) ((ublk[12 + j] & 0x0F) | ((ublk[4 + j] >> 2) & 0x30));
+            umn[j + 4] = (int) ((ublk[12 + j] >> 4) | ((ublk[8 + j] >> 2) & 0x30));
+        }
+        const __global uchar * gq = gblk + 16;
+        const __global uchar * uq = ublk + 16;
+        #pragma unroll
+        for (int pair = 0; pair < 4; ++pair) {
+            const int even = pair * 2;
+            const int odd = even + 1;
+            const float gs0 = gd * (float) gsc[even];
+            const float gm0 = gdm * (float) gmn[even];
+            const float gs1 = gd * (float) gsc[odd];
+            const float gm1 = gdm * (float) gmn[odd];
+            const float us0 = ud * (float) usc[even];
+            const float um0 = udm * (float) umn[even];
+            const float us1 = ud * (float) usc[odd];
+            const float um1 = udm * (float) umn[odd];
+            const int4 gpacked = convert_int4(vload4(0, gq + pair * 32 + within));
+            const int4 upacked = convert_int4(vload4(0, uq + pair * 32 + within));
+            const int offset = b * 256 + pair * 64;
+            #pragma unroll
+            for (int t = 0; t < 8; ++t) {
+                const __global float * xp = xs[t];
+                const float4 xv0 = vload4(0, xp + offset + within);
+                const float4 xv1 = vload4(0, xp + offset + 32 + within);
+                const float xs0 = xv0.x + xv0.y + xv0.z + xv0.w;
+                const float xs1 = xv1.x + xv1.y + xv1.z + xv1.w;
+                sg[t] += gs0 * dot(convert_float4(gpacked & 0x0F), xv0) - gm0 * xs0;
+                sg[t] += gs1 * dot(convert_float4((gpacked >> 4) & 0x0F), xv1) - gm1 * xs1;
+                su[t] += us0 * dot(convert_float4(upacked & 0x0F), xv0) - um0 * xs0;
+                su[t] += us1 * dot(convert_float4((upacked >> 4) & 0x0F), xv1) - um1 * xs1;
+            }
+        }
+    }
+    #pragma unroll
+    for (int t = 0; t < 8; ++t) {
+        const float gate = sub_group_reduce_add(sg[t]);
+        const float up = sub_group_reduce_add(su[t]);
+        if (t < count && lane == 0) {
+            const float activated = relu != 0 ? max(gate, 0.0f)
+                                              : gate / (1.0f + exp(-gate));
+            out[(size_t) (start + base_slot + t) * rows + row] = activated * up;
+        }
+    }
+}
+
+SG8
 __kernel void moe_grouped_down_q4k(
         __global const uchar * weights,
         __global const float * act,

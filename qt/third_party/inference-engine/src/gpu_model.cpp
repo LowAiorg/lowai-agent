@@ -657,9 +657,9 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
             runtime_.create_empty_buffer(grouped_blocks * sizeof(int32_t));
         moe_block_offsets_.buffer =
             runtime_.create_empty_buffer(grouped_blocks * sizeof(int32_t));
-        moe_down_block_experts_.buffer =
+        moe_t8_block_experts_.buffer =
             runtime_.create_empty_buffer(grouped_blocks * sizeof(int32_t));
-        moe_down_block_offsets_.buffer =
+        moe_t8_block_offsets_.buffer =
             runtime_.create_empty_buffer(grouped_blocks * sizeof(int32_t));
         moe_token_slots_.buffer =
             runtime_.create_empty_buffer(grouped_slots * sizeof(int32_t));
@@ -3212,6 +3212,9 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                     layer.up_exps.type == "Q4_K" &&
                     (layer.down_exps.type == "Q4_K" ||
                      layer.down_exps.type == "Q6_K");
+                const char * t8_env = std::getenv("JULIA_OPENCL_MOE_T8");
+                const bool use_t8 = grouped_prefill && t8_env != nullptr &&
+                                    t8_env[0] == '1';
                 bool grouped_done = false;
                 if (grouped_prefill) {
                     const int64_t topk = layer.expert_used;
@@ -3233,6 +3236,8 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                             static_cast<size_t>(count), 0);
                         std::vector<int32_t> block_experts;
                         std::vector<int32_t> block_offsets;
+                        std::vector<int32_t> t8_block_experts;
+                        std::vector<int32_t> t8_block_offsets;
                         int64_t cursor = 0;
                         for (int64_t expert = 0; expert < layer.experts; ++expert) {
                             expert_offsets[static_cast<size_t>(expert)] =
@@ -3246,6 +3251,16 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                                  base_slot += 4) {
                                 block_experts.push_back(static_cast<int32_t>(expert));
                                 block_offsets.push_back(static_cast<int32_t>(base_slot));
+                            }
+                            if (use_t8) {
+                                for (int64_t base_slot = 0;
+                                     base_slot < static_cast<int64_t>(token_list.size());
+                                     base_slot += 8) {
+                                    t8_block_experts.push_back(
+                                        static_cast<int32_t>(expert));
+                                    t8_block_offsets.push_back(
+                                        static_cast<int32_t>(base_slot));
+                                }
                             }
                             for (size_t index = 0; index < token_list.size(); ++index) {
                                 const int32_t token = token_list[index];
@@ -3283,15 +3298,26 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                             runtime_.write_buffer(
                                 moe_block_offsets_.buffer, block_offsets.data(),
                                 block_offsets.size() * sizeof(int32_t));
+                            if (use_t8) {
+                                runtime_.write_buffer(
+                                    moe_t8_block_experts_.buffer,
+                                    t8_block_experts.data(),
+                                    t8_block_experts.size() * sizeof(int32_t));
+                                runtime_.write_buffer(
+                                    moe_t8_block_offsets_.buffer,
+                                    t8_block_offsets.data(),
+                                    t8_block_offsets.size() * sizeof(int32_t));
+                            }
                             runtime_.write_buffer(
                                 moe_token_slots_.buffer, token_slots.data(),
                                 token_slots.size() * sizeof(int32_t));
                             runtime_.write_buffer(
                                 moe_token_weights_.buffer, token_weights.data(),
                                 token_weights.size() * sizeof(float));
-                            run("moe_grouped_gate_up_act_q4k",
+                            run(use_t8 ? "moe_grouped_gate_up_act_q4k_t8"
+                                       : "moe_grouped_gate_up_act_q4k",
                                 {static_cast<size_t>(layer.gate_exps.rows * 8),
-                                 num_blocks},
+                                 use_t8 ? t8_block_experts.size() : num_blocks},
                                 {8, 1},
                                 {KernelArg::buffer_arg(layer.gate_exps.buffer),
                                  KernelArg::buffer_arg(layer.up_exps.buffer),
@@ -3301,8 +3327,12 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                                      layer.gate_exps.cols)),
                                  KernelArg::buffer_arg(moe_route_tokens_.buffer),
                                  KernelArg::buffer_arg(moe_expert_offsets_.buffer),
-                                 KernelArg::buffer_arg(moe_block_experts_.buffer),
-                                 KernelArg::buffer_arg(moe_block_offsets_.buffer),
+                                 KernelArg::buffer_arg(
+                                     use_t8 ? moe_t8_block_experts_.buffer
+                                            : moe_block_experts_.buffer),
+                                 KernelArg::buffer_arg(
+                                     use_t8 ? moe_t8_block_offsets_.buffer
+                                            : moe_block_offsets_.buffer),
                                  KernelArg::int_arg(static_cast<int32_t>(gate_block)),
                                  KernelArg::int_arg(static_cast<int32_t>(up_block)),
                                  KernelArg::int_arg(static_cast<int32_t>(n_embd)),

@@ -63,7 +63,9 @@ tokens. El resto conserva el camino por experto.
 | Texto con 64 tokens | idéntico | idéntico |
 
 La reducción de lanzamientos es del 61 % y el prefill baja alrededor del 22 %.
-Evidencia: [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json).
+Una variante T8 del gate/up agrupado (`JULIA_OPENCL_MOE_T8=1`) quedó en 3,20 s
+frente a 2,93 s de T4; se conserva solo como control opt-in. Evidencia:
+[gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json).
 
 ## Atención flash de contexto largo
 

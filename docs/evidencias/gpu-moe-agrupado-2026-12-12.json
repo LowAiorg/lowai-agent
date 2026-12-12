@@ -16,12 +16,12 @@
  },
  "binaries": {
   "per_expert": "73c5a477e628fa87dce9279ea09f70022e38b2cb295d7e823b7904f599466710",
-  "grouped": "2057416c672e6c82c5d31231ef83dcf44420bab9a592ffc5730fb7fc6e282b8e"
+  "grouped": "4743d7bd3b9decaf68b84383dcfe9843cbd5d4ec37b75502fece2ded762d9ad0"
  },
  "source_sha256": {
-  "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl": "6fb52632949d25165198df20bcba666478519e4c1f72661502dcfcf98c04c3c0",
-  "qt/third_party/inference-engine/src/gpu_model.cpp": "26c0eab82f7f6c0528eed085a1b5514f0910ce42fbb44956a0b3dc7f3c232f8c",
-  "qt/third_party/inference-engine/src/gpu_model.hpp": "bd3605d477ea8188c28d15008d765a1f68ca9f2eaaeed2a9ef4e4b0d09829d09"
+  "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl": "d450093eb8b121ac75547316d15116141e913162ba1675133d454e7c4a5e4c7d",
+  "qt/third_party/inference-engine/src/gpu_model.cpp": "b6df673e29db79f0fd46f7b5304027e34d613ca082f817368e764b03f0608600",
+  "qt/third_party/inference-engine/src/gpu_model.hpp": "b6f2608bca9b514fee94295af83aa50732b81616a34fef4b267c17dabb34ad82"
  },
  "configuration": {
   "context": 512,
@@ -168,5 +168,11 @@
   "ctest": "25/25",
   "check_docs": "OK"
  },
- "conclusion": "El prefill MoE agrupado reduce los lanzamientos de 2832 a 1111 y, en la comparación alterna, el prefill mediano baja de 4,17 s a 3,27 s (~22 %). La generación queda igual o algo mejor. El texto generado coincide con la ruta anterior en 16 y 64 tokens. La ruta se activa para gate/up Q4_K y down Q4_K/Q6_K con lotes de tres o más tokens; el resto conserva el camino por experto."
+ "conclusion": "El prefill MoE agrupado reduce los lanzamientos de 2832 a 1111 y, en la comparación alterna, el prefill mediano baja de 4,17 s a 3,27 s (~22 %). La generación queda igual o algo mejor. El texto generado coincide con la ruta anterior en 16 y 64 tokens. La ruta se activa para gate/up Q4_K y down Q4_K/Q6_K con lotes de tres o más tokens; el resto conserva el camino por experto.",
+ "t8_gate_up": {
+  "status": "opt-in y más lento",
+  "t4_prefill_median": 2.93,
+  "t8_prefill_median": 3.2,
+  "note": "JULIA_OPENCL_MOE_T8=1; no se activa por defecto"
+ }
 }
