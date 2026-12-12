@@ -597,8 +597,9 @@ Cubre backend, conversaciones, contenido, herramientas, propuestas, render del
 chat, diálogo de modelos, protocolo de ambos motores, ajustes, conocimiento,
 catálogo, indexador, MV2, búsqueda por relevancia sobre MV2, descarga, el índice
 de memoria por conversación, la fusión de memoria entre conversaciones, la
-equivalencia de la restauración LFM2, el cambio de conversación, el contexto
-lleno y la cancelación con `SIGTERM` cuando se aporta `JULIA_TEST_MODEL`. La
+equivalencia de la restauración LFM2, la matriz de prefijo idéntico/última
+palabra/tema/memoria, el cambio de conversación, el contexto lleno y la
+cancelación con `SIGTERM` cuando se aporta `JULIA_TEST_MODEL`. La
 prueba de chat comprueba que el avatar de Julia se renderiza, que el evento
 `answer` guarda el índice de memoria, que la memoria MV2 se puede exportar y
 retomar y que la acción de olvidar persiste sus tombstones.
@@ -663,6 +664,14 @@ JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
 python3 qt/tests/rewind_full_context.py .build/qt-sdd/engine/julia-inference-engine
 ```
 
+La matriz de edición cubre prefijo idéntico, cambio de la última palabra, cambio
+de tema y cambio de memoria que altera el sistema.
+
+```bash
+JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
+python3 qt/tests/rewind_matrix.py .build/qt-sdd/engine/julia-inference-engine
+```
+
 ### Serie de veinte sesiones en CPU
 
 Se lanzaron veinte procesos sucesivos de inference-engine con LFM2.5-230M Q4_K_M sobre el i5-8265U, Linux, afinidad 4–7, cuatro hilos y caché de archivos del sistema compartida. Cada proceso recibió cuatro peticiones después de `ready`. La latencia corresponde al cliente de protocolo. Esta serie excluye el dibujado de Qt y el arranque del proceso. Durante parte del ensayo hubo una compilación en las CPU lógicas 0–3 del mismo portátil. Ambos grupos comparten recursos físicos. Las cifras representan carga de escritorio variable. La mediana usa las dos observaciones centrales y el p95 la decimonovena de veinte ordenadas.
@@ -720,6 +729,10 @@ Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY
 | Prefijo cancelado | El texto parcial no avanza la caché | El motor reinicia el estado y conserva las instantáneas |
 | Contexto lleno | La edición coincide con una sesión limpia | Verificado: 3/3 CPU y 2/2 OpenCL; prompt recortado a 380 tokens |
 | Contexto sin prefijo | Si no queda prefijo restaurable, se reinicia de forma segura | Verificado: 0 tokens en caché y misma respuesta |
+| Prefijo idéntico | Tercer turno normal reutiliza la caché | Verificado: 137 tokens |
+| Última palabra | Cambiar solo el final del mensaje reutiliza el turno anterior | Verificado: 101 tokens |
+| Cambio de tema | Pregunta no relacionada mantiene el prefijo común | Verificado: 101 tokens |
+| Cambio de memoria | Un nombre nuevo invalida el mensaje de sistema | Verificado: 0 tokens y misma respuesta |
 
 ### 9.4 Pruebas que faltan antes de anunciar el perfil rápido
 
@@ -728,9 +741,8 @@ Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY
 2. Repetir la serie CPU en reposo y en carga controlada, registrando frecuencia de CPU, potencia y versión exacta del ejecutable.
 3. Comparar la continuación con una sesión limpia que reciba el mismo historial:
    prefijo idéntico, divergencia en la última palabra, cambio de tema y contexto
-   lleno. La edición del último turno y el contexto lleno ya están cubiertos;
-   faltan el prefijo idéntico, la divergencia en la última palabra y el cambio
-   de tema.
+   lleno. La edición del último turno, el contexto lleno, el prefijo idéntico,
+   la divergencia en la última palabra y el cambio de tema ya están cubiertos.
 4. Probar recuerdos contradictorios y su fusión entre dos conversaciones,
    reapertura MV2 tras reiniciar, rechazo de una herramienta y fallo de disco
    durante la exportación.
@@ -776,6 +788,8 @@ Prioridades:
 - [Evidencia de cancelación](evidencias/cancelacion-lfm2-2026-12-12.json)
 - [Prueba de contexto lleno](../qt/tests/rewind_full_context.py)
 - [Evidencia de contexto lleno](evidencias/contexto-lleno-lfm2-2026-12-12.json)
+- [Matriz de rewind](../qt/tests/rewind_matrix.py)
+- [Evidencia de la matriz de rewind](evidencias/rewind-matriz-2026-12-12.json)
 - [Pruebas del motor](../qt/tests/engine_protocol_test.cpp)
 - [Adaptador de sesión](../qt/engine/ih_session.cpp)
 - [Ventana Qt](../qt/src/main.cpp)
@@ -1029,6 +1043,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [contexto-lleno-lfm2-2026-12-12.json](evidencias/contexto-lleno-lfm2-2026-12-12.json)
 - [memoria-compartida-2026-12-12.json](evidencias/memoria-compartida-2026-12-12.json)
 - [memoria-indice-2026-12-12.json](evidencias/memoria-indice-2026-12-12.json)
+- [rewind-matriz-2026-12-12.json](evidencias/rewind-matriz-2026-12-12.json)
 - [mv2-busqueda-2026-12-12.json](evidencias/mv2-busqueda-2026-12-12.json)
 - [rewind-lfm2-2026-12-12.json](evidencias/rewind-lfm2-2026-12-12.json)
 - [t3-codellama-7b-cpu-2026-12-06.json](evidencias/t3-codellama-7b-cpu-2026-12-06.json)

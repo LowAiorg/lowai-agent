@@ -92,6 +92,9 @@ if(BUILD_TESTING)
         add_test(NAME inference-engine-full-context COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/rewind_full_context.py"
             $<TARGET_FILE:julia-inference-engine>)
+        add_test(NAME inference-engine-rewind-matrix COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/rewind_matrix.py"
+            $<TARGET_FILE:julia-inference-engine>)
     endif()
     add_executable(engine-settings-test tests/engine_settings_test.cpp)
     target_link_libraries(engine-settings-test PRIVATE julia-engine-settings Qt6::Test)
