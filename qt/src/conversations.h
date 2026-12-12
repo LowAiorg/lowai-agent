@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QMap>
 #include <QString>
+#include <QStringList>
 
 // Version 1 JSON conversations, compatible with the MVP's individual files.
 // The caller chooses an isolated directory and must enforce single-writer use.
@@ -22,11 +23,19 @@ public:
     bool importMvp(const QString &sourceDirectory, ImportSummary *summary,
                    QString *error = nullptr);
     bool create(const QString &title, QString *error = nullptr);
-    bool importPreview(const QJsonArray &messages, QString *error = nullptr);
+    bool importPreview(const QJsonArray &messages, QString *error = nullptr, const QString &title = QStringLiteral("Vista previa anterior"));
     bool select(const QString &id);
     bool append(const QString &role, const QString &text, QString *error = nullptr);
     bool appendBlocks(const QString &role, const QString &text, const QJsonArray &blocks, QString *error = nullptr);
     bool setTitle(const QString &title, QString *error = nullptr);
+    // Per-conversation memory index. Facts carry the timestamp of the user
+    // message that stated them; forgetting adds a tombstone but keeps history.
+    QJsonObject memory() const;
+    QJsonObject memoryForget() const;
+    bool setMemory(const QJsonObject &memory, QString *error = nullptr);
+    bool setMemoryState(const QJsonObject &memory, const QJsonObject &forgotten,
+                        QString *error = nullptr);
+    bool forgetMemory(const QStringList &fields, QString *error = nullptr);
     QList<QJsonObject> list() const;
     QJsonObject active() const;
 

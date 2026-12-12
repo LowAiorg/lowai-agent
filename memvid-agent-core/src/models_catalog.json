@@ -218,5 +218,15 @@
     "n_ctx_recommended": 8192,
     "sha256": "13b2a7b4115bbd0900162edcebe476da1ba1fc24e718e8b40d32f6e300f56dfe",
     "chat_template": "auto"
+  },
+  {
+    "id": "lfm2.5-230m",
+    "name": "LFM2.5-230M",
+    "url": "https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF/resolve/03502067c64ce32ac4fe87b0cec0310a1a13d3e9/LFM2.5-230M-Q4_K_M.gguf",
+    "description": "Modelo compacto y muy rápido para CPU limitada, 230 M, Q4_K_M; perfil recomendado para conversación interactiva.",
+    "size_mb": 146,
+    "n_ctx_recommended": 2048,
+    "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+    "chat_template": "auto"
   }
 ]

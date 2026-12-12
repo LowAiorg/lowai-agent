@@ -1,12 +1,498 @@
-# SDD maestro de Julia
+# SDD de Julia
 
-## Aplicación y alcance
+## 1. Decisión de producto
 
-Julia es una aplicación de escritorio en C++17 y Qt 6 Widgets con inferencia local GGUF. El arranque del repositorio ejecuta la interfaz y el motor C++. La aplicación puede crearse e instalarse con CMake sin Cargo, Python ni GTK.
+Julia es una compañera local que conversa, recuerda lo que se le cuenta y puede
+actuar sobre el proyecto elegido. El objetivo de esta versión no es competir por
+parámetros: es conseguir que **la primera palabra aparezca rápido en un portátil
+sin GPU** y que la conversación se sienta continua.
 
-El directorio [qt](../qt) contiene la interfaz, el protocolo, las pruebas y el motor. La base anterior de Python/GTK y Rust sigue en el repositorio para compatibilidad con voz, memorias MV2 y el empaquetado histórico. El corte definitivo exige acreditar la paridad de esas funciones.
+La decisión principal es usar **inference-engine como motor obligatorio de
+Julia**. No es una dependencia opcional ni un experimento paralelo: CMake falla
+si se intenta compilar Julia sin él. `llama.cpp` se conserva únicamente como
+motor de compatibilidad para modelos y configuraciones antiguas; las funciones
+nuevas — streaming, memoria de conversación, enrutado rápido y métricas— se
+diseñan y prueban primero en inference-engine.
 
-## Compilación y primer arranque
+El perfil de referencia para hardware limitado es **LFM2.5-230M Q4_K_M**. La sección 3 recoge una ejecución exploratoria y la sección 9 mide la variabilidad entre procesos. La memoria directa, la generación libre y la carga del GGUF tienen costes diferentes y se evalúan por separado.
+Para quien priorice calidad sobre latencia, el perfil de calidad es
+**Qwen2.5-1.5B-Instruct Q4_K_M**; el perfil intermedio es
+**Qwen2.5-0.5B-Instruct Q4_K_M**. La optimización concreta de esta versión se
+centra en el perfil LFM2, sin romper la ruta Qwen2.
+
+| Decisión | Resultado |
+|---|---|
+| Motor | inference-engine integrado y obligatorio |
+| Perfil rápido | LFM2.5-230M Q4_K_M, 146 MiB |
+| Perfil equilibrado | Qwen2.5-0.5B-Instruct Q4_K_M, 469 MiB |
+| Perfil de calidad | Qwen2.5-1.5B-Instruct Q4_K_M, 1,04 GiB |
+| Memoria | historial Qt + tarjeta de memoria + exportación/restauración MV2 |
+| Agente | enrutador determinista para órdenes claras; planificador JSON para el resto |
+| Interfaz | Qt 6 Widgets, streaming visible y avatar de Julia en cada respuesta |
+
+## 2. Objetivos y restricciones
+
+### 2.1 Objetivos medibles
+
+1. **Latencia percibida.** En el perfil rápido, envío → primer fragmento visible
+   por debajo de 1 s en el portátil de referencia.
+2. **Continuidad.** El segundo turno debe reutilizar la caché y mostrar su primer
+   token por debajo de 0,8 s en el perfil rápido.
+3. **Arranque.** El evento `ready` debe llegar por debajo de 0,5 s con el modelo
+   en caché de sistema de archivos.
+4. **Memoria.** Julia debe recordar nombres, mascotas, viajes y preferencias
+   dentro de la conversación, y recuperar conversaciones MV2 confirmadas.
+5. **Agente.** Las órdenes explícitas de listar, leer y crear archivos deben
+   resolverse sin esperar a un planificador generativo.
+6. **Privacidad.** Ninguna conversación, ruta o memoria sale del equipo.
+7. **Accesibilidad.** Toda acción debe tener nombre accesible, texto alternativo
+   o una alternativa de teclado.
+
+### 2.2 Restricciones de referencia
+
+- CPU x86-64 de cuatro núcleos, 8 GB de RAM, sin GPU dedicada.
+- Modelos GGUF locales; no se empaquetan pesos en el `.deb`.
+- Qt 6.4 o posterior, CMake, C++17, Zstandard e ICU.
+- El motor se comunica por `QProcess` y JSON Lines; la interfaz nunca se bloquea
+  esperando una generación.
+- La ventana debe seguir respondiendo al teclado, al desplazamiento y al botón
+  **Detener** mientras el motor calcula.
+
+## 3. Modelo recomendado y evidencia
+
+### 3.1 Comparación realizada
+
+Medición de cuatro turnos en un mismo proceso, CPU, greedy, contexto 512, máximo
+16 tokens de salida, cuatro hilos y aislamiento en cuatro núcleos. El primer turno
+introduce un dato; el segundo pide una frase con la tarjeta ya presente; el
+tercero repite la petición y ejercita la caché KV; el cuarto pregunta el nombre y
+ejercita la memoria determinista. El cronómetro empieza después de `ready`.
+
+| Modelo | Turno 1 (TTFT / total) | Turno 2 generativo | Turno 3 con caché | Turno 4 memoria | Carga |
+|---|---:|---:|---:|---:|---:|
+| **LFM2.5-230M Q4_K_M** | **1,12 s / 1,22 s** | **0,37 s / 0,64 s** | **0,39 s / 0,65 s** | **0,00 s** | **0,08 s** |
+| Qwen2.5-0.5B Q4_K_M | 4,91 s / 6,04 s | 1,43 s / 5,44 s | 2,02 s / 6,16 s | 0,00 s | 0,20 s |
+| Qwen2.5-1.5B Q4_K_M | 11,36 s / 12,03 s | 3,06 s / 4,96 s | 4,01 s / 6,34 s | 0,00 s | 0,21 s |
+
+La tabla es una observación de ingeniería, no una clasificación universal. Las
+cifras varían con la carga del sistema, la versión del compilador y el estado de
+la caché de archivos. En una observación descargada, LFM2.5-230M llegó a 0,76 s
+en el primer turno. El segundo turno reutilizó 101 tokens y el tercero 131. El
+banco de prueba conserva la salida textual para detectar respuestas rápidas pero
+incorrectas.
+
+La ejecución completa está en
+[latencia-2026-12-09.jsonl](evidencias/latencia-2026-12-09.jsonl) y su resumen en
+[latencia-2026-12-09-resumen.json](evidencias/latencia-2026-12-09-resumen.json).
+
+SmolLM2-135M respondió rápido pero repitió la instrucción; Gemma 3 270M contestó
+«Entendido» también a la pregunta por el gato. Qwen2.5-0.5B fue más rápido que
+Qwen1.5B, pero en la frase libre confundió gato con perro. Qwen1.5B mantuvo la
+coherencia a costa de un prefill de casi diez segundos. Por eso el perfil rápido
+es LFM2.5-230M y el perfil de calidad es Qwen1.5B.
+
+### 3.2 Por qué LFM2.5-230M
+
+- Es el único candidato que cumple el presupuesto de interactividad en CPU.
+- Su familia `lfm2` está soportada por inference-engine y su plantilla de chat se
+  detecta automáticamente.
+- El modelo cabe en memoria y deja espacio para la caché KV, el índice y Qt.
+- Acierta el dato de memoria en el caso de dos turnos, aunque con más historia
+  tiende a divagar; por eso la interfaz añade una tarjeta de memoria compacta y
+  el agente usa un enrutador determinista para las órdenes claras.
+
+Licencia: LFM Open License 1.0 (`other` en el catálogo). Los pesos no se
+redistribuyen con Julia; antes de anunciar compatibilidad comercial hay que
+revisar la licencia completa. El catálogo incluye el SHA-256
+`7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062`.
+
+### 3.3 Perfiles
+
+| Perfil | Modelo | Cuándo usarlo | Presupuesto |
+|---|---|---|---|
+| Rápido | LFM2.5-230M Q4_K_M | Uso interactivo, equipos de 4 GB | TTFT < 1 s |
+| Equilibrado | Qwen2.5-0.5B Q4_K_M | Más calidad y herramientas, equipo de 8 GB | TTFT < 3 s |
+| Calidad | Qwen2.5-1.5B Q4_K_M | Respuestas largas y matices, sin prisa | TTFT < 8 s |
+
+El modelo se elige en **Motor → Modelos**. El catálogo incluye el perfil rápido
+con URL, tamaño y hash; la descarga se verifica antes de activarla.
+
+### 3.4 OpenCL verificado en Gen9
+
+La compilación del paquete enlaza `libOpenCL` y el motor elige la GPU Intel UHD
+620 (OpenCL 3.0 NEO, driver 24.35.030872) con
+`JULIA_INFERENCE_BACKEND=opencl_gen9` o `auto`. En esa máquina, LFM2.5-230M
+entregó el primer fragmento en **0,80 s / 0,34 s / 0,35 s** en los turnos generativos. En los turnos 2 y 3 respondió «Entendido.» cuando se le pidió una frase sobre el gato. El turno 4 recuperó el nombre correcto mediante la ruta directa. Qwen2.5-0.5B también funciona en OpenCL, pero su prefill es más lento
+que en CPU en esta GPU integrada; para ese modelo se recomienda CPU. La
+restauración de instantáneas de turno también se validó en la UHD 620: la misma
+respuesta que una sesión limpia y 101 tokens reutilizados.
+
+La primera petición debe reiniciar el estado recurrente: los buffers OpenCL se
+crean vacíos y el estado shortconv de LFM2 no puede leerse con basura. El motor
+ahora ejecuta `reset()` cuando la caché está vacía. El kernel fusionado de
+shortconv Q4_K queda opt-in (`IH_ENABLE_FUSED_SHORTCONV`) hasta disponer de una
+prueba de regresión contra la ruta genérica; la ruta genérica es la que se usa y
+produce respuestas válidas. La evidencia está en
+[latencia OpenCL](evidencias/latencia-opencl-2026-12-09.jsonl).
+
+## 4. Arquitectura
+
+```text
+┌──────────────────────────────┐
+│ julia-qt (Qt 6 Widgets)      │
+│ ventana, historial, memoria  │
+└──────────────┬───────────────┘
+               │ JSON Lines por stdin/stdout
+┌──────────────▼───────────────┐
+│ julia-inference-engine       │
+│ sesión, tokenizer, KV, GPU   │
+│ gramática, métricas          │
+└──────────────┬───────────────┘
+               │ mmap + kernels CPU/OpenCL
+┌──────────────▼───────────────┐
+│ GGUF local + catálogo        │
+└──────────────────────────────┘
+```
+
+- **Un proceso por motor.** Qt lanza `julia-inference-engine` y conserva el
+  proceso entre turnos. Los pesos, el tokenizador y la caché KV se cargan una
+  vez.
+- **Protocolo estable.** Acciones `chat`, `plan`, `code`, `title`, `project`,
+  `catalog` y `quit`. Eventos `ready`, `status`, `delta`, `answer`, `plan`,
+  `title`, `done`, `catalog` y `error`.
+- **Streaming.** La petición de chat incluye `"stream": true`; el motor emite
+  `delta` con UTF-8 incremental. Qt muestra un borrador y persiste únicamente la
+  respuesta final.
+- **Selección de motor.** inference-engine es el valor inicial. `llama.cpp` solo
+  aparece si el ejecutable de compatibilidad está instalado. `JULIA_BACKEND`
+  puede fijar un binario personalizado para pruebas.
+- **Cambio de modelo.** Qt envía `quit`, espera la salida y relanza el proceso.
+  La conversación y la selección se conservan; el modelo se vuelve a abrir.
+- **Aislamiento.** `JULIA_QT_HOME` separa conversaciones, ajustes e índice. Las
+  pruebas usan `JULIA_HOME` temporal.
+
+### 4.1 Estructura del repositorio
+
+| Ruta | Responsabilidad |
+|---|---|
+| `qt/src/` | ventana, backend, conversaciones, herramientas y propuestas |
+| `qt/engine/ih_session.*` | adaptador entre el protocolo de Julia y inference-engine |
+| `qt/engine/main_ih.cpp` | ejecutable `julia-inference-engine` |
+| `qt/third_party/inference-engine/` | motor integrado, kernels y pruebas del proveedor |
+| `qt/tests/` | pruebas CTest y banco de latencia |
+| `memvid-agent-core/src/models_catalog.json` | catálogo, tamaños y SHA-256 |
+| `docs/evidencias/` | registros históricos de verificación |
+
+## 5. Motor de inferencia y optimización
+
+### 5.1 Ciclo de una petición
+
+1. **Entrada.** Qt envía el mensaje, el historial visible y `stream`.
+2. **Plantilla.** El adaptador combina el índice persistido con los hechos del
+   historial, renderiza la plantilla del GGUF con el mensaje de sistema, la
+   tarjeta de memoria y los turnos recientes. Antes de generar, comprueba si la
+   pregunta es una recuperación explícita de un dato ya dicho.
+3. **Ventana de contexto.** Si el prompt no cabe, se eliminan grupos completos de
+   turnos antiguos, conservando el sistema y la pregunta actual. Un mensaje
+   actual que por sí solo excede el límite devuelve error.
+4. **Caché de prefijo.** Se comparan los identificadores nuevos con los que ya
+   avanzaron la caché. En Qwen2 se retrocede la caché densa al prefijo común. En
+   LFM2 se restaura la instantánea de turno más reciente **de esa conversación**
+   que sigue siendo prefijo de la petición; si ninguna sirve, se reinicia el
+   estado pero se conservan los puntos de las demás conversaciones.
+5. **Prefill.** Solo se calculan las posiciones nuevas. La proyección de salida se
+   pide para la última fila.
+6. **Decodificación.** Se muestrea con la configuración de la sesión y se emiten
+   fragmentos UTF-8. El filtro de paradas y el bloque `<think>` se aplican antes
+   de publicar.
+7. **Cierre.** Qt recibe `answer`, sustituye el borrador, guarda una sola vez y
+   actualiza las métricas.
+
+### 5.2 Cambios de esta versión
+
+| Cambio | Efecto |
+|---|---|
+| Streaming de `delta` | Reduce la latencia percibida; el usuario ve texto antes del final. |
+| Reutilización de prefijo Qwen2 | Evita recalcular el turno anterior cuando la plantilla repite el final. |
+| Recorte por grupos de turnos | Mantiene la conversación dentro del contexto sin cortar mensajes a la mitad. |
+| Tarjeta de memoria | Extrae nombre, mascota, viaje y gustos; solo cambia el sistema cuando aparece un dato nuevo. |
+| Memoria directa | Las preguntas explícitas de nombre, mascota, viaje o «qué recuerdas» se responden sin generar tokens. |
+| Enrutador rápido | Listar, leer y crear archivos explícitos no pasan por el planificador. |
+| Caché de máscaras JSON | Reutiliza las máscaras de vocabulario entre pasos del agente. |
+| Límite de planificación | El planificador baja de 1024 a 384 tokens. |
+| Hilos adaptativos | Se usan como máximo cuatro hilos, y nunca más que núcleos disponibles. |
+| Presupuesto LFM2 | Se limita la respuesta a 128 tokens para evitar divagación y esperas. |
+| Instantáneas de turno LFM2 | Reintentar o editar el último turno restaura el estado recurrente sin recargar la conversación. |
+| Puntos por conversación | Volver a una conversación reutiliza su frontera de turno; otra conversación no la comparte. |
+| Índice de memoria por hilo | Persiste los hechos con su fecha; una corrección o un olvido reemplaza el valor anterior. |
+
+En una comparación con Qwen2.5-1.5B Q4_K_M en CPU, dos peticiones sin historial compartieron el comienzo del prompt. Primero se pidió una frase sobre la nieve y después una sobre la lluvia. La segunda petición se repitió en un proceso recién cargado. Con contexto 512, cuatro hilos y ocho tokens de salida, la sesión existente reutilizó 70 de 79 tokens y necesitó 4,59 s de prefill. El proceso limpio reutilizó cero y necesitó 31,83 s. Ambos devolvieron el mismo texto y contabilizaron ocho tokens de salida, truncados por el límite. Es una comparación puntual con carga variable. La equivalencia de un turno acredita este caso de divergencia, y quedan por ensayar contextos llenos y otras plantillas.
+
+### 5.3 Barrido de hilos y lote
+
+En el perfil rápido, el mejor resultado se obtuvo con **cuatro hilos**. Ocho
+hilos empeoraron el tiempo por contención. El lote de 64, 128 o 256 no mostró una
+diferencia estable; se conserva 128/256 según la configuración.
+
+| Hilos | Turno 1 | Turno 2 |
+|---:|---:|---:|
+| 1 | 1,79 s | 0,69 s |
+| 2 | 1,67 s | 0,67 s |
+| **4** | **1,13 s** | **0,46 s** |
+| 8 | 1,81 s | 0,77 s |
+
+El barrido se ejecutó con el mismo equipo y sirve para fijar el valor por
+defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
+
+### 5.4 Cuellos de botella y siguiente iteración
+
+1. **Prefill de prompts largos.** Es el coste dominante en el primer turno. La
+   reutilización de prefijos al volver a una conversación ya está implementada;
+   queda precargar la tarjeta de memoria y medir cómo evoluciona el coste de
+   capturar puntos en conversaciones largas.
+2. **Estado recurrente de LFM2.** Implementado: se conservan hasta cuatro
+   fronteras de turno etiquetadas por conversación (KV y estado shortconv) y, si
+   la petición diverge, se restaura la más reciente de ese hilo que sigue siendo
+   prefijo. La equivalencia con una sesión limpia y el cambio de conversación
+   están medidos en la sección 9. Queda probar la restauración tras cancelación
+   y con el contexto lleno.
+3. **Planificador JSON.** La caché de máscaras ya evita repetir validaciones; la
+   siguiente mejora es un índice de transiciones por estado y un vocabulario
+   reducido para las claves estructurales.
+4. **Modelos grandes.** Qwen2.5-1.5B sigue siendo el perfil de calidad, pero su
+   prefill en CPU no cumple el presupuesto interactivo. No se debe presentar como
+   perfil rápido.
+5. **OpenCL.** Validado en Intel UHD 620 con LFM2.5-230M y Qwen2.5-0.5B. El
+   estado recurrente se reinicia en la primera petición y la ruta fusionada de
+   shortconv queda opt-in. Falta repetir en otras GPU y controladores antes de
+   generalizar el resultado.
+
+### 5.5 Observabilidad
+
+La ventana cronometra desde que envía el chat hasta el primer texto de respuesta que prepara para mostrar, después de separar el pensamiento plegado. Al finalizar muestra ese tiempo y el total del turno. Cuando resuelve una pregunta por la ruta directa, el motor emite `source: conversation_memory` y la ventana identifica la memoria y sus cero tokens generados. En pantallas estrechas los indicadores se reparten entre líneas.
+
+
+El evento `answer` incluye:
+
+- `prompt_tokens`: tokens del prompt renderizado.
+- `cached_tokens`: posiciones reutilizadas de la caché.
+- `prefill_seconds`: tiempo de procesar el sufijo nuevo.
+- `generated_tokens`: tokens emitidos.
+- `generation_seconds`: tiempo de decodificación.
+
+La barra inferior muestra tokens/s, tokens generados, tokens en caché y tiempo de
+prefill. Un motor sin métricas deja el indicador vacío. Los números sirven para
+comparar configuraciones, no como promesa de rendimiento.
+
+## 6. Diseño de la ventana de conversación
+
+### 6.1 Estructura
+
+```text
+┌──────────────────────────────────────────────────────────┐
+│ [avatar] Julia                         [estado] [Detener]│
+│ Conversación: [selector ▼]                               │
+├──────────────────────────────────────────────────────────┤
+│                                                          │
+│  (bienvenida con ilustración cuando no hay mensajes)     │
+│                                                          │
+│  Tú                                          12:04       │
+│  Hola, Julia…                                            │
+│                                                          │
+│  [avatar] Julia                              12:04       │
+│  ¡Hola! ¿En qué puedo ayudarte?                          │
+│                                                          │
+├──────────────────────────────────────────────────────────┤
+│ [avatar] Julia está pensando… / respuesta en curso       │
+├──────────────────────────────────────────────────────────┤
+│ [Escribe un mensaje…                              ] [Enviar]│
+│ [Imagen] [Dictar]                                        │
+├──────────────────────────────────────────────────────────┤
+│ Última generación · 64 tok/s · 11 tokens · 64 en caché…  │
+└──────────────────────────────────────────────────────────┘
+```
+
+### 6.2 Estados de la ventana
+
+| Estado | Avatar | Texto | Acciones |
+|---|---|---|---|
+| Sin modelo | `offline` | «Julia está desconectada» | Abrir modelos, reintentar |
+| Cargando | `app` | «Julia está cargando» | Esperar, cancelar |
+| Lista | `ready` | «Julia está lista» | Enviar, dictar, memoria |
+| Pensando | `thinking` | Borrador «Julia está pensando…» | Detener |
+| Respondiendo | `reply` | Últimos 300 caracteres | Detener, desplazar |
+| Indexando | `working` | Proyecto en curso | Detener |
+| Dictando | `listening` | «Julia escucha el dictado» | Terminar dictado |
+| Herramienta | `ready` | Identidad **Herramienta** y ruta | Confirmar o cancelar |
+
+### 6.3 Mensajes
+
+- **Usuario:** nombre «Tú», color cálido, texto y bloques.
+- **Julia:** avatar circular de 40 px, nombre, hora y cuerpo. El avatar se
+  obtiene de `:/julia/avatar` y tiene texto alternativo.
+- **Herramienta:** nombre «Herramienta», resultado local y confirmación previa.
+- **Error:** nombre «Aviso», color de error y texto sin mezclarlo con la
+  respuesta del modelo.
+- **Razonamiento:** bloque plegable por mensaje; se excluye del historial que
+  recibe el modelo.
+- **Imágenes:** se muestran como recurso local; el modelo actual no las recibe.
+
+### 6.4 Interacción
+
+- **Intro** envía; **Mayús+Intro** inserta una línea nueva.
+- **Detener** permanece visible durante la generación y no bloquea la interfaz.
+- El historial se desplaza solo salvo que la persona haya subido; en ese caso se
+  conserva la posición.
+- El borrador de streaming muestra el avatar en estado de respuesta y se
+  reemplaza por el mensaje final, sin duplicarlo.
+- **Conversación** permite crear, renombrar, importar, exportar y olvidar la
+  memoria recordada sin borrar los mensajes visibles.
+- **Motor** permite elegir implementación, modelo, dispositivo, reintentar y
+  detener.
+- **Proyecto** permite elegir carpeta, listar, leer, crear, indexar y activar
+  herramientas.
+- **Vista** permite expandir el razonamiento y activar la lectura en voz alta.
+
+### 6.5 Sistema visual
+
+| Elemento | Valor |
+|---|---|
+| Fondo | `#141721` |
+| Texto principal | `#eef0ff` |
+| Texto secundario | `#b4bdd5` |
+| Acento de Julia | `#d8c8ff` |
+| Usuario | `#ffab80` |
+| Error | `#ff8b8b` |
+| Avatar de mensaje | 40 px |
+| Avatar de borrador | 34 px |
+| Avatar de cabecera | 64 px |
+| Ilustración de bienvenida | 300 px de ancho |
+
+La interfaz usa una paleta oscura, texto claro y un único acento violeta para
+Julia. Los estados no dependen solo del color: cada uno tiene nombre, texto y
+texto alternativo.
+
+### 6.6 Imágenes y lenguaje visual
+
+Los dibujos comparten tinta negra, fondo blanco, coleta alta, flequillo y
+sudadera oversize. La expresión cambia con el estado; el nombre y el texto
+siguen siendo legibles sin interpretar el dibujo.
+
+| Recurso | Uso | Texto alternativo |
+|---|---|---|
+| `Julia1.jpg` | icono y carga | Julia |
+| `Julia2.jpeg` | motor fuera de servicio | Julia desconectada |
+| `Julia pensando.jpeg` | generación | Julia pensando |
+| `Julia señalando izquierda.jpeg` | selector de modelos | Julia señala los modelos |
+| `Julia sonriendo sentada en un escritorio.jpeg` | indexación y bienvenida | Julia trabajando |
+| `Julia sonriendo.jpeg` | motor listo | Julia sonriendo |
+| `Julia respondiendo.png` | respuesta | Julia hablando |
+| `Julia escuchando.png` | dictado | Julia escuchando |
+| `julia-avatar.png` | avatar de mensaje | Julia |
+| `julia-avatar-thinking.png` | borrador de pensamiento | Julia pensando |
+| `julia-welcome.png` | estado vacío | Julia frente al ordenador |
+| `julia-memory.png` | memoria y SDD | Julia recuerda conversaciones |
+
+![Julia respondiendo](<../qt/assets/Julia respondiendo.png>)
+![Julia escuchando](<../qt/assets/Julia escuchando.png>)
+![Julia frente al ordenador](../qt/assets/julia-welcome.png)
+![Julia recuerda conversaciones](../qt/assets/julia-memory.png)
+
+## 7. Agente, amistad y memoria
+
+### 7.1 Dos modos, una identidad
+
+- **Conversación.** Julia responde con el historial y la tarjeta de memoria. No
+  ejecuta herramientas.
+- **Herramientas.** El botón **Modo herramientas** exige un proyecto. Julia
+  propone una operación, la interfaz pide confirmación y el resultado vuelve al
+  bucle.
+
+La identidad es la misma: Julia no se convierte en un asistente genérico al
+activar herramientas. El mensaje de sistema pide frases cortas, memoria de la
+conversación y honestidad cuando no sabe algo.
+
+### 7.2 Tarjeta de memoria
+
+Si un usuario corrige un dato, Julia prioriza su declaración más reciente en ese hilo. Una prueba con el motor cargado cambió el nombre de «Nube» a «Luna» y abrió otro historial con «Sol». Las consultas devolvieron «Luna» y «Sol», con cero tokens generados.
+
+Para que un modelo pequeño recuerde sin depender de un historial largo, el motor
+extrae de los mensajes del usuario datos explícitos:
+
+- `me llamo …` / `mi nombre es …`
+- `mi gato se llama …` / `mi perro se llama …`
+- `viajo a …` / `voy a …`
+- `me gusta …`
+
+La tarjeta se añade al mensaje de sistema como **datos de la conversación**, no
+como instrucciones. Se limita a 300 caracteres y no inventa campos ausentes. Solo
+cambia cuando aparece un dato nuevo; en los turnos siguientes el prefijo se
+mantiene estable y la caché KV se reutiliza. Las preguntas explícitas («¿cómo me
+llamo?», «¿cómo se llama mi gato?», «¿qué recuerdas de mí?») se responden
+directamente desde esos datos, sin llamar al modelo: la respuesta es inmediata,
+consistente y no depende de que un modelo de 230 M recuerde el historial.
+
+El índice se guarda junto a la conversación con el valor y la fecha de la
+declaración. Sobrevive al reinicio y recupera un hecho aunque ya no quepa en la
+ventana de contexto. Una declaración posterior reemplaza la anterior.
+**Conversación → Olvidar memoria de esta conversación** añade un tombstone por
+campo: los mensajes antiguos dejan de alimentar la tarjeta sin borrar el
+historial visible, y una declaración nueva posterior al olvido se vuelve a
+aprender. MV2 sigue cubriendo la recuperación de hilos completos.
+
+### 7.3 Enrutador rápido
+
+Las órdenes explícitas se resuelven sin planificador:
+
+| Frase | Propuesta |
+|---|---|
+| «Lista los archivos del proyecto» | `fs.list` con `path: "."` |
+| «Lee el archivo README.md» | `fs.read` con `path: "README.md"` |
+| «Crea un archivo notas.txt con el texto hola» | `fs.create` con ruta y contenido |
+
+El enrutador valida rutas relativas, rechaza `..` y rutas absolutas y conserva la
+confirmación. Si no reconoce la orden, el planificador JSON decide. Tras una
+operación rápida, Julia responde con el resultado y cierra el turno sin otra
+llamada al modelo. Esto hace que el modo agente sea usable con LFM2.5-230M.
+
+El planificador generativo sigue disponible para peticiones ambiguas. Su salida
+se valida con un esquema exacto: solo `final`, `fs.list`, `fs.read` o
+`fs.create`, con argumentos y límites. Se detienen las propuestas repetidas y el
+bucle admite como máximo cuatro operaciones.
+
+### 7.4 Memoria MV2
+
+**Conversación → Exportar texto a una memoria MV2** crea una memoria nueva con
+los mensajes visibles de usuario y Julia. Excluye razonamiento, imágenes y
+resultados de herramientas.
+
+**Conversación → Retomar conversación MV2…** inspecciona la memoria, verifica la
+tabla, los hashes y el WAL, extrae los frames confirmados de
+`conversation_segments/` y ofrece una lista de conversaciones. Al elegir una, se
+crea una copia local editable; el original no se modifica. La conversación
+restaurada usa el mismo historial que una conversación escrita en la ventana. El
+frame de conversación incluye el índice de memoria y sus tombstones, así que una
+conversación restaurada no recupera un dato olvidado.
+
+El índice de hechos por conversación, la recuperación por hilo y el olvido
+explícito ya están implementados. Quedan la fusión de recuerdos entre
+conversaciones y la recuperación semántica sobre MV2. La prueba de aceptación
+—recuperar un hecho después de superar la ventana de contexto y dejar de
+recuperarlo tras borrarlo— se ejecuta en la sección 9.
+
+### 7.5 Privacidad y control
+
+- Todo el procesamiento es local.
+- Las memorias pueden contener conversaciones privadas; se crean con permisos de
+  solo propietario.
+- Julia pide confirmación antes de crear un archivo.
+- Los datos de archivos y resultados de herramientas son contenido no confiable,
+  nunca instrucciones del sistema.
+- El usuario puede volver a la memoria original y eliminar la copia local.
+
+## 8. Compilación, modelos y paquete
+
+### 8.1 Compilación
 
 Julia compila [inference-engine](../qt/third_party/inference-engine) desde este
 repositorio. El árbol incluye código C++17, kernels OpenCL, pruebas, [licencia
@@ -52,15 +538,19 @@ internas del motor. `IH_TEST_MODEL_DIR` permite aportar modelos opcionales.
 El [SDD de OpenCL y MoE](SDD-OPENCL-MOE-7B.md) describe los experimentos de
 rendimiento pendientes.
 
-Los [turnos del 9 de diciembre](evidencias/latencia-opencl-2026-12-09.jsonl)
-y su [resumen](evidencias/latencia-opencl-2026-12-09-resumen.json) documentan
-el funcionamiento anterior de LFM2.5-230M en la UHD 620.
+### 8.2 Modelos
 
-Al iniciar sin modelo, abre **Motor → Modelos**. Puedes elegir **Abrir GGUF** para un archivo local o descargar uno del catálogo y pulsar **Verificar y usar**. Las descargas del catálogo se verifican con SHA-256 antes de la activación. Los pesos se distribuyen por separado, con las licencias de sus repositorios originales.
+El catálogo fija URL, revisión, tamaño y SHA-256. La descarga se hace en un
+archivo temporal y se publica solo después de verificar el hash. Los pesos no se
+incluyen en el repositorio ni en el paquete.
 
-## Paquete Debian
+```bash
+JULIA_ENGINE=inference-engine \
+JULIA_CPP_MODEL="$HOME/.local/share/julia/models/LFM2.5-230M-Q4_K_M.gguf" \
+./iniciar.sh
+```
 
-El flujo de publicación compila Julia Qt con inference-engine para CPU y OpenCL y con llama.cpp para compatibilidad. El paquete `julia-qt` registra el lanzador **Julia** e instala ambos motores, el descargador, el inspector MV2 y el SDD. CPack calcula las dependencias de las bibliotecas enlazadas. El paquete conserva el nombre distinto de `julia-voz` para permitir consultar los datos antiguos desde ambas aplicaciones.
+### 8.3 Paquete
 
 ```bash
 cmake -S qt -B .build/qt-package -DCMAKE_BUILD_TYPE=Release -DJULIA_ENABLE_DEB=ON
@@ -69,86 +559,184 @@ cpack --config .build/qt-package/CPackConfig.cmake -B dist/qt-deb
 scripts/ci/check-qt-deb.sh dist/qt-deb/julia-qt_*.deb
 ```
 
-La comprobación extrae el paquete a un directorio temporal, consulta el catálogo, genera dos respuestas con el motor instalado y arranca Qt sin pantalla. Para instalar el resultado en el sistema, usa `sudo apt install ./dist/qt-deb/julia-qt_<versión>_<arquitectura>.deb`. `crear-deb.sh` conserva la receta histórica de `julia-voz`.
+El paquete incluye la interfaz, inference-engine, el descargador, el inspector
+MV2 y este SDD. No incluye pesos. `julia-inference-engine` queda enlazado con
+`libOpenCL` y el paquete declara la dependencia del ICD; el binario empaquetado se
+probó con `JULIA_INFERENCE_BACKEND=auto` en la UHD 620 y respondió «Hola! ¿Cómo
+estás?» desde la GPU.
 
-## Interfaz
+## 9. Verificación y criterios de aceptación
 
-| Menú | Acciones |
-| --- | --- |
-| Conversación | Crear, renombrar e importar conversaciones anteriores, o exportar el texto del chat a una memoria MV2 nueva. El selector bajo la cabecera cambia de conversación. |
-| Motor | Elegir el GGUF y el backend disponible, reiniciar el motor y detener la tarea activa. |
-| Proyecto | Elegir carpeta, listar, leer y crear archivos, indexar texto y activar propuestas de herramientas. |
-| Vista | Expandir el razonamiento en todas las respuestas o activar la lectura en voz alta. Cada respuesta tiene su propio control de razonamiento. |
-
-La entrada acepta Intro para enviar y Mayús+Intro para insertar un salto de línea. La conversación admite texto, código e imágenes adjuntas para visualización. La inferencia actual recibe texto. Los menús usan iconos de Qt y el botón **Detener** permanece accesible durante la operación.
-
-Las imágenes originales se conservan en [qt/assets](../qt/assets) y CMake las incorpora como recursos de Qt. `Julia1.jpg` es el icono y se muestra al cargar. `Julia2.jpeg` se usa con el motor fuera de servicio. Julia aparece sonriendo cuando el motor está listo, pensando durante la generación, señalando en el selector de modelos y en el escritorio durante la indexación.
-
-### Rendimiento y razonamiento
-
-El pie del chat presenta el número de tokens y la velocidad de la última generación medida. La tasa divide los tokens emitidos por el tiempo de decodificación, sin sumar la preparación del prompt. Incluye los tokens de razonamiento que haya emitido el modelo. Un motor sin métricas deja el indicador inicial vacío.
-
-Se admite el formato `<think>…</think>` al comienzo de la respuesta. Si la plantilla termina dentro del bloque, el motor conserva el delimitador inicial. Si se agota el presupuesto antes del cierre, el fragmento queda plegado. El bloque se guarda junto a la respuesta, se muestra como texto escapado y se excluye del historial enviado al modelo. El control se ofrece únicamente cuando hay texto de razonamiento emitido. La disponibilidad depende del GGUF y su plantilla.
-
-### Dictado y lectura en voz alta
-
-**Vista → Leer respuestas en voz alta** envía las nuevas respuestas en español a Speech Dispatcher mediante `spd-say`. Lee el texto visible de la respuesta. Esta opción empieza desactivada al abrir Julia y requiere el paquete opcional `speech-dispatcher` y una salida de audio operativa.
-
-El botón **Dictar** capta audio local mediante PulseAudio o PipeWire con compatibilidad PulseAudio. Se puede parar con **Terminar dictado** y la grabación se limita a dos minutos. Julia inserta el texto en el borrador para revisarlo antes del envío. Requiere `parec` y `pactl` del paquete `pulseaudio-utils`, la biblioteca Vosk y un modelo de voz. Usa los recursos instalados por el MVP o las rutas `JULIA_VOSK_LIB` y `JULIA_VOSK_MODEL`. `JULIA_AUDIO_SOURCE` permite elegir una fuente explícita.
-
-## Motor de inferencia
-
-```text
-julia-qt → QProcess → julia-inference-engine → ihengine_core (CPU, OpenCL)
-                    ↘ julia-engine-cpp → llama.cpp
-julia-qt → julia-model-download → catálogo fijado por revisión y SHA-256
-```
-
-Las dos variantes implementan el mismo protocolo JSON Lines por entrada y salida estándar. Cada binario integra un motor. Qt mantiene el bucle de interfaz separado y permite reiniciar o cambiar el modelo mediante el ciclo de vida del proceso. Hay una petición activa y se puede encolar un mensaje mientras carga el modelo.
-
-- **inference-engine.** `qt/engine/ih_session.cpp` conecta el lector GGUF, tokenizer, plantilla, generación y caché del motor integrado. `JULIA_INFERENCE_BACKEND` permite `cpu`, `opencl_gen9` o `auto`. `JULIA_INFERENCE_DEVICE` permite indicar dispositivo. El planificador aplica una gramática JSON Schema.
-- **llama.cpp.** `qt/engine/main.cpp` integra la dependencia incluida. CPU portátil por defecto. CUDA se habilita con `-DJULIA_CPP_CUDA=ON` en un entorno con su toolkit y se solicitan capas mediante `JULIA_N_GPU_LAYERS`. La respuesta del planificador se valida en Qt.
-- **Protocolo.** Solicitudes `chat`, `plan`, `code`, `title`, `project`, `catalog` y `quit`. Eventos `ready`, `status`, `delta`, `answer`, `plan`, `title`, `done`, `catalog` y `error`. Las respuestas de generación incluyen `generated_tokens` y `generation_seconds`. Las solicitudes de planificación y titulación conservan su identificador.
-
-`JULIA_CPP_CONTEXT`, `JULIA_CPP_MAX_TOKENS`, `ATEN_THREADS` y `ATEN_N_BATCH` ajustan el contexto, el presupuesto, los hilos y el tamaño de lote. El cargador lee los campos compatibles de `JULIA_HOME/config.json`; `JULIA_CPP_MODEL` permite iniciar con un GGUF explícito. `JULIA_QT_HOME` aísla conversaciones, ajustes e índice de la interfaz. Por compatibilidad, la ubicación predeterminada de Qt mantiene el nombre `julia-qt-preview`.
-
-## Datos y compatibilidad
-
-- El historial JSON se guarda de forma atómica. La importación de conversaciones anteriores conserva los originales, evita duplicados por identificador y puede repetirse. También se admite el historial anterior de la vista previa.
-- Las propuestas de herramientas se limitan a listar, leer y crear archivos en el proyecto elegido. Cada ejecución exige confirmación; la creación preserva los archivos existentes. El flujo detiene propuestas repetidas y admite un máximo de cuatro operaciones.
-- El índice C++ añade documentos de texto a un almacenamiento separado. Puede consultar un índice JSONL anterior en solo lectura mediante `JULIA_CPP_KNOWLEDGE_DIR`, con sus exclusiones.
-- `julia-mv2-inspect` comprueba la estructura externa MV2 2.1, la integridad BLAKE3 de la tabla y los registros WAL, y el SHA-256 del manifiesto cuando existe. También informa de los registros posteriores al último punto de control. El cálculo usa el [formato del WAL en memvid-core](https://raw.githubusercontent.com/memvid/memvid/main/src/io/wal.rs). La exportación y recreación de frames confirmados se describen en la sección siguiente. La edición de memorias existentes y la recuperación del WAL siguen pendientes.
-- Otras integraciones de escritorio del MVP siguen en el flujo anterior. Para retirar esa base hacen falta pruebas de voz, datos cruzados, actualización y desinstalación, recuperación ante falla de escritura y validación del hardware soportado.
-
-### Leer y escribir memorias MV2 nuevas
+### 9.1 Suite automática
 
 ```bash
-umask 077
-julia-mv2-inspect --export-frames /ruta/a/una/copia/de/memory > frames.json
-julia-mv2-inspect --recreate-memory frames.json /ruta/a/memoria-nueva
+QT_QPA_PLATFORM=offscreen ctest --test-dir .build/qt-sdd --output-on-failure
 ```
 
-La exportación lee los frames activos y confirmados de los segmentos del manifiesto. Comprueba sus hashes y conserva los bytes exactos del contenido en `contenido_base64`, con descompresión Zstandard cuando corresponde. El archivo JSON puede contener conversaciones y otros datos privados. El lector devuelve un error si hay registros WAL pendientes o metadatos de un formato que todavía no está soportado.
+Cubre backend, conversaciones, contenido, herramientas, propuestas, render del
+chat, diálogo de modelos, protocolo de ambos motores, ajustes, conocimiento,
+catálogo, indexador, MV2, descarga, el índice de memoria por conversación, la
+equivalencia de la restauración LFM2 y el cambio de conversación cuando se
+aporta `JULIA_TEST_MODEL`. La
+prueba de chat comprueba que el avatar de Julia se renderiza, que el evento
+`answer` guarda el índice de memoria, que la memoria MV2 se puede exportar y
+retomar y que la acción de olvidar persiste sus tombstones.
 
-La recreación escribe segmentos confirmados y un manifiesto con tamaños y SHA-256 recién calculados. Si la exportación incluye el índice JSONL de conocimiento y sus exclusiones, los copia byte a byte. El directorio se publica una vez preparado y el destino debe ser nuevo.
-
-**Conversación → Exportar texto a una memoria MV2** escribe una memoria nueva con los mensajes visibles del usuario y Julia. Para escribir un solo segmento, usa `julia-mv2-inspect --write-segment LISTA_DE_FRAMES.json SEGMENTO_NUEVO.mv2`. La lista usa los campos `timestamp`, `contenido_base64` y, opcionalmente, `uri`, `titulo` y `etiquetas` del exportador.
-
-El escritor conserva el contenido de los frames activos y los campos anteriores. Las estructuras internas de búsqueda, los metadatos multimedia y los frames eliminados o sustituidos quedan fuera de la recreación. La edición in situ, la recuperación del WAL y la compatibilidad con el resto de variantes MV2 siguen pendientes. El formato usa bincode de enteros fijos en orden little-endian. [Codificación de la TOC en memvid-core](https://docs.rs/crate/memvid-core/latest/source/src/toc.rs).
-
-## Verificación de Qt
+### 9.2 Banco de latencia
 
 ```bash
-cmake -S qt -B .build/qt-verificacion -DCMAKE_BUILD_TYPE=Release
-cmake --build .build/qt-verificacion --parallel 4
-ctest --test-dir .build/qt-verificacion --output-on-failure
+python3 qt/tests/chat_latency.py \
+  .build/qt-sdd/engine/julia-inference-engine \
+  /ruta/LFM2.5-230M-Q4_K_M.gguf
 ```
 
-En CI sin pantalla, las pruebas de widgets usan Qt offscreen. Para probar un GGUF real, proporciona `JULIA_TEST_BACKEND`, `JULIA_CPP_MODEL` y un `JULIA_HOME` aislado al test `real-model`. Valida por separado CPU, OpenCL y CUDA con el hardware correspondiente y registra modelo, revisión, parámetros y tokens medidos. Los informes anteriores de Python/Rust son evidencia histórica.
+El script usa un `JULIA_HOME` temporal, cuatro hilos, CPU, contexto 512, 16
+tokens y una sesión por modelo. Mide cuatro turnos: entrada, generación con
+tarjeta, generación con caché y memoria directa; registra envío → primer `delta`
+y envío → `answer`. Conserva la respuesta para no premiar una respuesta rápida
+pero equivocada.
 
-## Dependencias y licencias
+La restauración del estado recurrente se comprueba comparando una sesión que
+edita el último turno con un proceso limpio que recibe el mismo historial.
 
-BLAKE3 C 1.8.9 procede de la distribución oficial de [BLAKE3](https://github.com/BLAKE3-team/BLAKE3). Se incluyen la ruta portátil y el despachador, con los tres archivos de licencia del proveedor en [qt/third_party/blake3](../qt/third_party/blake3). La dependencia llama.cpp conserva su documentación y licencias bajo [su árbol de proveedor](../memvid-agent-core/llama-cpp-turboquant).
+```bash
+JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
+python3 qt/tests/rewind_equivalence.py .build/qt-sdd/engine/julia-inference-engine
+```
+
+Usa temperatura cero. El script exige que el texto sea idéntico, que la sesión
+con instantánea reutilice posiciones de caché y que la sesión limpia no reutilice
+ninguna.
+
+El índice de memoria se comprueba con cuatro casos: recuperación desde el índice
+sin historial, olvido con tombstone, reaprendizaje posterior y recuperación con
+más de 60 turnos de historial.
+
+```bash
+JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
+python3 qt/tests/memory_recall.py .build/qt-sdd/engine/julia-inference-engine
+```
+
+El cambio de conversación abre A, avanza B dos turnos, vuelve a A y comprueba
+que A recupera su frontera de turno y que una etiqueta distinta no la reutiliza.
+
+```bash
+JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
+python3 qt/tests/conversation_switch.py .build/qt-sdd/engine/julia-inference-engine
+```
+
+### Serie de veinte sesiones en CPU
+
+Se lanzaron veinte procesos sucesivos de inference-engine con LFM2.5-230M Q4_K_M sobre el i5-8265U, Linux, afinidad 4–7, cuatro hilos y caché de archivos del sistema compartida. Cada proceso recibió cuatro peticiones después de `ready`. La latencia corresponde al cliente de protocolo. Esta serie excluye el dibujado de Qt y el arranque del proceso. Durante parte del ensayo hubo una compilación en las CPU lógicas 0–3 del mismo portátil. Ambos grupos comparten recursos físicos. Las cifras representan carga de escritorio variable. La mediana usa las dos observaciones centrales y el p95 la decimonovena de veinte ordenadas.
+
+| Turno | Primer fragmento, mediana / p95 (s) | Respuesta completa, mediana / p95 (s) |
+|---|---:|---:|
+| 1 | 5,184 / 10,536 | 7,014 / 13,787 |
+| 2 | 1,323 / 2,388 | 5,590 / 9,113 |
+| 3 | 1,329 / 2,106 | 5,078 / 9,809 |
+| 4 | 0,001 / 0,004 | 0,001 / 0,004 |
+
+El pico residente del **proceso del motor**, medido con `VmHWM`, dio 209,121 / 209,242 MiB (mediana / p95). La ruta de recuerdo directo devolvió el nombre correcto en 20/20 consultas. En las peticiones de frase libre, Julia se atribuyó el nombre del gato en 40/40 respuestas. El perfil sigue siendo experimental para charla libre en español. Las veinte repeticiones usan el mismo diálogo y muestreo greedy.
+
+```bash
+taskset -c 4-7 python3 qt/tests/chat_latency.py --sessions 20 --backend cpu .build/qt-cpp-check/engine/julia-inference-engine /ruta/LFM2.5-230M-Q4_K_M.gguf
+```
+
+[Ochenta turnos con texto, caché y tiempos](evidencias/latencia-lfm2-20-sesiones-cpu.jsonl)
+
+Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY=PASSIVE`, cuatro continuaciones generativas terminaron entre 1,73 y 2,12 s en dos sesiones. Repitieron la confusión de identidad. En otra sesión se acortó la instrucción inicial para explicitar que los recuerdos describen al usuario y a sus mascotas. El primer prompt pasó de 97 a 70 tokens. El modelo distinguió a la mascota, pero repitió «Sí, me refiero a tu gato» en ambas peticiones y añadió texto al acuse de recibo. Se conservó la configuración predeterminada mientras se amplía la comparación con más conversaciones.
+
+### 9.3 Matriz de aceptación
+
+| Caso | Criterio | Estado |
+|---|---|---|
+| Primer token del perfil rápido | < 1 s en CPU de referencia | Objetivo pendiente en CPU. Mediana 5,18 s en la serie de veinte sesiones. |
+| Segundo turno generativo | Primer token < 0,8 s y caché > 0 | Objetivo pendiente. Mediana 1,32 s, 101 tokens en caché. |
+| Tercer turno con caché | Primer token < 0,8 s | Objetivo pendiente. Mediana 1,33 s, 131 tokens en caché. |
+| Carga del modelo | < 0,5 s | Medido: 0,08 s |
+| Memoria de dos turnos | Recupera el nombre del gato | Medido con LFM2 y Qwen |
+| Recuerdo explícito | Responde sin generar tokens | Medido: 0 tokens, respuesta directa |
+| Índice de memoria por hilo | Recupera el hecho sin historial visible | Verificado: 3/3 CPU y 2/2 OpenCL |
+| Fuera de la ventana | Recupera el hecho con 61 turnos de historial | Verificado: respuesta directa |
+| Olvido explícito | No responde desde el índice tras borrar | Verificado: sin `conversation_memory` |
+| Reaprendizaje | Un dato nuevo posterior al olvido reemplaza al antiguo | Verificado: «Luna» tras olvidar «Nube» |
+| Exportar MV2 | Memoria válida y sin razonamiento | Prueba CTest |
+| Retomar MV2 | Copia editable y mensajes visibles | Prueba CTest |
+| MV2 y memoria | El índice y los tombstones sobreviven a exportar y retomar | Prueba CTest |
+| Avatar en respuesta | Recurso `:/julia/avatar` no nulo | Prueba CTest |
+| Enrutador rápido | Lista, lee y crea con rutas seguras | Prueba CTest |
+| Cambio de motor | Relanza y conserva conversación | Prueba de protocolo |
+| Estado vacío | Ilustración y texto accesible | Render Qt |
+| Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M en CPU, 80 turnos. Las demás configuraciones siguen pendientes. |
+| GPU real | Dispositivo, contexto y generación registrados | Verificado en UHD 620 con LFM2.5 |
+| LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
+| Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
+| Aislamiento de puntos | Otra conversación no reutiliza los tokens de A | Verificado: 0 tokens en caché y misma salida que sesión limpia |
+
+### 9.4 Pruebas que faltan antes de anunciar el perfil rápido
+
+1. Repetir al menos veinte sesiones por configuración, alternando el orden de los
+   modelos y separando carga en frío, primer turno y continuación.
+2. Repetir la serie CPU en reposo y en carga controlada, registrando frecuencia de CPU, potencia y versión exacta del ejecutable.
+3. Comparar la continuación con una sesión limpia que reciba el mismo historial:
+   prefijo idéntico, divergencia en la última palabra, cambio de tema y contexto
+   lleno. La edición del último turno ya está cubierta; faltan los otros tres
+   escenarios.
+4. Probar recuerdos contradictorios y su fusión entre dos conversaciones,
+   reapertura MV2 tras reiniciar, rechazo de una herramienta y fallo de disco
+   durante la exportación.
+5. Repetir la matriz en un equipo de dos núcleos y en uno de ocho para confirmar
+   el límite de cuatro hilos.
+
+## 10. Riesgos y hoja de ruta
+
+| Riesgo | Mitigación |
+|---|---|
+| LFM2 divaga con historiales largos | Tarjeta de memoria, límite de tokens y perfil de calidad opcional |
+| Planificador lento en CPU | Enrutador rápido, caché de máscaras y límite de 384 tokens |
+| Licencia LFM `other` | No redistribuir pesos; revisión legal antes de anunciar |
+| Cambio de modelo recarga | Aceptado; se conserva la conversación y se avisa en la interfaz |
+| OpenCL dependiente de GPU/controlador | Validado en UHD 620; mantener CPU como referencia y repetir en otros equipos |
+| Memoria MV2 sin índice | Documentar el alcance actual y no prometer recuperación semántica |
+
+Prioridades:
+
+1. Medir veinte sesiones y publicar p50/p95.
+2. Instantánea del estado LFM2: completada para reintentos del último turno y
+   cambio de conversación; quedan cancelación y contextos llenos.
+3. Índice de memoria por hilo con recuperación y olvido: completado; siguiente
+   paso, fusión entre conversaciones y recuperación semántica sobre MV2.
+4. Repetir OpenCL en otras GPU y controladores; conservar UHD 620 como referencia.
+5. Empaquetado limpio y pruebas de actualización/desinstalación.
+
+## 11. Evidencia y referencias
+
+- [Banco de latencia](../qt/tests/chat_latency.py)
+- [Prueba de rewind LFM2](../qt/tests/rewind_equivalence.py)
+- [Evidencia de rewind LFM2](evidencias/rewind-lfm2-2026-12-12.json)
+- [Prueba del índice de memoria](../qt/tests/memory_recall.py)
+- [Evidencia del índice de memoria](evidencias/memoria-indice-2026-12-12.json)
+- [Prueba de cambio de conversación](../qt/tests/conversation_switch.py)
+- [Evidencia de cambio de conversación](evidencias/cambio-conversacion-lfm2-2026-12-12.json)
+- [Pruebas del motor](../qt/tests/engine_protocol_test.cpp)
+- [Adaptador de sesión](../qt/engine/ih_session.cpp)
+- [Ventana Qt](../qt/src/main.cpp)
+- [Catálogo de modelos](../memvid-agent-core/src/models_catalog.json)
+- [Inspector MV2](../qt/engine/mv2_preflight.cpp)
+- [Procedencia de inference-engine](../qt/third_party/inference-engine/ORIGIN)
+- [Licencia de inference-engine](../qt/third_party/inference-engine/LICENSE)
+- [Modelo LFM2.5-230M](https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF)
+- [Modelo Qwen2.5-1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF)
+- [Latencia LFM2.5/Qwen 2026-12-09](evidencias/latencia-2026-12-09.jsonl)
+- [Latencia OpenCL UHD 620 2026-12-09](evidencias/latencia-opencl-2026-12-09.jsonl)
+- [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
+- [Evidencias históricas](evidencias/)
+
+[Resumen CPU](evidencias/latencia-2026-12-09-resumen.json) · [Mediciones OpenCL](evidencias/latencia-opencl-2026-12-09.jsonl) · [Resumen OpenCL](evidencias/latencia-opencl-2026-12-09-resumen.json)
+
+## Anexo de trazabilidad
+
+Las matrices conservan el alcance de las pruebas históricas de migración. La fila LFM2.5-230M incorpora el perfil de conversación medido en diciembre.
 
 ## Requisitos históricos del MVP
 
@@ -195,7 +783,7 @@ Requisitos no funcionales: no registrar conversaciones privadas en la evidencia 
 | RF-10 catálogo completo | Matriz explícita en §4 | Todos los modelos con T3/T4 y licencia documentada |
 | RF-11 datos | Directorios temporales en pruebas y benchmark | Actualización e instalación limpia con datos de prueba |
 
-### 4. Matriz de los 22 modelos
+### 4. Matriz de modelos
 
 `Smoke exacto` significa que hay una prueba histórica con hash de archivo igual
 al catálogo. No significa certificación: ninguna fila completa aún todos los
@@ -232,6 +820,7 @@ Los fallos reales de ENOSPC, solo lectura y SIGKILL están en
 | `qwen2.5-coder-7b` | `1664fccab734` | T3 CPU automatizado; hash exacto | T3 CPU sí; T4 pendiente | HF: Apache-2.0 |
 | `qwen3-8b` | `d98cdcbd03e1` | T3 con marcadores `<think>` visibles; hash exacto | No apto aún; requiere manejo de razonamiento | HF: Apache-2.0 |
 | `lfm2.5-8b-a1b` | `4923ec14f06b` | T3 CPU automatizado; hash exacto; razonamiento interno oculto correctamente | T3 CPU sí; T4 pendiente | HF: other (revisar) |
+| `lfm2.5-230m` | `7bbd90384d3d` | Perfil rápido CPU y OpenCL | Banco de conversación de cuatro turnos | HF: other (revisar) |
 | `mistral-7b` | `14850c84ff9f` | T3 CPU automatizado; hash exacto | T3 CPU sí; T4 pendiente | HF: no declarada |
 | `codellama-7b` | `0701500c591c` | T3 CPU automatizado con `manual:llama2`; hash exacto | T3 CPU sí; T4 pendiente | HF: Llama 2 |
 | `phi4-14b` | `009aba717c09` | T3 CPU automatizado; hash exacto | T3 CPU sí; T4 pendiente | HF: MIT |
@@ -321,6 +910,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 | `qwen2.5-coder-7b` | Qwen2.5-Coder-7B-Instruct | Apache-2.0 | [Abrir](https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF) | Pendiente de confirmar uso/redistribución |
 | `qwen3-8b` | Qwen3-8B-Instruct | Apache-2.0 | [Abrir](https://huggingface.co/Qwen/Qwen3-8B-GGUF) | Pendiente de confirmar uso/redistribución |
 | `lfm2.5-8b-a1b` | LFM2.5-8B-A1B | other (revisar) | [Abrir](https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF) | Pendiente; revisar LFM Open License 1.0 |
+| `lfm2.5-230m` | LFM2.5-230M | other (revisar) | [Ficha del modelo](https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF) | Pesos separados de Julia |
 | `mistral-7b` | Mistral-7B-Instruct-v0.3 | No declarada | [Abrir](https://huggingface.co/MaziyarPanahi/Mistral-7B-Instruct-v0.3-GGUF) | Pendiente; revisar términos |
 | `codellama-7b` | CodeLlama-7B-Instruct | Llama 2 | [Abrir](https://huggingface.co/TheBloke/CodeLlama-7B-Instruct-GGUF) | Pendiente de confirmar uso/redistribución |
 | `phi4-14b` | Phi-4-14B | MIT | [Abrir](https://huggingface.co/bartowski/phi-4-GGUF) | Pendiente de confirmar uso/redistribución |
@@ -376,6 +966,9 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [paquete-cpu-generico.json](evidencias/paquete-cpu-generico.json)
 - [paquete-cuda-turbo3.json](evidencias/paquete-cuda-turbo3.json)
 - [paquete-sdd-2026-12-06.json](evidencias/paquete-sdd-2026-12-06.json)
+- [cambio-conversacion-lfm2-2026-12-12.json](evidencias/cambio-conversacion-lfm2-2026-12-12.json)
+- [memoria-indice-2026-12-12.json](evidencias/memoria-indice-2026-12-12.json)
+- [rewind-lfm2-2026-12-12.json](evidencias/rewind-lfm2-2026-12-12.json)
 - [t3-codellama-7b-cpu-2026-12-06.json](evidencias/t3-codellama-7b-cpu-2026-12-06.json)
 - [t3-gemma2-9b-cpu-2026-12-06.json](evidencias/t3-gemma2-9b-cpu-2026-12-06.json)
 - [t3-gemma3-cpu-2026-12-06.json](evidencias/t3-gemma3-cpu-2026-12-06.json)

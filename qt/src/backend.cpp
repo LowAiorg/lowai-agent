@@ -1,5 +1,6 @@
 #include "backend.h"
 
+#include <QDateTime>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcessEnvironment>
@@ -138,17 +139,31 @@ bool Backend::sendPlan(const QString &system, const QString &text, const QString
     return true;
 }
 
-bool Backend::sendChat(const QString &text, const QJsonArray &history) {
+bool Backend::sendChat(const QString &text, const QJsonArray &history,
+                       const QJsonObject &memory, const QJsonObject &forgotten,
+                       const QString &conversation) {
     if (!canSend() || text.trimmed().isEmpty()) return false;
     QJsonArray textHistory;
     for (const auto &entry : history) {
         const auto message = entry.toObject();
         const auto role = message.value("role").toString();
         if ((role == "user" || role == "assistant" || role == "tool") &&
-            message.value("text").isString() && !message.value("text").toString().isEmpty())
-            textHistory.append(QJsonObject{{"role", role}, {"text", message.value("text")}});
+            message.value("text").isString() && !message.value("text").toString().isEmpty()) {
+            QJsonObject item{{"role", role}, {"text", message.value("text")}};
+            const auto timestamp = message.value("timestamp").toString();
+            if (!timestamp.isEmpty()) {
+                const auto parsed = QDateTime::fromString(timestamp, Qt::ISODate);
+                item.insert("timestamp", parsed.isValid()
+                                             ? parsed.toUTC().toString(Qt::ISODateWithMs)
+                                             : timestamp);
+            }
+            textHistory.append(item);
+        }
     }
-    const QJsonObject request{{"action", "chat"}, {"stream", true}, {"text", text}, {"history", textHistory}};
+    QJsonObject request{{"action", "chat"}, {"stream", true}, {"text", text}, {"history", textHistory}};
+    if (!memory.isEmpty()) request.insert("memory", memory);
+    if (!forgotten.isEmpty()) request.insert("memory_forget", forgotten);
+    if (!conversation.isEmpty()) request.insert("conversation", conversation);
     const auto data = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
     busy_ = true;
     if (!ready_) {
@@ -244,6 +259,8 @@ void Backend::handleLine(const QByteArray &line) {
     } else if (type == "answer" && busy_ && planId_.isEmpty() && !indexPending_) {
         busy_ = false;
         reportMetrics(event);
+        if (event.value("memory").isObject())
+            emit memoryUpdated(event.value("memory").toObject());
         emit answerReceived(text);
         emit stateChanged();
         emit statusChanged(readyStatus_);

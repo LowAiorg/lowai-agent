@@ -1,0 +1,301 @@
+{
+ "created_at": "2026-12-12T12:53:00+01:00",
+ "base_commit": "31ce0d449d46b6066d27a7b3acdf983b12df2c98",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": [
+   "CPU(s):                                   8"
+  ],
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+  "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+  "bytes": 153406304,
+  "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "d77b4782379e231083132c6cdea2e0d143acaf216ce848b61b03d72ae6dc476d"
+ },
+ "source_sha256": {
+  "qt/engine/ih_session.cpp": "d73fe81f783b6f3a645c6fb91a38ed586b61a187e230c9fb74624e904345ee5f",
+  "qt/tests/rewind_equivalence.py": "1c8c698a34ef4aea965907689388e90d5dd45f7c2c137868c5640135c6a6d457"
+ },
+ "configuration": {
+  "context": 512,
+  "max_tokens": 16,
+  "temperature": 0.0,
+  "scenario": "tras dos turnos se edita el segundo mensaje de usuario",
+  "warm": "proceso con caché y dos instantáneas de turno en memoria",
+  "clean": "proceso nuevo que prellena el mismo historial editado"
+ },
+ "command": "taskset -c 4-7 python3 qt/tests/rewind_equivalence.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu|opencl_gen9",
+ "cpu_sessions": [
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "warm_cached_tokens": 101,
+   "warm_prompt_tokens": 121,
+   "clean_prompt_tokens": 121,
+   "warm_prefill_seconds": 0.17569859900049778,
+   "clean_prefill_seconds": 1.2949050379993423,
+   "warm_total_seconds": 0.3952800440001738,
+   "clean_total_seconds": 1.6816858489992228,
+   "warm_peak_rss_kib": 259212,
+   "clean_peak_rss_kib": 252456,
+   "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "warm_cached_tokens": 101,
+   "warm_prompt_tokens": 121,
+   "clean_prompt_tokens": 121,
+   "warm_prefill_seconds": 0.2327842350005085,
+   "clean_prefill_seconds": 1.6027714089996152,
+   "warm_total_seconds": 0.6388271110008645,
+   "clean_total_seconds": 1.8871023760002572,
+   "warm_peak_rss_kib": 259156,
+   "clean_peak_rss_kib": 252232,
+   "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "warm_cached_tokens": 101,
+   "warm_prompt_tokens": 121,
+   "clean_prompt_tokens": 121,
+   "warm_prefill_seconds": 0.2560933320000913,
+   "clean_prefill_seconds": 1.2655011289998583,
+   "warm_total_seconds": 0.5501218150002387,
+   "clean_total_seconds": 1.5504288289994292,
+   "warm_peak_rss_kib": 259240,
+   "clean_peak_rss_kib": 252432,
+   "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "warm_cached_tokens": 101,
+   "warm_prompt_tokens": 121,
+   "clean_prompt_tokens": 121,
+   "warm_prefill_seconds": 0.3887148840003647,
+   "clean_prefill_seconds": 2.307393761999265,
+   "warm_total_seconds": 0.947461253000256,
+   "clean_total_seconds": 2.796969770999567,
+   "warm_peak_rss_kib": 259124,
+   "clean_peak_rss_kib": 252596,
+   "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "warm_cached_tokens": 101,
+   "warm_prompt_tokens": 121,
+   "clean_prompt_tokens": 121,
+   "warm_prefill_seconds": 0.37698414199985564,
+   "clean_prefill_seconds": 2.4051553059998696,
+   "warm_total_seconds": 0.8582906719993844,
+   "clean_total_seconds": 2.881876884999656,
+   "warm_peak_rss_kib": 259284,
+   "clean_peak_rss_kib": 252468,
+   "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+  }
+ ],
+ "opencl_sessions": [
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "warm_cached_tokens": 101,
+   "warm_prompt_tokens": 121,
+   "clean_prompt_tokens": 121,
+   "warm_prefill_seconds": 0.3107962900003258,
+   "clean_prefill_seconds": 1.078382407999925,
+   "warm_total_seconds": 0.8911575010006345,
+   "clean_total_seconds": 1.7186146059993916,
+   "warm_peak_rss_kib": 461452,
+   "clean_peak_rss_kib": 444776,
+   "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+  },
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "warm_cached_tokens": 101,
+   "warm_prompt_tokens": 121,
+   "clean_prompt_tokens": 121,
+   "warm_prefill_seconds": 0.33583274299962795,
+   "clean_prefill_seconds": 1.0648916919999465,
+   "warm_total_seconds": 0.9896846839992577,
+   "clean_total_seconds": 1.752475934999893,
+   "warm_peak_rss_kib": 461436,
+   "clean_peak_rss_kib": 444904,
+   "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+  },
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "warm_cached_tokens": 101,
+   "warm_prompt_tokens": 121,
+   "clean_prompt_tokens": 121,
+   "warm_prefill_seconds": 0.32614950700008194,
+   "clean_prefill_seconds": 1.0583073519992467,
+   "warm_total_seconds": 0.9500660089997837,
+   "clean_total_seconds": 1.70943828199961,
+   "warm_peak_rss_kib": 461532,
+   "clean_peak_rss_kib": 444784,
+   "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+  }
+ ],
+ "summary": {
+  "cpu": {
+   "sessions": 5,
+   "same_answer": true,
+   "warm_cached_tokens": [
+    101
+   ],
+   "warm_prefill_seconds_median": 0.256,
+   "clean_prefill_seconds_median": 1.603,
+   "warm_total_seconds_median": 0.639,
+   "clean_total_seconds_median": 1.887,
+   "warm_peak_rss_kib_median": 259212,
+   "clean_peak_rss_kib_median": 252456
+  },
+  "opencl_gen9": {
+   "sessions": 3,
+   "same_answer": true,
+   "warm_cached_tokens": [
+    101
+   ],
+   "warm_prefill_seconds_median": 0.326,
+   "clean_prefill_seconds_median": 1.065,
+   "warm_total_seconds_median": 0.95,
+   "clean_total_seconds_median": 1.719,
+   "warm_peak_rss_kib_median": 461452,
+   "clean_peak_rss_kib_median": 444784
+  }
+ },
+ "conclusion": "La sesión con instantánea reutilizó 101 tokens y devolvió el mismo texto que la sesión limpia en 8/8 repeticiones (5 CPU y 3 OpenCL). El prefill mediano bajó de 1,60 s a 0,26 s en CPU y de 1,06 s a 0,33 s en OpenCL. La instantánea añadió ~6,7 MiB de RSS en CPU con contexto 512; en OpenCL el proceso ya mapea la memoria compartida del dispositivo.",
+ "post_memory_check": {
+  "created_at": "2026-12-12T14:26:00+01:00",
+  "note": "Repetición después de añadir el índice de memoria. Carga de escritorio alta (load average 9,59); los tiempos no sustituyen la medición original.",
+  "engine_sha256": "f22350d456a066a3ef914dd2ba972c0cc58f8c978ce315368872d02b65668b21",
+  "source_sha256": {
+   "qt/engine/ih_session.cpp": "18fff254ae0fcb0fb3a864cc489122d13eba77bd43be2f50d9a6c4301aeed5c8",
+   "qt/engine/ih_session.h": "d4a29df56d8b772f46d5d2cc0fc676487e6d4bd7653eccc56bbb87fedf5c25f4"
+  },
+  "cpu_sessions": [
+   {
+    "status": "ok",
+    "backend": "cpu",
+    "model": "LFM2.5-230M-Q4_K_M.gguf",
+    "model_family": "lfm2",
+    "warm_cached_tokens": 101,
+    "warm_prompt_tokens": 121,
+    "clean_prompt_tokens": 121,
+    "warm_prefill_seconds": 1.0465507620010612,
+    "clean_prefill_seconds": 4.817239804000565,
+    "warm_total_seconds": 2.3262618290027604,
+    "clean_total_seconds": 8.023815966000257,
+    "warm_peak_rss_kib": 259376,
+    "clean_peak_rss_kib": 252640,
+    "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+   },
+   {
+    "status": "ok",
+    "backend": "cpu",
+    "model": "LFM2.5-230M-Q4_K_M.gguf",
+    "model_family": "lfm2",
+    "warm_cached_tokens": 101,
+    "warm_prompt_tokens": 121,
+    "clean_prompt_tokens": 121,
+    "warm_prefill_seconds": 0.44050930100092955,
+    "clean_prefill_seconds": 2.564083204000781,
+    "warm_total_seconds": 1.0004437690004124,
+    "clean_total_seconds": 2.973010518002411,
+    "warm_peak_rss_kib": 259292,
+    "clean_peak_rss_kib": 252532,
+    "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+   },
+   {
+    "status": "ok",
+    "backend": "cpu",
+    "model": "LFM2.5-230M-Q4_K_M.gguf",
+    "model_family": "lfm2",
+    "warm_cached_tokens": 101,
+    "warm_prompt_tokens": 121,
+    "clean_prompt_tokens": 121,
+    "warm_prefill_seconds": 0.4477179099994828,
+    "clean_prefill_seconds": 2.023064274999342,
+    "warm_total_seconds": 1.2162781120005093,
+    "clean_total_seconds": 2.385871740998482,
+    "warm_peak_rss_kib": 259488,
+    "clean_peak_rss_kib": 252472,
+    "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+   }
+  ],
+  "opencl_sessions": [
+   {
+    "status": "ok",
+    "backend": "opencl_gen9",
+    "model": "LFM2.5-230M-Q4_K_M.gguf",
+    "model_family": "lfm2",
+    "warm_cached_tokens": 101,
+    "warm_prompt_tokens": 121,
+    "clean_prompt_tokens": 121,
+    "warm_prefill_seconds": 0.6679587029993854,
+    "clean_prefill_seconds": 1.7265966350005328,
+    "warm_total_seconds": 4.284538886000519,
+    "clean_total_seconds": 3.708362721999947,
+    "warm_peak_rss_kib": 461464,
+    "clean_peak_rss_kib": 444672,
+    "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+   },
+   {
+    "status": "ok",
+    "backend": "opencl_gen9",
+    "model": "LFM2.5-230M-Q4_K_M.gguf",
+    "model_family": "lfm2",
+    "warm_cached_tokens": 101,
+    "warm_prompt_tokens": 121,
+    "clean_prompt_tokens": 121,
+    "warm_prefill_seconds": 0.4387869679994765,
+    "clean_prefill_seconds": 1.6038991850000457,
+    "warm_total_seconds": 1.4317240879991004,
+    "clean_total_seconds": 3.6355253829988214,
+    "warm_peak_rss_kib": 461612,
+    "clean_peak_rss_kib": 444968,
+    "answer": "El mar es un lugar donde los sonidos se mezclan y las estrell"
+   }
+  ],
+  "summary": {
+   "same_answer": true,
+   "warm_cached_tokens": [
+    101
+   ],
+   "cpu_warm_prefill_median": 0.448,
+   "cpu_clean_prefill_median": 2.564,
+   "opencl_warm_prefill_median": 0.553,
+   "opencl_clean_prefill_median": 1.665
+  }
+ }
+}

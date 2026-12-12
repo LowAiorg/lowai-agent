@@ -77,6 +77,15 @@ if(BUILD_TESTING)
         add_test(NAME inference-engine-chat COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/inference_engine_smoke.py"
             $<TARGET_FILE:julia-inference-engine>)
+        add_test(NAME inference-engine-rewind COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/rewind_equivalence.py"
+            $<TARGET_FILE:julia-inference-engine>)
+        add_test(NAME inference-engine-memory COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/memory_recall.py"
+            $<TARGET_FILE:julia-inference-engine>)
+        add_test(NAME inference-engine-switch COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/conversation_switch.py"
+            $<TARGET_FILE:julia-inference-engine>)
     endif()
     add_executable(engine-settings-test tests/engine_settings_test.cpp)
     target_link_libraries(engine-settings-test PRIVATE julia-engine-settings Qt6::Test)

@@ -17,6 +17,32 @@ bool validId(const QString &id) {
     return !value.isNull() && value.toString(QUuid::WithoutBraces) == id;
 }
 void setError(QString *error, const QString &text) { if (error) *error = text; }
+
+const char *const kMemoryFields[] = {"name", "cat", "dog", "trip", "likes"};
+
+QJsonObject sanitizeMemory(const QJsonObject &input) {
+    QJsonObject memory;
+    for (const char *field : kMemoryFields) {
+        const auto entry = input.value(field).toObject();
+        const auto value = entry.value("value").toString().trimmed().left(200);
+        const auto updated = entry.value("updated").toString().trimmed().left(64);
+        if (value.isEmpty()) continue;
+        memory.insert(field, QJsonObject{{"value", value}, {"updated", updated}});
+    }
+    return memory;
+}
+
+QJsonObject sanitizeForget(const QJsonObject &input) {
+    QJsonObject forgotten;
+    for (const char *field : kMemoryFields) {
+        const auto value = input.value(field);
+        const auto stamp = value.isObject()
+                               ? value.toObject().value("updated").toString().trimmed().left(64)
+                               : value.toString().trimmed().left(64);
+        if (!stamp.isEmpty()) forgotten.insert(field, stamp);
+    }
+    return forgotten;
+}
 }
 
 Conversations::Conversations(QString directory) : directory_(std::move(directory)) {}
@@ -50,6 +76,10 @@ bool Conversations::load(QString *error) {
         if (!item.value("title").isString()) item.insert("title", "Nueva conversación");
         if (!item.value("created").isString()) item.insert("created", now());
         if (!item.value("updated").isString()) item.insert("updated", item.value("created"));
+        const auto memory = sanitizeMemory(item.value("memory").toObject());
+        const auto forgotten = sanitizeForget(item.value("memory_forget").toObject());
+        if (memory.isEmpty()) item.remove("memory"); else item.insert("memory", memory);
+        if (forgotten.isEmpty()) item.remove("memory_forget"); else item.insert("memory_forget", forgotten);
         loaded.insert(id, item);
     }
     items_ = loaded;
@@ -156,7 +186,7 @@ bool Conversations::create(const QString &title, QString *error) {
     return true;
 }
 
-bool Conversations::importPreview(const QJsonArray &messages, QString *error) {
+bool Conversations::importPreview(const QJsonArray &messages, QString *error, const QString &title) {
     QJsonArray converted;
     for (const auto &value : messages) {
         if (!value.isObject()) { setError(error, "Historial de vista previa no válido."); return false; }
@@ -171,7 +201,7 @@ bool Conversations::importPreview(const QJsonArray &messages, QString *error) {
     }
     const auto id = uuid();
     const auto timestamp = now();
-    QJsonObject item{{"version", 1}, {"id", id}, {"title", "Vista previa anterior"},
+    QJsonObject item{{"version", 1}, {"id", id}, {"title", title},
                      {"created", timestamp}, {"updated", timestamp}, {"messages", converted}};
     if (!save(item, error)) return false;
     items_.insert(id, item); activeId_ = id;
@@ -210,6 +240,58 @@ bool Conversations::setTitle(const QString &title, QString *error) {
     }
     auto item = items_.value(activeId_);
     item.insert("title", title.simplified().left(80));
+    if (!save(item, error)) return false;
+    items_.insert(activeId_, item);
+    return true;
+}
+
+QJsonObject Conversations::memory() const {
+    return items_.value(activeId_).value("memory").toObject();
+}
+
+QJsonObject Conversations::memoryForget() const {
+    return items_.value(activeId_).value("memory_forget").toObject();
+}
+
+bool Conversations::setMemory(const QJsonObject &memory, QString *error) {
+    return setMemoryState(memory, items_.value(activeId_).value("memory_forget").toObject(),
+                          error);
+}
+
+bool Conversations::setMemoryState(const QJsonObject &memory, const QJsonObject &forgotten,
+                                   QString *error) {
+    if (!items_.contains(activeId_)) {
+        setError(error, "No hay una conversación activa para guardar memoria.");
+        return false;
+    }
+    auto item = items_.value(activeId_);
+    const auto clean = sanitizeMemory(memory);
+    const auto forget = sanitizeForget(forgotten);
+    if (clean.isEmpty()) item.remove("memory"); else item.insert("memory", clean);
+    if (forget.isEmpty()) item.remove("memory_forget"); else item.insert("memory_forget", forget);
+    if (!save(item, error)) return false;
+    items_.insert(activeId_, item);
+    return true;
+}
+
+bool Conversations::forgetMemory(const QStringList &fields, QString *error) {
+    if (!items_.contains(activeId_)) {
+        setError(error, "No hay una conversación activa para olvidar.");
+        return false;
+    }
+    auto item = items_.value(activeId_);
+    auto memory = sanitizeMemory(item.value("memory").toObject());
+    auto forgotten = sanitizeForget(item.value("memory_forget").toObject());
+    const auto timestamp = now();
+    for (const auto &field : fields) {
+        bool known = false;
+        for (const char *candidate : kMemoryFields) known = known || field == QLatin1String(candidate);
+        if (!known) continue;
+        memory.remove(field);
+        forgotten.insert(field, timestamp);
+    }
+    if (memory.isEmpty()) item.remove("memory"); else item.insert("memory", memory);
+    if (forgotten.isEmpty()) item.remove("memory_forget"); else item.insert("memory_forget", forgotten);
     if (!save(item, error)) return false;
     items_.insert(activeId_, item);
     return true;

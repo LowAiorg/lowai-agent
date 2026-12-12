@@ -3,8 +3,8 @@
   "utc": "2026-12-08T09:42:10.099711+00:00",
   "scope": "SHA-256, tamaño y firma GGUF de los archivos locales del catálogo. No descarga pesos ni ejecuta inferencia.",
   "dest_dir": "/home/x/.local/share/julia/models",
-  "checked": 22,
-  "ok": 22,
+  "checked": 23,
+  "ok": 23,
   "status": "ok",
   "entries": [
     {
@@ -292,6 +292,20 @@
       "sha256_ok": true,
       "gguf_magic": true,
       "status": "ok"
+    },
+    {
+      "id": "lfm2.5-230m",
+      "size_bytes": 153406304,
+      "size_mb_catalog": 146,
+      "sha256_catalog": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+      "sha256_ok": true,
+      "size_ok": true,
+      "status": "ok",
+      "fecha_verificacion": "2026-12-09",
+      "path": "/home/x/proyectos/intelhd-ia/workspace/models/LFM2.5-230M-Q4_K_M.gguf",
+      "size_mb_local": 146,
+      "sha256_local": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+      "gguf_magic": true
     }
   ]
 }

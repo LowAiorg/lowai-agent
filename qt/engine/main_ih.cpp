@@ -48,10 +48,50 @@ std::string knowledgeFor(const EngineSettings &settings, const QString &query,
     return toUtf8(knowledge.context);
 }
 
+QJsonObject describeMemory(const julia_ih::MemoryFacts &memory) {
+    QJsonObject object;
+    const auto add = [&object](const char *key, const julia_ih::MemoryEntry &entry) {
+        if (entry.empty()) return;
+        object.insert(key, QJsonObject{{"value", fromUtf8(entry.value)},
+                                       {"updated", fromUtf8(entry.updated)}});
+    };
+    add("name", memory.name);
+    add("cat", memory.cat);
+    add("dog", memory.dog);
+    add("trip", memory.trip);
+    add("likes", memory.likes);
+    return object;
+}
+
+julia_ih::MemoryEntry parseMemoryEntry(const QJsonValue &value, bool timestampOnly = false) {
+    julia_ih::MemoryEntry entry;
+    if (value.isObject()) {
+        entry.value = toUtf8(value.toObject().value("value").toString().left(200));
+        entry.updated = toUtf8(value.toObject().value("updated").toString().left(64));
+    } else if (value.isString()) {
+        if (timestampOnly)
+            entry.updated = toUtf8(value.toString().left(64));
+        else
+            entry.value = toUtf8(value.toString().left(200));
+    }
+    return entry;
+}
+
+julia_ih::MemoryFacts parseMemory(const QJsonObject &object, bool timestampOnly = false) {
+    julia_ih::MemoryFacts memory;
+    memory.name = parseMemoryEntry(object.value("name"), timestampOnly);
+    memory.cat = parseMemoryEntry(object.value("cat"), timestampOnly);
+    memory.dog = parseMemoryEntry(object.value("dog"), timestampOnly);
+    memory.trip = parseMemoryEntry(object.value("trip"), timestampOnly);
+    memory.likes = parseMemoryEntry(object.value("likes"), timestampOnly);
+    return memory;
+}
+
 QJsonObject describeOutput(const julia_ih::GenerationOutput &output,
                            const char *type, const QString &id = {}) {
     if (output.ok) {
         QJsonObject event{{"type", type}, {"text", fromUtf8(output.text)}};
+        if (!output.memory.empty()) event.insert("memory", describeMemory(output.memory));
         if (output.finishReason == "memory") event.insert("source", "conversation_memory");
         event.insert("prefill_seconds", output.prefillSeconds);
         event.insert("prompt_tokens", qint64(output.promptTokens));
@@ -89,8 +129,12 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
             if (role == "tool") role = "assistant";
             if ((role != "user" && role != "assistant") || !item.value("text").isString())
                 continue;
-            history.push_back({toUtf8(role), toUtf8(item.value("text").toString())});
+            history.push_back({toUtf8(role), toUtf8(item.value("text").toString()),
+                               toUtf8(item.value("timestamp").toString())});
         }
+        const auto memory = parseMemory(request.value("memory").toObject());
+        const auto forgotten = parseMemory(request.value("memory_forget").toObject(), true);
+        const auto conversation = toUtf8(request.value("conversation").toString());
         QString knowledgeError;
         const auto knowledge = knowledgeFor(settings, request.value("text").toString(),
                                             &knowledgeError);
@@ -101,7 +145,8 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
         std::function<void(const std::string &)> delta;
         if (request.value("stream").toBool())
             delta = [](const std::string &piece) { event({{"type", "delta"}, {"text", fromUtf8(piece)}}); };
-        ok = session->generateChat(text, history, knowledge, &output, delta);
+        ok = session->generateChat(text, history, knowledge, &output, delta,
+                                   memory, forgotten, conversation);
     } else if (action == "plan") {
         if (!request.value("system").isString()) {
             *error = "Faltan las instrucciones del planificador.";

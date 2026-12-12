@@ -9,6 +9,7 @@ class BackendTest : public QObject {
     Q_OBJECT
 private slots:
     void chatProtocol();
+    void transmitsMemoryAndTimestamps();
     void queuesDuringStartup();
     void queuedRequestReportsFailure();
     void historyDoesNotTransmitBlocks();
@@ -41,6 +42,44 @@ void BackendTest::chatProtocol() {
     QCOMPARE(metrics.size(), 1);
     QCOMPARE(metrics.first().at(0).toLongLong(), 8);
     QCOMPARE(metrics.first().at(1).toDouble(), 16.0);
+}
+
+void BackendTest::transmitsMemoryAndTimestamps() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QFile script(directory.filePath("backend"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+printf '{"type":"ready"}\n'
+IFS= read -r request
+if printf '%s' "$request" | grep -q '"timestamp":"2026-12-12T10:00:00.000Z"' &&
+   printf '%s' "$request" | grep -q '"memory"' &&
+   printf '%s' "$request" | grep -q '"memory_forget"' &&
+   printf '%s' "$request" | grep -q '"conversation":"conv-1"'; then
+    printf '{"type":"answer","text":"ok","memory":{"cat":{"value":"Luna","updated":"2026-12-12T10:00:00Z"}}}\n'
+else
+    printf '{"type":"error","text":"Solicitud incorrecta"}\n'
+fi
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    Backend backend;
+    QSignalSpy answers(&backend, &Backend::answerReceived);
+    QSignalSpy memory(&backend, &Backend::memoryUpdated);
+    QSignalSpy errors(&backend, &Backend::requestFailed);
+    backend.start(script.fileName());
+    QTRY_VERIFY(backend.ready());
+    const QJsonArray history{QJsonObject{{"role", "user"}, {"text", "hola"},
+                                         {"timestamp", "2026-12-12T10:00:00Z"}}};
+    const QJsonObject stored{{"cat", QJsonObject{{"value", "Luna"},
+                                                 {"updated", "2026-12-12T10:00:00Z"}}}};
+    const QJsonObject forgotten{{"dog", "2026-12-12T10:00:01Z"}};
+    QVERIFY(backend.sendChat("hola", history, stored, forgotten, "conv-1"));
+    QTRY_COMPARE(answers.size(), 1);
+    QVERIFY(errors.isEmpty());
+    QCOMPARE(memory.size(), 1);
+    QCOMPARE(memory.first().first().toJsonObject().value("cat").toObject().value("value").toString(),
+             QString("Luna"));
 }
 
 void BackendTest::indexesProjectAndWaitsForDone() {

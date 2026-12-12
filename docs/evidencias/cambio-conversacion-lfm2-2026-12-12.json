@@ -1,0 +1,107 @@
+{
+ "created_at": "2026-12-12T15:00:00+01:00",
+ "base_commit": "31ce0d449d46b6066d27a7b3acdf983b12df2c98",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": [
+   "CPU(s):                                   8"
+  ],
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+  "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+  "bytes": 153406304,
+  "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "73fcd27cc927642a8bd2e4ca66b945444c1d6a8ccac285fc61dfd4a207d62dd8"
+ },
+ "source_sha256": {
+  "qt/engine/ih_session.h": "a1b41327b42842307fe36243b87acd89551e52209d680af4671f3d217c9ca626",
+  "qt/engine/ih_session.cpp": "55524e16e1af344e42ff1ce05d11d5c24bf67955b8f1c8397f0a75a7f98c0e47",
+  "qt/engine/main_ih.cpp": "9bc733efe8b234b6a7a6206135f31bd0c82daaf0cc408397f4f50f5e3863b61e",
+  "qt/src/backend.h": "55f1878c3273ad96eacf46c3286cb7fb79b11da078b9ef5f5d13bea7863bd28f",
+  "qt/src/backend.cpp": "6bf7b491c2a4fdaa8f090caf233f986c6e71346b754de6b847ae514ecb19aa23",
+  "qt/src/main.cpp": "4b83d94cdf13e0ef137e17b3891836b55e2fc12f90bd20d1609571542bbdff3a",
+  "qt/tests/conversation_switch.py": "0d715bac95e2834eb618a22011839b42c3753f322e4454ede10838c1b757bb03"
+ },
+ "configuration": {
+  "context": 512,
+  "max_tokens": 16,
+  "temperature": 0.0,
+  "backend": [
+   "cpu",
+   "opencl_gen9"
+  ],
+  "max_cache_points": 4,
+  "max_cache_point_bytes": 201326592,
+  "scenario": "A abre; B avanza dos turnos; vuelta a A; petición con conversación C"
+ },
+ "command": "taskset -c 4-7 python3 qt/tests/conversation_switch.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu|opencl_gen9",
+ "cpu_sessions": [
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "cached_on_return": 97,
+   "cached_isolated": 0,
+   "answer": "Claro, aquí tienes una frase breve sobre la montaña:\n\n\""
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "cached_on_return": 97,
+   "cached_isolated": 0,
+   "answer": "Claro, aquí tienes una frase breve sobre la montaña:\n\n\""
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "cached_on_return": 97,
+   "cached_isolated": 0,
+   "answer": "Claro, aquí tienes una frase breve sobre la montaña:\n\n\""
+  }
+ ],
+ "opencl_sessions": [
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "cached_on_return": 97,
+   "cached_isolated": 0,
+   "answer": "Claro, aquí tienes una frase breve sobre la montaña:\n\n\""
+  },
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "model_family": "lfm2",
+   "cached_on_return": 97,
+   "cached_isolated": 0,
+   "answer": "Claro, aquí tienes una frase breve sobre la montaña:\n\n\""
+  }
+ ],
+ "summary": {
+  "cpu_sessions": 3,
+  "opencl_sessions": 2,
+  "same_answer": true,
+  "cached_on_return": [
+   97
+  ],
+  "cached_isolated": [
+   0
+  ]
+ },
+ "conclusion": "Al volver a A se restauraron 97 tokens de su propia frontera de turno aunque B había avanzado dos turnos después. Una petición etiquetada como conversación C no reutilizó el punto de A y produjo la misma respuesta que una sesión limpia. Se repitió 3/3 en CPU y 2/2 en OpenCL."
+}

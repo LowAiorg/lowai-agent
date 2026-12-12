@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QObject>
 #include <QProcess>
 #include <QString>
@@ -15,7 +16,9 @@ public:
     void setPreferredBackend(const QString &backend) { preferredBackend_ = backend; }
     QString preferredBackend() const { return preferredBackend_; }
     void setInitialModel(const QString &modelPath) { modelOverride_ = modelPath; preserveConfig_ = false; }
-    bool sendChat(const QString &text, const QJsonArray &history);
+    bool sendChat(const QString &text, const QJsonArray &history,
+                  const QJsonObject &memory = {}, const QJsonObject &forgotten = {},
+                  const QString &conversation = {});
     bool sendPlan(const QString &system, const QString &text, const QString &id);
     bool indexProject(const QString &path);
     void setIndexDirectory(const QString &path) { indexDirectory_ = path; }
@@ -38,6 +41,7 @@ signals:
     void generationMeasured(qint64 generatedTokens, double tokensPerSecond, qint64 cachedTokens, qint64 promptTokens, double prefillSeconds);
     void answerDelta(const QString &text);
     void answerReceived(const QString &text);
+    void memoryUpdated(const QJsonObject &memory);
     void planReceived(const QString &text);
     void indexCompleted(const QString &text);
     void requestFailed(const QString &text);

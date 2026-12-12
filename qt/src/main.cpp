@@ -6,6 +6,7 @@
 #include "model_dialog.h"
 #ifdef JULIA_UI_MV2
 #include "mv2_writer.h"
+#include "mv2_preflight.h"
 #endif
 
 #include <QAction>
@@ -89,7 +90,13 @@ public:
         newConversation_->setShortcut(QKeySequence::New);
         renameConversation_ = addAction(chatMenu, "&Renombrar…", QStyle::SP_FileDialogDetailedView);
         importMvp_ = addAction(chatMenu, "&Importar conversaciones…", QStyle::SP_DialogOpenButton);
+        forgetMemory_ = addAction(chatMenu, "Olvidar &memoria de esta conversación", QStyle::SP_DialogResetButton);
+        forgetMemory_->setObjectName("forget-memory");
+        connect(forgetMemory_, &QAction::triggered, this, [this] { forgetConversationMemory(); });
 #ifdef JULIA_UI_MV2
+        importMv2_ = addAction(chatMenu, "Retomar conversación MV2…", QStyle::SP_DialogOpenButton);
+        importMv2_->setObjectName("import-mv2");
+        connect(importMv2_, &QAction::triggered, this, [this] { resumeMv2(); });
         exportMv2_ = addAction(chatMenu, "&Exportar texto a una memoria MV2…", QStyle::SP_DialogSaveButton);
         exportMv2_->setObjectName("export-mv2");
         connect(exportMv2_, &QAction::triggered, this, [this] { exportConversationMv2(); });
@@ -395,6 +402,12 @@ public:
         connect(&backend_, &Backend::memoryRecalled, this, [this] {
             metrics_->setText("Memoria de esta conversación · 0 tokens generados");
         });
+        connect(&backend_, &Backend::memoryUpdated, this, [this](const QJsonObject &memory) {
+            if (!store_) return;
+            QString error;
+            if (!store_->setMemory(memory, &error))
+                status_->setText("No se pudo guardar la memoria: " + error);
+        });
         connect(&backend_, &Backend::generationMeasured, this, [this](
             qint64 tokens, double rate, qint64 cached, qint64 prompt, double prefill) {
             metrics_->setText(QString("Última generación · %1 tokens/s · %2 tokens · %3 de %4 en caché · prefill %5 s")
@@ -525,6 +538,57 @@ private:
         render();
     }
 #ifdef JULIA_UI_MV2
+    void resumeMv2() {
+        const auto path = QFileDialog::getExistingDirectory(this, "Abrir memoria MV2");
+        if (path.isEmpty()) return;
+        const auto report = inspectMv2Memory(path, true);
+        QStringList labels;
+        QList<QJsonArray> histories;
+        QList<QJsonObject> memories;
+        QList<QJsonObject> forgotten;
+        if (report.value("ok").toBool()) {
+            for (const auto &segment : report.value("segmentos").toArray()) {
+                const auto object = segment.toObject();
+                if (!object.value("segmento").toString().startsWith("conversation_segments/")) continue;
+                for (const auto &frame : object.value("frames").toArray()) {
+                    const auto bytes = QByteArray::fromBase64(frame.toObject().value("contenido_base64").toString().toLatin1());
+                    const auto record = QJsonDocument::fromJson(bytes).object();
+                    QJsonArray history;
+                    for (const auto &message : record.value("messages").toArray()) {
+                        const auto entry = message.toObject();
+                        const auto role = entry.value("role").toString().toLower();
+                        if (role != "user" && role != "assistant") continue;
+                        const auto content = entry.value("content").toString();
+                        if (content.isEmpty()) continue;
+                        history.append(QJsonObject{{"role", role}, {"text", content}, {"timestamp", entry.value("timestamp")}});
+                    }
+                    if (history.isEmpty()) continue;
+                    labels << QString("%1 · %2").arg(histories.size() + 1).arg(history.first().toObject().value("text").toString().left(64));
+                    histories << history;
+                    memories << record.value("memory").toObject();
+                    forgotten << record.value("memory_forget").toObject();
+                }
+            }
+        }
+        if (labels.isEmpty()) {
+            QMessageBox::warning(this, "Memoria MV2", "No se pudo recuperar una conversación confirmada de esta memoria.");
+            return;
+        }
+        const auto choice = QInputDialog::getItem(this, "Retomar memoria", "Conversación", labels, 0, false);
+        if (choice.isEmpty()) return;
+        const auto index = labels.indexOf(choice);
+        QString error;
+        if (!store_->importPreview(histories.at(index), &error, choice)) {
+            QMessageBox::warning(this, "Memoria MV2", error);
+            return;
+        }
+        if (!store_->setMemoryState(memories.at(index), forgotten.at(index), &error)) {
+            QMessageBox::warning(this, "Memoria MV2", error);
+            return;
+        }
+        refreshConversations();
+        render();
+    }
     void exportConversationMv2() {
         if (!store_ || backend_.busy() || agentActive_) return;
         const auto active = store_->active();
@@ -555,11 +619,15 @@ private:
         };
         const auto core = frame({{"agent", "Julia"}, {"version", "1.0.0"}, {"created_at", timestamp}},
                                 {"type=core", "section=identity"});
-        const auto conversation = frame({{"id", active.value("id")}, {"timestamp", timestamp},
-                                         {"messages", messages}, {"model_used", QString()}, {"tokens_used", 0}},
-                                        {"type=conversation"});
+        QJsonObject conversation{{"id", active.value("id")}, {"timestamp", timestamp},
+                                 {"messages", messages}, {"model_used", QString()}, {"tokens_used", 0}};
+        if (!active.value("memory").toObject().isEmpty())
+            conversation.insert("memory", active.value("memory"));
+        if (!active.value("memory_forget").toObject().isEmpty())
+            conversation.insert("memory_forget", active.value("memory_forget"));
+        const auto conversationFrame = frame(conversation, {"type=conversation"});
         const QJsonArray segments{QJsonObject{{"segmento", "core"}, {"frames", QJsonArray{core}}},
-            QJsonObject{{"segmento", "conversation_segments/chat.mv2"}, {"frames", QJsonArray{conversation}}}};
+            QJsonObject{{"segmento", "conversation_segments/chat.mv2"}, {"frames", QJsonArray{conversationFrame}}}};
         const auto error = recreateMv2Memory(path, {{"ok", true}, {"segmentos", segments}});
         if (!error.isEmpty()) {
             QMessageBox::warning(this, "Exportar memoria MV2", error);
@@ -610,14 +678,24 @@ private:
         const int position = scroll->value();
         QString html = "<html><body><div style='color:#eef0ff'>";
         const auto messages = store_ ? store_->active().value("messages").toArray() : QJsonArray();
-        if (messages.isEmpty()) html += "<p style='color:#b4bdd5'>Hola, soy Julia. ¿En qué puedo ayudarte?</p>";
+        if (messages.isEmpty()) {
+            html += QStringLiteral(
+                "<div style='text-align:center;margin-top:24px'>"
+                "<img src=':/julia/welcome' width='300' alt='Julia sonriendo frente al ordenador'>"
+                "<p style='color:#b4bdd5;margin-top:18px'>Hola, soy Julia. ¿En qué puedo ayudarte?</p>"
+                "<p style='color:#8792ad;font-size:12px'>Intro para enviar · Mayús+Intro para una línea nueva</p>"
+                "</div>");
+        }
         for (const auto &value : messages) {
             const auto item = value.toObject();
             const auto role = item.value("role").toString();
-            const auto name = role == "user" ? "Tú" : role == "error" ? "Aviso" : "JULIA";
+            const auto name = role == "user" ? "Tú" : role == "error" ? "Aviso" : role == "tool" ? "Herramienta" : "Julia";
             const auto color = role == "user" ? "#ffab80" : role == "error" ? "#ff8b8b" : "#d8c8ff";
             const auto blocks = item.value("blocks").isArray() ? item.value("blocks").toArray() : MessageContent::fromText(item.value("text").toString());
-            html += QString("<p style='margin-top:16px'><b style='color:%1'>%2</b></p>").arg(color, name);
+            const auto stamp = QDateTime::fromString(item.value("timestamp").toString(), Qt::ISODate);
+            const auto time = stamp.isValid() ? stamp.toLocalTime().toString("HH:mm") : QString();
+            const auto label = QString("<b style='color:%1'>%2</b>%3").arg(color, name,
+                time.isEmpty() ? QString() : QString("<span style='color:#8792ad;font-size:11px'> · %1</span>").arg(time));
             QJsonArray visible;
             for (const auto &value : blocks) {
                 const auto block = value.toObject();
@@ -639,7 +717,14 @@ private:
                 if (!image.isNull()) history_->document()->addResource(QTextDocument::ImageResource,
                     QUrl("julia-image:" + block.value("id").toString()), image);
             }
-            html += MessageContent::asHtml(visible);
+            const auto body = MessageContent::asHtml(visible);
+            if (role == "assistant") {
+                html += QString("<table cellspacing='0' cellpadding='0' style='margin-top:16px'><tr>"
+                                "<td valign='top'><img src=':/julia/avatar' width='40' height='40' alt='Julia'></td>"
+                                "<td style='padding-left:10px'>%1%2</td></tr></table>").arg(label, body);
+            } else {
+                html += QString("<p style='margin-top:16px'>%1</p>%2").arg(label, body);
+            }
         }
         history_->setHtml(html + "</div></body></html>");
         scroll->setValue(preserveScroll ? position : scroll->maximum());
@@ -679,6 +764,28 @@ private:
         const auto text = input_->toPlainText().trimmed();
         submitText(text, true);
     }
+    void forgetConversationMemory() {
+        if (!store_ || backend_.busy() || agentActive_) return;
+        const auto fields = store_->memory().keys();
+        if (fields.isEmpty()) {
+            status_->setText("Esta conversación no tiene datos recordados.");
+            return;
+        }
+        const auto choice = QMessageBox::question(
+            this, "Olvidar memoria",
+            "Julia dejará de usar los datos recordados de esta conversación.\n"
+            "Los mensajes seguirán visibles, pero no se recuperarán como memoria.",
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if (choice != QMessageBox::Yes) return;
+        QString error;
+        if (!store_->forgetMemory(fields, &error)) {
+            QMessageBox::warning(this, "Olvidar memoria", error);
+            return;
+        }
+        status_->setText("Julia ha olvidado la memoria de esta conversación.");
+        updateSend();
+    }
+
     void submitText(const QString &text, bool clearInput) {
         if (text.isEmpty() || !store_ || backend_.busy() || dictation_.state() != QProcess::NotRunning) return;
         if (agentButton_->isChecked()) {
@@ -687,6 +794,7 @@ private:
             if (!append("user", text)) return;
             if (clearInput) input_->clear();
             agentTask_ = text; agentSteps_ = {}; agentSignatures_.clear(); agentActive_ = true;
+            agentFast_ = false;
             requestPlan();
             return;
         }
@@ -694,13 +802,17 @@ private:
             status_->setText("El motor no está disponible. Pulsa Reintentar para enviar este mensaje.");
             return;
         }
-        const auto history = store_->active().value("messages").toArray();
+        const auto active = store_->active();
+        const auto history = active.value("messages").toArray();
+        const auto memory = active.value("memory").toObject();
+        const auto forgotten = active.value("memory_forget").toObject();
         if (!append("user", text)) return;
         if (clearInput) input_->clear();
         metrics_->setText("Respuesta");
         firstVisibleMs_ = -1;
         turnTimer_.start();
-        if (!backend_.sendChat(text, history)) {
+        if (!backend_.sendChat(text, history, memory, forgotten,
+                               active.value("id").toString())) {
             turnTimer_.invalidate();
             return;
         }
@@ -708,6 +820,7 @@ private:
     }
     void finishAgent() {
         agentActive_ = false;
+        agentFast_ = false;
         agentSteps_ = {};
         agentSignatures_.clear();
         if (backend_.ready()) status_->setText(backend_.readyStatus());
@@ -718,6 +831,15 @@ private:
         if (agentSteps_.size() >= 4) {
             append("error", "Se alcanzó el límite de cuatro operaciones. Revisa los resultados antes de continuar.");
             finishAgent(); return;
+        }
+        if (agentSteps_.isEmpty()) {
+            const auto fast = ToolProposal::fastRoute(agentTask_);
+            if (fast.valid && !fast.final) {
+                agentFast_ = true;
+                handlePlan(QString::fromUtf8(QJsonDocument(
+                    QJsonObject{{"tool", fast.name}, {"args", fast.args}}).toJson(QJsonDocument::Compact)));
+                return;
+            }
         }
         const QJsonObject request{{"peticion", agentTask_}, {"resultados_no_confiables", agentSteps_}};
         const auto text = QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact));
@@ -745,7 +867,7 @@ private:
         }
         const auto path = proposal.args.value("path").toString();
         QMessageBox confirm(QMessageBox::Question, "Confirmar herramienta",
-                            "El modelo propone «" + proposal.name + "».\nProyecto: " + projectRoot_ + "\nRuta: " + path,
+                            "Julia propone «" + proposal.name + "».\nProyecto: " + projectRoot_ + "\nRuta: " + path,
                             QMessageBox::Yes | QMessageBox::No, this);
         confirm.setDefaultButton(QMessageBox::No);
         if (proposal.name == "fs.create") confirm.setDetailedText(proposal.args.value("content").toString());
@@ -759,6 +881,11 @@ private:
         else if (proposal.name == "fs.read") result = FileTools::readFile(projectRoot_, path);
         else result = FileTools::createFile(projectRoot_, path, proposal.args.value("content").toString());
         if (!append(result.ok ? "tool" : "error", proposal.name + " · " + result.text)) { finishAgent(); return; }
+        if (agentFast_) {
+            appendAnswer(result.ok ? "Listo. " + result.text : "No se pudo completar: " + result.text);
+            finishAgent();
+            return;
+        }
         agentSteps_.append(QJsonObject{{"tool", proposal.name}, {"ok", result.ok}, {"resultado", result.text.left(8000)}});
         requestPlan();
     }
@@ -784,6 +911,7 @@ private:
         avatar_->setPixmap(image);
     }
     void updateAvatar() {
+        if (dictation_.state() == QProcess::Running) { showAvatar("listening", "Julia escucha el dictado"); return; }
         switch (backend_.activity()) {
         case Backend::Activity::Offline: showAvatar("offline", "Julia está desconectada"); break;
         case Backend::Activity::Loading: showAvatar("app", "Julia está cargando"); break;
@@ -812,6 +940,7 @@ private:
         const bool available = store_ && !backend_.busy() && !agentActive_;
         const bool dictating = dictation_.state() != QProcess::NotRunning;
 #ifdef JULIA_UI_MV2
+        importMv2_->setEnabled(available && !dictating);
         exportMv2_->setEnabled(available && !dictating);
 #endif
         send_->setEnabled(available && backend_.canSend() && !dictating);
@@ -821,6 +950,7 @@ private:
         newConversation_->setEnabled(available);
         renameConversation_->setEnabled(available);
         importMvp_->setEnabled(available);
+        forgetMemory_->setEnabled(available && !dictating && !store_->memory().isEmpty());
         imageButton_->setEnabled(available);
         folderButton_->setEnabled(available);
         readButton_->setEnabled(available);
@@ -838,6 +968,7 @@ private:
     QAction *newConversation_ = nullptr;
     QAction *renameConversation_ = nullptr;
     QAction *importMvp_ = nullptr;
+    QAction *forgetMemory_ = nullptr;
     QPushButton *imageButton_ = nullptr;
     QPushButton *dictationButton_ = nullptr;
     QProcess dictation_;
@@ -849,12 +980,14 @@ private:
     QAction *agentButton_ = nullptr;
     QAction *cancelButton_ = nullptr;
 #ifdef JULIA_UI_MV2
+    QAction *importMv2_ = nullptr;
     QAction *exportMv2_ = nullptr;
 #endif
     QAction *modelsButton_ = nullptr;
     QAction *speechAction_ = nullptr;
     QProcess speech_;
     bool agentActive_ = false;
+    bool agentFast_ = false;
     QString agentTask_;
     QJsonArray agentSteps_;
     QSet<QByteArray> agentSignatures_;

@@ -28,6 +28,27 @@ struct SessionOptions {
 struct HistoryEntry {
     std::string role;
     std::string text;
+    std::string timestamp;
+};
+
+// A value remembered for one conversation. `updated` is the ISO-8601 UTC
+// timestamp of the user message that stated it, so a newer correction wins and
+// an explicit forget can ignore older statements.
+struct MemoryEntry {
+    std::string value;
+    std::string updated;
+    bool empty() const { return value.empty(); }
+};
+
+struct MemoryFacts {
+    MemoryEntry name;
+    MemoryEntry cat;
+    MemoryEntry dog;
+    MemoryEntry trip;
+    MemoryEntry likes;
+    bool empty() const {
+        return name.empty() && cat.empty() && dog.empty() && trip.empty() && likes.empty();
+    }
 };
 
 struct GenerationOutput {
@@ -40,6 +61,7 @@ struct GenerationOutput {
     double prefillSeconds = 0.0;
     double totalSeconds = 0.0;
     std::string finishReason;
+    MemoryFacts memory;
 };
 
 class Session {
@@ -54,7 +76,10 @@ public:
     const std::string &error() const;
     bool generateChat(const std::string &text, const std::vector<HistoryEntry> &history,
                       const std::string &knowledgeContext, GenerationOutput *output,
-                      std::function<void(const std::string &)> delta = {});
+                      std::function<void(const std::string &)> delta = {},
+                      const MemoryFacts &storedMemory = {},
+                      const MemoryFacts &forgottenMemory = {},
+                      const std::string &conversation = {});
     bool generatePlan(const std::string &system, const std::string &text,
                       GenerationOutput *output);
     bool generateCode(const std::string &text, GenerationOutput *output);

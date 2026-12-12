@@ -2,9 +2,13 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <deque>
 #include <functional>
 #include <optional>
 #include <thread>
@@ -34,6 +38,12 @@ constexpr uint64_t kSeed = 0x9e3779b97f4a7c15ULL;
 constexpr int64_t kPromptLimitBytes = 4 * 1024 * 1024;
 constexpr int64_t kHistoryMessages = 40;
 constexpr size_t kHistoryTextLimit = 8000;
+// LFM2's recurrent state cannot be rewound token by token. Keeping recent turn
+// boundaries lets a retry or a conversation switch restore an earlier prefix
+// instead of reloading the whole history. The cap keeps the quality profile
+// safe on machines where a KV snapshot is large.
+constexpr size_t kMaxCachePoints = 4;
+constexpr size_t kMaxCachePointBytes = 192u * 1024u * 1024u;
 
 std::string lowerAscii(std::string text) {
     for (char &c : text)
@@ -58,52 +68,100 @@ std::string factAfter(const std::string &text, const std::string &prefix) {
     return value;
 }
 
-struct MemoryFacts {
-    std::string name;
-    std::string cat;
-    std::string dog;
-    std::string trip;
-    std::string likes;
+std::string nowUtc() {
+    const auto now = std::chrono::system_clock::now();
+    const auto seconds = std::chrono::system_clock::to_time_t(now);
+    const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(
+                            now.time_since_epoch()) % 1000;
+    std::tm utc{};
+    gmtime_r(&seconds, &utc);
+    char buffer[40];
+    std::snprintf(buffer, sizeof(buffer), "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
+                  utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday, utc.tm_hour,
+                  utc.tm_min, utc.tm_sec, int(millis.count()));
+    return buffer;
+}
 
-    bool empty() const { return name.empty() && cat.empty() && dog.empty() && trip.empty() && likes.empty(); }
-};
+// A forgotten field only accepts statements that are strictly newer than the
+// tombstone. Empty history timestamps predate every tombstone.
+bool acceptsFact(const std::string &timestamp, const MemoryEntry &forgotten) {
+    if (forgotten.updated.empty()) return true;
+    return !timestamp.empty() && timestamp > forgotten.updated;
+}
 
-MemoryFacts factsFromHistory(const std::vector<HistoryEntry> &history) {
+void considerFact(MemoryEntry &target, const std::string &value,
+                  const std::string &timestamp, const MemoryEntry &forgotten) {
+    if (!target.empty() || value.empty() || !acceptsFact(timestamp, forgotten)) return;
+    target.value = value;
+    target.updated = timestamp;
+}
+
+MemoryFacts factsFromHistory(const std::vector<HistoryEntry> &history,
+                             const MemoryFacts &forgotten) {
     MemoryFacts facts;
     for (auto it = history.rbegin(); it != history.rend(); ++it) {
         const auto &entry = *it;
         if (entry.role != "user" || entry.text.empty()) continue;
         if (facts.name.empty()) {
-            facts.name = factAfter(entry.text, "me llamo ");
-            if (facts.name.empty()) facts.name = factAfter(entry.text, "mi nombre es ");
+            considerFact(facts.name, factAfter(entry.text, "me llamo "),
+                         entry.timestamp, forgotten.name);
+            if (facts.name.empty())
+                considerFact(facts.name, factAfter(entry.text, "mi nombre es "),
+                             entry.timestamp, forgotten.name);
         }
-        if (facts.cat.empty()) facts.cat = factAfter(entry.text, "mi gato se llama ");
-        if (facts.dog.empty()) facts.dog = factAfter(entry.text, "mi perro se llama ");
+        considerFact(facts.cat, factAfter(entry.text, "mi gato se llama "),
+                     entry.timestamp, forgotten.cat);
+        considerFact(facts.dog, factAfter(entry.text, "mi perro se llama "),
+                     entry.timestamp, forgotten.dog);
         if (facts.trip.empty()) {
-            facts.trip = factAfter(entry.text, "viajo a ");
-            if (facts.trip.empty()) facts.trip = factAfter(entry.text, "viaje a ");
-            if (facts.trip.empty()) facts.trip = factAfter(entry.text, "voy a ");
+            considerFact(facts.trip, factAfter(entry.text, "viajo a "),
+                         entry.timestamp, forgotten.trip);
+            if (facts.trip.empty())
+                considerFact(facts.trip, factAfter(entry.text, "viaje a "),
+                             entry.timestamp, forgotten.trip);
+            if (facts.trip.empty())
+                considerFact(facts.trip, factAfter(entry.text, "voy a "),
+                             entry.timestamp, forgotten.trip);
         }
-        if (facts.likes.empty()) facts.likes = factAfter(entry.text, "me gusta ");
+        considerFact(facts.likes, factAfter(entry.text, "me gusta "),
+                     entry.timestamp, forgotten.likes);
     }
     return facts;
 }
 
+void mergeFact(MemoryEntry &target, const MemoryEntry &source) {
+    if (source.empty()) return;
+    if (target.empty() || source.updated >= target.updated) target = source;
+}
+
 void mergeFacts(MemoryFacts &target, const MemoryFacts &source) {
-    if (target.name.empty()) target.name = source.name;
-    if (target.cat.empty()) target.cat = source.cat;
-    if (target.dog.empty()) target.dog = source.dog;
-    if (target.trip.empty()) target.trip = source.trip;
-    if (target.likes.empty()) target.likes = source.likes;
+    mergeFact(target.name, source.name);
+    mergeFact(target.cat, source.cat);
+    mergeFact(target.dog, source.dog);
+    mergeFact(target.trip, source.trip);
+    mergeFact(target.likes, source.likes);
+}
+
+void applyForget(MemoryEntry &entry, const MemoryEntry &forgotten) {
+    if (forgotten.updated.empty()) return;
+    if (entry.updated.empty() || entry.updated <= forgotten.updated) entry = {};
+}
+
+void applyForget(MemoryFacts &facts, const MemoryFacts &forgotten) {
+    applyForget(facts.name, forgotten.name);
+    applyForget(facts.cat, forgotten.cat);
+    applyForget(facts.dog, forgotten.dog);
+    applyForget(facts.trip, forgotten.trip);
+    applyForget(facts.likes, forgotten.likes);
 }
 
 std::string memoryCard(const MemoryFacts &facts) {
     std::string card;
-    const auto add = [&card](const char *label, const std::string &value) {
-        if (value.empty()) return;
+    const auto add = [&card](const char *label, const MemoryEntry &entry) {
+        if (entry.empty()) return;
         if (!card.empty()) card += "; ";
         card += label;
-        card += value;
+        card += entry.value;
     };
     add("nombre: ", facts.name);
     add("gato: ", facts.cat);
@@ -132,19 +190,19 @@ std::string answerFromMemory(const std::string &question, const MemoryFacts &fac
     const auto tripAsked = containsAny(q, {"dónde viajo", "donde viajo", "a dónde viajo",
                                            "a donde viajo", "cuál es mi viaje", "cual es mi viaje"});
     const auto likesAsked = containsAny(q, {"qué me gusta", "que me gusta"});
-    if (nameAsked) return facts.name.empty() ? std::string() : "Te llamas " + facts.name + ".";
-    if (catAsked) return facts.cat.empty() ? std::string() : "Tu gato se llama " + facts.cat + ".";
-    if (dogAsked) return facts.dog.empty() ? std::string() : "Tu perro se llama " + facts.dog + ".";
-    if (tripAsked) return facts.trip.empty() ? std::string() : "Viajas a " + facts.trip + ".";
-    if (likesAsked) return facts.likes.empty() ? std::string() : "Te gusta " + facts.likes + ".";
+    if (nameAsked) return facts.name.empty() ? std::string() : "Te llamas " + facts.name.value + ".";
+    if (catAsked) return facts.cat.empty() ? std::string() : "Tu gato se llama " + facts.cat.value + ".";
+    if (dogAsked) return facts.dog.empty() ? std::string() : "Tu perro se llama " + facts.dog.value + ".";
+    if (tripAsked) return facts.trip.empty() ? std::string() : "Viajas a " + facts.trip.value + ".";
+    if (likesAsked) return facts.likes.empty() ? std::string() : "Te gusta " + facts.likes.value + ".";
     if (containsAny(q, {"qué recuerdas de mí", "que recuerdas de mi", "qué sabes de mí",
                         "que sabes de mi", "qué te acuerdas de mí", "que te acuerdas de mi"})) {
         std::vector<std::string> parts;
-        if (!facts.name.empty()) parts.push_back("que te llamas " + facts.name);
-        if (!facts.cat.empty()) parts.push_back("que tu gato se llama " + facts.cat);
-        if (!facts.dog.empty()) parts.push_back("que tu perro se llama " + facts.dog);
-        if (!facts.trip.empty()) parts.push_back("que viajas a " + facts.trip);
-        if (!facts.likes.empty()) parts.push_back("que te gusta " + facts.likes);
+        if (!facts.name.empty()) parts.push_back("que te llamas " + facts.name.value);
+        if (!facts.cat.empty()) parts.push_back("que tu gato se llama " + facts.cat.value);
+        if (!facts.dog.empty()) parts.push_back("que tu perro se llama " + facts.dog.value);
+        if (!facts.trip.empty()) parts.push_back("que viajas a " + facts.trip.value);
+        if (!facts.likes.empty()) parts.push_back("que te gusta " + facts.likes.value);
         if (parts.empty()) return {};
         std::string answer = "Recuerdo ";
         for (size_t i = 0; i < parts.size(); ++i) {
@@ -376,6 +434,13 @@ struct Session::Impl {
     std::unique_ptr<ih::OpenCLModel> gpu;
     std::unique_ptr<ih::GenerationSession> session;
     std::vector<int32_t> cached;
+    struct CachePoint {
+        std::vector<int32_t> tokens;
+        std::vector<uint8_t> state;
+        std::string conversation;
+    };
+    std::deque<CachePoint> cachePoints;
+    size_t cachePointBytes = 0;
     std::vector<std::string> plannerVocabulary;
     JsonGrammarFilter::MaskCache plannerMasks;
     std::vector<int32_t> stopIds;
@@ -388,10 +453,67 @@ struct Session::Impl {
 
     explicit Impl(SessionOptions value) : options(std::move(value)) {}
 
-    void reset() {
+    void resetState() {
         if (cpu) cpu->reset();
         if (gpu) gpu->reset();
         cached.clear();
+    }
+
+    void reset() {
+        resetState();
+        cachePoints.clear();
+        cachePointBytes = 0;
+    }
+
+    // Only recurrent architectures need this path: Qwen2 can rewind its dense
+    // KV in place, while LFM2 would otherwise lose the whole conversation.
+    bool snapshotCapable() const { return spec.shortconv_l_cache > 0; }
+
+    void captureCachePoint(const std::vector<int32_t> &tokens,
+                           const std::string &conversation) {
+        if (!snapshotCapable() || (!cpu && !gpu)) return;
+        try {
+            std::vector<uint8_t> state =
+                cpu ? cpu->snapshot_state() : gpu->export_session_state();
+            const size_t cost = state.size() + tokens.size() * sizeof(int32_t) +
+                                conversation.size();
+            if (state.empty() || cost > kMaxCachePointBytes) {
+                cachePoints.clear();
+                cachePointBytes = 0;
+                return;
+            }
+            while (!cachePoints.empty() &&
+                   (cachePoints.size() >= kMaxCachePoints ||
+                    cachePointBytes + cost > kMaxCachePointBytes)) {
+                cachePointBytes -= cachePoints.front().state.size() +
+                                   cachePoints.front().tokens.size() * sizeof(int32_t) +
+                                   cachePoints.front().conversation.size();
+                cachePoints.pop_front();
+            }
+            cachePointBytes += cost;
+            cachePoints.push_back({tokens, std::move(state), conversation});
+        } catch (...) {
+            cachePoints.clear();
+            cachePointBytes = 0;
+        }
+    }
+
+    CachePoint *findCachePoint(const std::vector<int32_t> &ids,
+                               const std::string &conversation) {
+        for (auto point = cachePoints.rbegin(); point != cachePoints.rend(); ++point) {
+            if (!conversation.empty() && point->conversation != conversation) continue;
+            if (point->tokens.size() < ids.size() &&
+                std::equal(point->tokens.begin(), point->tokens.end(), ids.begin()))
+                return &*point;
+        }
+        return nullptr;
+    }
+
+    void restoreCachePoint(CachePoint *point) {
+        if (cpu) cpu->restore_state(point->state);
+        else gpu->import_session_state(point->state);
+        cached = point->tokens;
+        // Other points are independent snapshots; the byte cap evicts them.
     }
 
     std::vector<float> forward(const std::vector<int32_t> &tokens, int64_t start,
@@ -504,7 +626,8 @@ struct Session::Impl {
     bool generate(const std::vector<ih::ChatMessage> &messages, bool cacheable,
                   double temperature, int64_t maxTokens, GenerationOutput *output,
                   const LogitsFilter &filter = {}, const StopCondition &stop = {},
-                  const std::function<void(const std::string &)> &delta = {}) {
+                  const std::function<void(const std::string &)> &delta = {},
+                  const std::string &conversation = {}) {
         output->ok = false;
         try {
             auto window = messages;
@@ -538,14 +661,32 @@ struct Session::Impl {
             }
             // The final input token must produce a logits row even on an exact hit.
             if (common > 0 && common == int64_t(ids.size())) --common;
-            if (!cacheable || cached.empty() ||
-                (common < int64_t(cached.size()) &&
-                 !(common > 0 && cpu && cpu->rewind_qwen2(common)))) {
-                // The first request must also zero recurrent state. OpenCL
-                // buffers are created empty, so skipping this leaks garbage
-                // shortconv state into LFM2 and produces pad tokens.
-                reset();
+            if (!cacheable) {
+                resetState();
                 common = 0;
+            } else if (cached.empty() || common < int64_t(cached.size())) {
+                // LFM2 restores the newest turn boundary of this conversation
+                // that is still a prefix of the edited prompt. Qwen2 keeps its
+                // cheaper dense rewind.
+                CachePoint *point = findCachePoint(ids, conversation);
+                bool restored = false;
+                if (point) {
+                    try {
+                        restoreCachePoint(point);
+                        common = int64_t(cached.size());
+                        restored = true;
+                    } catch (...) {
+                        point = nullptr;
+                    }
+                }
+                if (!restored &&
+                    (common <= 0 || !cpu || !cpu->rewind_qwen2(common))) {
+                    // The first request must also zero recurrent state. OpenCL
+                    // buffers are created empty, so skipping this leaks garbage
+                    // shortconv state into LFM2 and produces pad tokens.
+                    resetState();
+                    common = 0;
+                }
             }
             std::vector<int32_t> fresh(ids.begin() + ptrdiff_t(common), ids.end());
 
@@ -599,8 +740,9 @@ struct Session::Impl {
             if (cacheable) {
                 cached = ids;
                 cached.insert(cached.end(), advanced.begin(), advanced.end());
+                captureCachePoint(cached, conversation);
             } else {
-                reset();
+                resetState();
             }
 
             output->ok = true;
@@ -646,7 +788,10 @@ const std::string &Session::error() const { return impl_->error; }
 bool Session::generateChat(const std::string &text,
                            const std::vector<HistoryEntry> &history,
                            const std::string &knowledgeContext,
-                           GenerationOutput *output, std::function<void(const std::string &)> delta) {
+                           GenerationOutput *output, std::function<void(const std::string &)> delta,
+                           const MemoryFacts &storedMemory,
+                           const MemoryFacts &forgottenMemory,
+                           const std::string &conversation) {
     std::vector<ih::ChatMessage> messages;
     ih::ChatMessage system;
     system.role = "system";
@@ -669,7 +814,13 @@ bool Session::generateChat(const std::string &text,
         message.content = entry.text.substr(0, kHistoryTextLimit);
         messages.push_back(std::move(message));
     }
-    const auto facts = factsFromHistory(history);
+    // The persisted index fills facts whose original turn already left the
+    // history window. History and the current message win when they are newer.
+    MemoryFacts facts = storedMemory;
+    applyForget(facts, forgottenMemory);
+    mergeFacts(facts, factsFromHistory(history, forgottenMemory));
+    mergeFacts(facts, factsFromHistory({{"user", text, nowUtc()}}, forgottenMemory));
+    output->memory = facts;
     if (const auto direct = answerFromMemory(text, facts); !direct.empty()) {
         if (delta) delta(direct);
         output->ok = true;
@@ -683,12 +834,7 @@ bool Session::generateChat(const std::string &text,
     // The card only changes when a new fact appears, so the system prefix stays
     // stable across ordinary turns. Explicit recall questions already returned
     // above without touching the model.
-    // Include facts stated in the current message too. The card is therefore
-    // present from the first turn that introduces a fact and does not change on
-    // the next turn, so LFM2 can reuse the KV prefix.
-    auto promptFacts = factsFromHistory({{"user", text}});
-    mergeFacts(promptFacts, facts);
-    const auto remembered = memoryCard(promptFacts);
+    const auto remembered = memoryCard(facts);
     if (!remembered.empty())
         messages.front().content += "\nMemoria de esta conversación: " + remembered;
     ih::ChatMessage user;
@@ -696,7 +842,7 @@ bool Session::generateChat(const std::string &text,
     user.content = text;
     messages.push_back(std::move(user));
     return impl_->generate(messages, true, impl_->options.temperature,
-                           impl_->options.maxTokens, output, {}, {}, delta);
+                           impl_->options.maxTokens, output, {}, {}, delta, conversation);
 }
 
 bool Session::generatePlan(const std::string &system, const std::string &text,

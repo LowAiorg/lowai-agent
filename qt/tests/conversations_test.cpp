@@ -15,6 +15,7 @@ private slots:
     void failedSaveDoesNotChangeMemory();
     void importsPreviewAtomically();
     void importsMvpIdempotently();
+    void persistsMemoryAndForgets();
 };
 
 void ConversationsTest::persistsAndSelects() {
@@ -160,6 +161,38 @@ void ConversationsTest::importsMvpIdempotently() {
     QVERIFY(same.load());
     QVERIFY(!same.importMvp(sourceDirectory.path(), &summary, &error));
     QVERIFY(!error.isEmpty());
+}
+
+void ConversationsTest::persistsMemoryAndForgets() {
+    QTemporaryDir directory;
+    const auto path = directory.filePath("conversations");
+    Conversations store(path);
+    QVERIFY(store.load());
+    QVERIFY(store.create("Memoria"));
+    const auto id = store.active().value("id").toString();
+    QString error;
+    const QJsonObject memory{
+        {"name", QJsonObject{{"value", "Nube"}, {"updated", "2026-12-12T10:00:00Z"}}},
+        {"cat", QJsonObject{{"value", "Luna"}, {"updated", "2026-12-12T10:00:01Z"}}},
+        {"unknown", QJsonObject{{"value", "ignorado"}, {"updated", "2026-12-12T10:00:02Z"}}},
+        {"trip", QJsonObject{{"value", QString(400, 'x')}, {"updated", "2026-12-12T10:00:03Z"}}},
+    };
+    QVERIFY2(store.setMemory(memory, &error), qPrintable(error));
+    QCOMPARE(store.memory().value("name").toObject().value("value").toString(), QString("Nube"));
+    QCOMPARE(store.memory().value("trip").toObject().value("value").toString().size(), 200);
+    QVERIFY(!store.memory().contains("unknown"));
+    QVERIFY(store.memoryForget().isEmpty());
+    QVERIFY2(store.forgetMemory({"cat", "unknown"}, &error), qPrintable(error));
+    QVERIFY(!store.memory().contains("cat"));
+    QVERIFY(!store.memoryForget().value("cat").toString().isEmpty());
+    QVERIFY(!store.memoryForget().contains("unknown"));
+
+    Conversations restored(path);
+    QVERIFY2(restored.load(&error), qPrintable(error));
+    QVERIFY(restored.select(id));
+    QCOMPARE(restored.memory().value("name").toObject().value("value").toString(), QString("Nube"));
+    QVERIFY(!restored.memory().contains("cat"));
+    QVERIFY(!restored.memoryForget().value("cat").toString().isEmpty());
 }
 
 QTEST_MAIN(ConversationsTest)

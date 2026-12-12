@@ -21,6 +21,8 @@ private slots:
     void rejectedModelProposalDoesNotWrite();
     void composerHandlesEnterAndShiftEnter();
     void displaysRecallMetrics();
+    void persistsMemoryFromAnswer();
+    void forgetsConversationMemory();
     void indexesSelectedProjectFromChat();
 };
 
@@ -95,6 +97,10 @@ void ChatRenderTest::togglesPersistedThinking() {
     auto *browser = window.findChild<QTextBrowser *>();
     QVERIFY(browser);
     QVERIFY(browser->toPlainText().contains("Respuesta visible"));
+    QVERIFY(browser->toHtml().contains(":/julia/avatar"));
+    QVERIFY(!QPixmap(":/julia/avatar").isNull());
+    QVERIFY(!browser->document()->resource(QTextDocument::ImageResource, QUrl(":/julia/avatar")).isNull());
+    QVERIFY(!QPixmap(":/julia/welcome").isNull());
     QVERIFY(!browser->toPlainText().contains("Texto <literal>"));
     const auto link = browser->document()->find("Mostrar razonamiento");
     QVERIFY(link.charFormat().isAnchor());
@@ -116,24 +122,32 @@ void ChatRenderTest::exportsVisibleConversationToMv2() {
     QVERIFY(store.create("Prueba"));
     QVERIFY(store.appendBlocks("assistant", "Respuesta visible",
                                {QJsonObject{{"type", "thinking"}, {"text", "razonamiento privado"}}}));
+    const QJsonObject memory{{"cat", QJsonObject{{"value", "Luna"},
+                                                 {"updated", "2026-12-12T10:00:00.000Z"}}}};
+    QVERIFY(store.setMemory(memory));
+    QVERIFY(store.forgetMemory({"dog"}));
+    const auto originalId = store.active().value("id").toString();
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     ChatWindow window;
     window.show();
     auto *action = window.findChild<QAction *>("export-mv2");
     QVERIFY(action && action->isEnabled());
     const auto target = directory.filePath("memoria");
+    QTimer deadline;
+    deadline.setSingleShot(true);
+    connect(&deadline, &QTimer::timeout, &window, [] {
+        if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) dialog->reject();
+    });
     QTimer chooser;
     connect(&chooser, &QTimer::timeout, &window, [&] {
         auto *dialog = qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
         if (!dialog) return;
         chooser.stop();
-        dialog->selectFile(target);
-        QMetaObject::invokeMethod(dialog, "accept");
-    });
-    QTimer deadline;
-    deadline.setSingleShot(true);
-    connect(&deadline, &QTimer::timeout, &window, [] {
-        if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) dialog->reject();
+        deadline.stop();
+        const QFileInfo info(target);
+        dialog->setDirectory(info.absolutePath());
+        if (auto *edit = dialog->findChild<QLineEdit *>("fileNameEdit")) edit->setText(info.fileName());
+        QMetaObject::invokeMethod(dialog, "accept", Qt::QueuedConnection);
     });
     deadline.start(2000);
     chooser.start(20);
@@ -146,6 +160,37 @@ void ChatRenderTest::exportsVisibleConversationToMv2() {
     const auto data = QByteArray::fromBase64(exported.value("contenido_base64").toString().toLatin1());
     QVERIFY(data.contains("Respuesta visible"));
     QVERIFY(!data.contains("razonamiento privado"));
+
+    auto *resume = window.findChild<QAction *>("import-mv2");
+    QVERIFY(resume && resume->isEnabled());
+    QTimer selectMemory;
+    connect(&selectMemory, &QTimer::timeout, &window, [&] {
+        auto *modal = QApplication::activeModalWidget();
+        if (auto *file = qobject_cast<QFileDialog *>(modal)) {
+            const QFileInfo info(target);
+            file->setDirectory(file->fileMode() == QFileDialog::Directory ? target : info.absolutePath());
+            file->selectFile(file->fileMode() == QFileDialog::Directory ? QString() : info.fileName());
+            QMetaObject::invokeMethod(file, "accept", Qt::QueuedConnection);
+        } else if (auto *choice = qobject_cast<QInputDialog *>(modal)) {
+            selectMemory.stop();
+            deadline.stop();
+            choice->accept();
+        }
+    });
+    deadline.start(3000);
+    selectMemory.start(20);
+    resume->trigger();
+    Conversations restored(directory.filePath("conversations"));
+    QVERIFY(restored.load());
+    QCOMPARE(restored.list().size(), 2);
+    QString importedId;
+    for (const auto &item : restored.list())
+        if (item.value("id").toString() != originalId) importedId = item.value("id").toString();
+    QVERIFY(!importedId.isEmpty());
+    QVERIFY(restored.select(importedId));
+    QCOMPARE(restored.memory().value("cat").toObject().value("value").toString(), QString("Luna"));
+    QVERIFY(!restored.memoryForget().value("dog").toString().isEmpty());
+    QVERIFY(window.findChild<QTextBrowser *>()->toPlainText().contains("Respuesta visible"));
 }
 #endif
 
@@ -165,7 +210,7 @@ void ChatRenderTest::indexesSelectedProjectFromChat() {
     connect(&chooser, &QTimer::timeout, &window, [&] {
         for (auto *widget : QApplication::topLevelWidgets()) {
             auto *dialog = qobject_cast<QFileDialog *>(widget);
-            if (dialog && dialog->isVisible()) { dialog->selectFile(project); QMetaObject::invokeMethod(dialog, "accept"); chooser.stop(); }
+            if (dialog && dialog->isVisible()) { dialog->selectFile(project); QMetaObject::invokeMethod(dialog, "accept", Qt::QueuedConnection); chooser.stop(); }
         }
     });
     chooser.start(20);
@@ -214,6 +259,76 @@ done
     QVERIFY(window.findChild<QTextBrowser *>()->toPlainText().contains("Luna"));
 }
 
+void ChatRenderTest::persistsMemoryFromAnswer() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QFile script(directory.filePath("engine"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+echo '{"type":"ready"}'
+while read -r line; do
+    case "$line" in
+      *'"action":"chat"'*)
+        echo '{"type":"delta","text":"Hola."}'
+        echo '{"type":"answer","text":"Hola.","memory":{"cat":{"value":"Luna","updated":"2026-12-12T10:00:00.000Z"}}}'
+        ;;
+      *quit*) break ;;
+    esac
+done
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    qputenv("JULIA_QT_HOME", directory.filePath("data").toUtf8());
+    qputenv("JULIA_BACKEND", script.fileName().toUtf8());
+    ChatWindow window;
+    auto *input = window.findChild<QPlainTextEdit *>();
+    auto *send = window.findChild<QPushButton *>("send");
+    QVERIFY(input && send);
+    input->setPlainText("Hola");
+    QTRY_VERIFY(send->isEnabled());
+    send->click();
+    QTRY_VERIFY(window.findChild<QTextBrowser *>()->toPlainText().contains("Hola."));
+    Conversations restored(directory.filePath("data/conversations"));
+    QVERIFY(restored.load());
+    QVERIFY(restored.select(restored.list().first().value("id").toString()));
+    QCOMPARE(restored.memory().value("cat").toObject().value("value").toString(), QString("Luna"));
+    QCOMPARE(restored.memory().value("cat").toObject().value("updated").toString(),
+             QString("2026-12-12T10:00:00.000Z"));
+}
+
+void ChatRenderTest::forgetsConversationMemory() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
+    qputenv("JULIA_BACKEND", "/bin/cat");
+    Conversations store(directory.filePath("conversations"));
+    QVERIFY(store.load());
+    QVERIFY(store.create("Prueba"));
+    const auto id = store.active().value("id").toString();
+    const QJsonObject memory{{"cat", QJsonObject{{"value", "Luna"},
+                                                 {"updated", "2026-12-12T10:00:00Z"}}}};
+    QVERIFY(store.setMemory(memory));
+
+    ChatWindow window;
+    auto *action = window.findChild<QAction *>("forget-memory");
+    QVERIFY(action);
+    QVERIFY(action->isEnabled());
+    QTimer confirm;
+    connect(&confirm, &QTimer::timeout, &window, [] {
+        auto *dialog = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        if (dialog && dialog->button(QMessageBox::Yes)) dialog->button(QMessageBox::Yes)->click();
+    });
+    confirm.start(20);
+    action->trigger();
+    confirm.stop();
+
+    Conversations restored(directory.filePath("conversations"));
+    QVERIFY(restored.load());
+    QVERIFY(restored.select(id));
+    QVERIFY(restored.memory().isEmpty());
+    QVERIFY(!restored.memoryForget().value("cat").toString().isEmpty());
+}
+
 void ChatRenderTest::composerHandlesEnterAndShiftEnter() {
     MessageEditor editor;
     int submitted = 0;
@@ -246,7 +361,7 @@ void ChatRenderTest::rejectedModelProposalDoesNotWrite() {
     connect(&chooser, &QTimer::timeout, &window, [&] {
         for (auto *widget : QApplication::topLevelWidgets()) {
             auto *dialog = qobject_cast<QFileDialog *>(widget);
-            if (dialog && dialog->isVisible()) { dialog->selectFile(project); QMetaObject::invokeMethod(dialog, "accept"); chooser.stop(); }
+            if (dialog && dialog->isVisible()) { dialog->selectFile(project); QMetaObject::invokeMethod(dialog, "accept", Qt::QueuedConnection); chooser.stop(); }
         }
     });
     chooser.start(20);
