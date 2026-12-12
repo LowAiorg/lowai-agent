@@ -134,6 +134,7 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
         }
         const auto memory = parseMemory(request.value("memory").toObject());
         const auto forgotten = parseMemory(request.value("memory_forget").toObject(), true);
+        const auto shared = parseMemory(request.value("memory_global").toObject());
         const auto conversation = toUtf8(request.value("conversation").toString());
         QString knowledgeError;
         const auto knowledge = knowledgeFor(settings, request.value("text").toString(),
@@ -146,7 +147,7 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
         if (request.value("stream").toBool())
             delta = [](const std::string &piece) { event({{"type", "delta"}, {"text", fromUtf8(piece)}}); };
         ok = session->generateChat(text, history, knowledge, &output, delta,
-                                   memory, forgotten, conversation);
+                                   memory, forgotten, conversation, shared);
     } else if (action == "plan") {
         if (!request.value("system").isString()) {
             *error = "Faltan las instrucciones del planificador.";

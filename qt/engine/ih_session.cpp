@@ -155,6 +155,20 @@ void applyForget(MemoryFacts &facts, const MemoryFacts &forgotten) {
     applyForget(facts.likes, forgotten.likes);
 }
 
+// Shared memory only fills fields the current conversation does not know.
+// Local statements and corrections always win.
+void mergeMissing(MemoryEntry &target, const MemoryEntry &source) {
+    if (target.empty() && !source.empty()) target = source;
+}
+
+void mergeMissing(MemoryFacts &target, const MemoryFacts &source) {
+    mergeMissing(target.name, source.name);
+    mergeMissing(target.cat, source.cat);
+    mergeMissing(target.dog, source.dog);
+    mergeMissing(target.trip, source.trip);
+    mergeMissing(target.likes, source.likes);
+}
+
 std::string memoryCard(const MemoryFacts &facts) {
     std::string card;
     const auto add = [&card](const char *label, const MemoryEntry &entry) {
@@ -791,7 +805,8 @@ bool Session::generateChat(const std::string &text,
                            GenerationOutput *output, std::function<void(const std::string &)> delta,
                            const MemoryFacts &storedMemory,
                            const MemoryFacts &forgottenMemory,
-                           const std::string &conversation) {
+                           const std::string &conversation,
+                           const MemoryFacts &sharedMemory) {
     std::vector<ih::ChatMessage> messages;
     ih::ChatMessage system;
     system.role = "system";
@@ -816,11 +831,14 @@ bool Session::generateChat(const std::string &text,
     }
     // The persisted index fills facts whose original turn already left the
     // history window. History and the current message win when they are newer.
-    MemoryFacts facts = storedMemory;
-    applyForget(facts, forgottenMemory);
-    mergeFacts(facts, factsFromHistory(history, forgottenMemory));
-    mergeFacts(facts, factsFromHistory({{"user", text, nowUtc()}}, forgottenMemory));
-    output->memory = facts;
+    MemoryFacts localFacts = storedMemory;
+    applyForget(localFacts, forgottenMemory);
+    mergeFacts(localFacts, factsFromHistory(history, forgottenMemory));
+    mergeFacts(localFacts, factsFromHistory({{"user", text, nowUtc()}}, forgottenMemory));
+    MemoryFacts facts = localFacts;
+    mergeMissing(facts, sharedMemory);
+    // Only this conversation's facts are persisted; shared facts stay shared.
+    output->memory = localFacts;
     if (const auto direct = answerFromMemory(text, facts); !direct.empty()) {
         if (delta) delta(direct);
         output->ok = true;

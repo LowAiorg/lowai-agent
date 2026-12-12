@@ -39,13 +39,15 @@ class Engine:
                 return event
         raise RuntimeError("Motor terminado")
 
-    def chat(self, text, history=None, memory=None, forgotten=None):
+    def chat(self, text, history=None, memory=None, forgotten=None, shared=None):
         request = dict(action="chat", stream=False, text=text,
                        history=history or [])
         if memory:
             request["memory"] = memory
         if forgotten:
             request["memory_forget"] = forgotten
+        if shared:
+            request["memory_global"] = shared
         self.process.stdin.write(json.dumps(request) + "\n")
         self.process.stdin.flush()
         return self.receive("answer")
@@ -99,6 +101,17 @@ def verify(engine, model, backend):
         if relearned["text"] != "Tu gato se llama Luna.":
             raise RuntimeError(f"Recuperó el dato antiguo: {relearned['text']!r}")
 
+        shared = session.chat("¿Cómo se llama mi gato?", shared=stored)
+        if shared.get("source") != "conversation_memory" or shared["text"] != "Tu gato se llama Nube.":
+            raise RuntimeError(f"No recuperó la memoria compartida: {shared}")
+
+        local_wins = session.chat(
+            "¿Cómo se llama mi gato?",
+            memory={"cat": {"value": "Luna", "updated": T3}},
+            shared=stored)
+        if local_wins.get("source") != "conversation_memory" or local_wins["text"] != "Tu gato se llama Luna.":
+            raise RuntimeError(f"La memoria local no tuvo prioridad: {local_wins}")
+
         long_history = [dict(role="user",
                              text="Recuerda: mi gato se llama Nube. " + ("relleno " * 20),
                              timestamp=T1),
@@ -116,7 +129,8 @@ def verify(engine, model, backend):
 
         print(json.dumps(dict(status="ok", backend=backend, model=Path(model).name,
                               with_index=direct["text"], forgotten_tokens=forgotten["generated_tokens"],
-                              relearned=relearned["text"], outside_window=recalled["text"]),
+                              relearned=relearned["text"], shared=shared["text"],
+                              local_priority=local_wins["text"], outside_window=recalled["text"]),
                          ensure_ascii=False))
     finally:
         session.close()

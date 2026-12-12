@@ -16,6 +16,7 @@ private slots:
     void importsPreviewAtomically();
     void importsMvpIdempotently();
     void persistsMemoryAndForgets();
+    void fusesMemoryAcrossConversations();
 };
 
 void ConversationsTest::persistsAndSelects() {
@@ -193,6 +194,33 @@ void ConversationsTest::persistsMemoryAndForgets() {
     QCOMPARE(restored.memory().value("name").toObject().value("value").toString(), QString("Nube"));
     QVERIFY(!restored.memory().contains("cat"));
     QVERIFY(!restored.memoryForget().value("cat").toString().isEmpty());
+}
+
+void ConversationsTest::fusesMemoryAcrossConversations() {
+    QTemporaryDir directory;
+    Conversations store(directory.filePath("conversations"));
+    QVERIFY(store.load());
+    QVERIFY(store.create("A"));
+    QVERIFY(store.setMemory({
+        {"cat", QJsonObject{{"value", "Nube"}, {"updated", "2026-12-12T10:00:00.000Z"}}},
+        {"name", QJsonObject{{"value", "Ana"}, {"updated", "2026-12-12T10:00:00.000Z"}}},
+    }));
+    QVERIFY(store.create("B"));
+    QVERIFY(store.setMemory({
+        {"cat", QJsonObject{{"value", "Luna"}, {"updated", "2026-12-12T10:02:00.000Z"}}},
+        {"dog", QJsonObject{{"value", "Rex"}, {"updated", "2026-12-12T10:01:00.000Z"}}},
+    }));
+    QVERIFY(store.create("C"));
+    QVERIFY(store.setMemory({
+        {"cat", QJsonObject{{"value", "Sol"}, {"updated", "2026-12-12T10:03:00.000Z"}}},
+    }));
+    QVERIFY(store.forgetMemory({"cat"}));
+
+    const auto fused = store.fusedMemory();
+    QCOMPARE(fused.value("cat").toObject().value("value").toString(), QString("Luna"));
+    QCOMPARE(fused.value("name").toObject().value("value").toString(), QString("Ana"));
+    QCOMPARE(fused.value("dog").toObject().value("value").toString(), QString("Rex"));
+    QVERIFY(!fused.value("cat").toObject().value("updated").toString().isEmpty());
 }
 
 QTEST_MAIN(ConversationsTest)

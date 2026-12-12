@@ -79,7 +79,8 @@ public:
                       std::function<void(const std::string &)> delta = {},
                       const MemoryFacts &storedMemory = {},
                       const MemoryFacts &forgottenMemory = {},
-                      const std::string &conversation = {});
+                      const std::string &conversation = {},
+                      const MemoryFacts &sharedMemory = {});
     bool generatePlan(const std::string &system, const std::string &text,
                       GenerationOutput *output);
     bool generateCode(const std::string &text, GenerationOutput *output);

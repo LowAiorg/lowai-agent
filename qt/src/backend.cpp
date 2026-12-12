@@ -141,7 +141,7 @@ bool Backend::sendPlan(const QString &system, const QString &text, const QString
 
 bool Backend::sendChat(const QString &text, const QJsonArray &history,
                        const QJsonObject &memory, const QJsonObject &forgotten,
-                       const QString &conversation) {
+                       const QString &conversation, const QJsonObject &shared) {
     if (!canSend() || text.trimmed().isEmpty()) return false;
     QJsonArray textHistory;
     for (const auto &entry : history) {
@@ -164,6 +164,7 @@ bool Backend::sendChat(const QString &text, const QJsonArray &history,
     if (!memory.isEmpty()) request.insert("memory", memory);
     if (!forgotten.isEmpty()) request.insert("memory_forget", forgotten);
     if (!conversation.isEmpty()) request.insert("conversation", conversation);
+    if (!shared.isEmpty()) request.insert("memory_global", shared);
     const auto data = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
     busy_ = true;
     if (!ready_) {

@@ -1,0 +1,118 @@
+{
+ "created_at": "2026-12-12T15:20:00+01:00",
+ "base_commit": "7d9fd1ed412c985b6852159e9a4da32a70e49781",
+ "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+ "host": {
+  "cpu": [
+   "CPU(s):                                   8"
+  ],
+  "affinity": "4-7",
+  "threads": 4,
+  "gpu": "Intel UHD Graphics 620, OpenCL 3.0 NEO, driver 24.35.030872"
+ },
+ "model": {
+  "id": "lfm2.5-230m",
+  "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+  "sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+  "bytes": 153406304,
+  "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
+ },
+ "engine": {
+  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "sha256": "73284e5faca6e9dc771ee4cb4291bf93d3a58d95ebe155ff6bbb5fc9afe88041"
+ },
+ "source_sha256": {
+  "qt/engine/ih_session.h": "da342661d02a4a388b53b49373c0a1dc05391e95da86454bfeefaf8ade87733c",
+  "qt/engine/ih_session.cpp": "dd27a7b1044c7acd7882aa34a5848f08a72a4c8502fade7e041c7934da4aaa5c",
+  "qt/engine/main_ih.cpp": "3ff4769a3c5e2b2ccb3f7495270f93cfe382fcb4f95ce3165302a449e7053e76",
+  "qt/src/conversations.h": "ee2ea358b7b93aa6a111c2b3bed1eb713cfb9f88e67f21d7d7b8081dfeed7bd3",
+  "qt/src/conversations.cpp": "d594c97de4883ec96c81deb999ee0a8ffdec67e27002af8245e02e1378ac6cd8",
+  "qt/src/backend.h": "d62627214611798b5f3ddb689a6ab131c9743cdef72052bf4302c2bdf4710a3a",
+  "qt/src/backend.cpp": "7911aeea294a2ac94bc7e93a6420e8dad7b6a89fbf892978cb56b4f8d113ba47",
+  "qt/src/main.cpp": "765b2b91a0e1d264b58fb1bdbd825b52f3569365018fafe6cfff09c5b1ef4fed",
+  "qt/tests/memory_recall.py": "19ac2c55b753f67eceece91dfe991a24ee0f49b2962706e7632984e1bb65dcf9",
+  "qt/tests/conversations_test.cpp": "91f60147606a8bdafec4b315d5ba92b61c06133fe16704cdb8d732781f769136",
+  "qt/tests/backend_test.cpp": "8067d77918532222d6536593971f31f69e7703c3f61b8ad0b89f2b6dfbf38176",
+  "qt/tests/chat_render_test.cpp": "25d001b0e0aa9bd4786131fc6a53f840ce794e78b4d664bfd282c1ae4f597ecf"
+ },
+ "configuration": {
+  "context": 512,
+  "max_tokens": 16,
+  "temperature": 0.0,
+  "backend": [
+   "cpu",
+   "opencl_gen9"
+  ],
+  "shared": "fusión por campo del índice activo de todas las conversaciones",
+  "precedence": "memoria local > historial local > memoria compartida",
+  "persistence": "los hechos compartidos no se copian al índice local"
+ },
+ "command": "taskset -c 4-7 python3 qt/tests/memory_recall.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu|opencl_gen9",
+ "cpu_sessions": [
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "with_index": "Tu gato se llama Nube.",
+   "forgotten_tokens": 4,
+   "relearned": "Tu gato se llama Luna.",
+   "shared": "Tu gato se llama Nube.",
+   "local_priority": "Tu gato se llama Luna.",
+   "outside_window": "Tu gato se llama Nube."
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "with_index": "Tu gato se llama Nube.",
+   "forgotten_tokens": 4,
+   "relearned": "Tu gato se llama Luna.",
+   "shared": "Tu gato se llama Nube.",
+   "local_priority": "Tu gato se llama Luna.",
+   "outside_window": "Tu gato se llama Nube."
+  },
+  {
+   "status": "ok",
+   "backend": "cpu",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "with_index": "Tu gato se llama Nube.",
+   "forgotten_tokens": 4,
+   "relearned": "Tu gato se llama Luna.",
+   "shared": "Tu gato se llama Nube.",
+   "local_priority": "Tu gato se llama Luna.",
+   "outside_window": "Tu gato se llama Nube."
+  }
+ ],
+ "opencl_sessions": [
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "with_index": "Tu gato se llama Nube.",
+   "forgotten_tokens": 4,
+   "relearned": "Tu gato se llama Luna.",
+   "shared": "Tu gato se llama Nube.",
+   "local_priority": "Tu gato se llama Luna.",
+   "outside_window": "Tu gato se llama Nube."
+  },
+  {
+   "status": "ok",
+   "backend": "opencl_gen9",
+   "model": "LFM2.5-230M-Q4_K_M.gguf",
+   "with_index": "Tu gato se llama Nube.",
+   "forgotten_tokens": 4,
+   "relearned": "Tu gato se llama Luna.",
+   "shared": "Tu gato se llama Nube.",
+   "local_priority": "Tu gato se llama Luna.",
+   "outside_window": "Tu gato se llama Nube."
+  }
+ ],
+ "summary": {
+  "cpu_sessions": 3,
+  "opencl_sessions": 2,
+  "same_results": true,
+  "shared_recall": "Tu gato se llama Nube.",
+  "local_priority": "Tu gato se llama Luna."
+ },
+ "conclusion": "La memoria fusionada recuperó un hecho de otra conversación; una memoria local más reciente mantuvo la prioridad. No se copiaron hechos compartidos al índice local. Se repitió 3/3 en CPU y 2/2 en OpenCL; la fusión de archivos se cubre con fusesMemoryAcrossConversations."
+}

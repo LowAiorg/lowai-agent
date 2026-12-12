@@ -23,6 +23,7 @@ private slots:
     void displaysRecallMetrics();
     void persistsMemoryFromAnswer();
     void forgetsConversationMemory();
+    void sharesMemoryAcrossConversations();
     void indexesSelectedProjectFromChat();
 };
 
@@ -327,6 +328,55 @@ void ChatRenderTest::forgetsConversationMemory() {
     QVERIFY(restored.select(id));
     QVERIFY(restored.memory().isEmpty());
     QVERIFY(!restored.memoryForget().value("cat").toString().isEmpty());
+}
+
+void ChatRenderTest::sharesMemoryAcrossConversations() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto data = directory.filePath("data");
+    Conversations store(data + "/conversations");
+    QVERIFY(store.load());
+    QVERIFY(store.create("A"));
+    const QJsonObject memory{{"cat", QJsonObject{{"value", "Nube"},
+                                                 {"updated", "2026-12-12T10:00:00.000Z"}}}};
+    QVERIFY(store.setMemory(memory));
+    QVERIFY(store.create("B"));
+
+    QFile script(directory.filePath("engine"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+echo '{"type":"ready"}'
+while read -r line; do
+    case "$line" in
+      *'"action":"chat"'*)
+        if printf '%s' "$line" | grep -q '"memory_global"' &&
+           printf '%s' "$line" | grep -q 'Nube'; then
+            echo '{"type":"answer","text":"Memoria compartida recibida."}'
+        else
+            echo '{"type":"error","text":"Falta memory_global"}'
+        fi
+        ;;
+      *quit*) break ;;
+    esac
+done
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    qputenv("JULIA_QT_HOME", data.toUtf8());
+    qputenv("JULIA_BACKEND", script.fileName().toUtf8());
+    ChatWindow window;
+    auto *share = window.findChild<QAction *>("share-memory");
+    QVERIFY(share && share->isCheckable());
+    share->setChecked(true);
+    auto *input = window.findChild<QPlainTextEdit *>();
+    auto *send = window.findChild<QPushButton *>("send");
+    QVERIFY(input && send);
+    input->setPlainText("Hola");
+    QTRY_VERIFY(send->isEnabled());
+    send->click();
+    QTRY_VERIFY(window.findChild<QTextBrowser *>()->toPlainText().contains("Memoria compartida recibida."));
+    QSettings saved(data + "/settings.ini", QSettings::IniFormat);
+    QVERIFY(saved.value("memory/shared").toBool());
 }
 
 void ChatRenderTest::composerHandlesEnterAndShiftEnter() {

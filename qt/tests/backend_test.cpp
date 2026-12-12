@@ -55,7 +55,8 @@ IFS= read -r request
 if printf '%s' "$request" | grep -q '"timestamp":"2026-12-12T10:00:00.000Z"' &&
    printf '%s' "$request" | grep -q '"memory"' &&
    printf '%s' "$request" | grep -q '"memory_forget"' &&
-   printf '%s' "$request" | grep -q '"conversation":"conv-1"'; then
+   printf '%s' "$request" | grep -q '"conversation":"conv-1"' &&
+   printf '%s' "$request" | grep -q '"memory_global"'; then
     printf '{"type":"answer","text":"ok","memory":{"cat":{"value":"Luna","updated":"2026-12-12T10:00:00Z"}}}\n'
 else
     printf '{"type":"error","text":"Solicitud incorrecta"}\n'
@@ -74,7 +75,9 @@ fi
     const QJsonObject stored{{"cat", QJsonObject{{"value", "Luna"},
                                                  {"updated", "2026-12-12T10:00:00Z"}}}};
     const QJsonObject forgotten{{"dog", "2026-12-12T10:00:01Z"}};
-    QVERIFY(backend.sendChat("hola", history, stored, forgotten, "conv-1"));
+    const QJsonObject shared{{"cat", QJsonObject{{"value", "Nube"},
+                                                 {"updated", "2026-12-12T09:00:00Z"}}}};
+    QVERIFY(backend.sendChat("hola", history, stored, forgotten, "conv-1", shared));
     QTRY_COMPARE(answers.size(), 1);
     QVERIFY(errors.isEmpty());
     QCOMPARE(memory.size(), 1);

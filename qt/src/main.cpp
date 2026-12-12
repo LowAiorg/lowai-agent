@@ -93,6 +93,15 @@ public:
         forgetMemory_ = addAction(chatMenu, "Olvidar &memoria de esta conversación", QStyle::SP_DialogResetButton);
         forgetMemory_->setObjectName("forget-memory");
         connect(forgetMemory_, &QAction::triggered, this, [this] { forgetConversationMemory(); });
+        shareMemory_ = addAction(chatMenu, "Compartir &memoria entre conversaciones", QStyle::SP_DriveNetIcon);
+        shareMemory_->setObjectName("share-memory");
+        shareMemory_->setCheckable(true);
+        connect(shareMemory_, &QAction::toggled, this, [this](bool enabled) {
+            QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
+            saved.setValue("memory/shared", enabled);
+            status_->setText(enabled ? "Memoria compartida entre conversaciones activada."
+                                     : "Memoria compartida entre conversaciones desactivada.");
+        });
 #ifdef JULIA_UI_MV2
         importMv2_ = addAction(chatMenu, "Retomar conversación MV2…", QStyle::SP_DialogOpenButton);
         importMv2_->setObjectName("import-mv2");
@@ -435,6 +444,10 @@ public:
         if (!engineExecutable(requestedEngine).isEmpty()) engineName_ = requestedEngine;
         load();
         updateSend();
+        {
+            const QSignalBlocker blocker(shareMemory_);
+            shareMemory_->setChecked(saved.value("memory/shared", false).toBool());
+        }
         const auto environmentBackend = qEnvironmentVariable("JULIA_INFERENCE_BACKEND", qEnvironmentVariable("JULIA_IH_BACKEND")).trimmed();
         backend_.setPreferredBackend(environmentBackend.isEmpty()
                                          ? saved.value("engine/backend", "cpu").toString()
@@ -806,13 +819,16 @@ private:
         const auto history = active.value("messages").toArray();
         const auto memory = active.value("memory").toObject();
         const auto forgotten = active.value("memory_forget").toObject();
+        const auto shared = shareMemory_ && shareMemory_->isChecked()
+                                ? store_->fusedMemory()
+                                : QJsonObject{};
         if (!append("user", text)) return;
         if (clearInput) input_->clear();
         metrics_->setText("Respuesta");
         firstVisibleMs_ = -1;
         turnTimer_.start();
         if (!backend_.sendChat(text, history, memory, forgotten,
-                               active.value("id").toString())) {
+                               active.value("id").toString(), shared)) {
             turnTimer_.invalidate();
             return;
         }
@@ -951,6 +967,7 @@ private:
         renameConversation_->setEnabled(available);
         importMvp_->setEnabled(available);
         forgetMemory_->setEnabled(available && !dictating && !store_->memory().isEmpty());
+        shareMemory_->setEnabled(available);
         imageButton_->setEnabled(available);
         folderButton_->setEnabled(available);
         readButton_->setEnabled(available);
@@ -969,6 +986,7 @@ private:
     QAction *renameConversation_ = nullptr;
     QAction *importMvp_ = nullptr;
     QAction *forgetMemory_ = nullptr;
+    QAction *shareMemory_ = nullptr;
     QPushButton *imageButton_ = nullptr;
     QPushButton *dictationButton_ = nullptr;
     QProcess dictation_;

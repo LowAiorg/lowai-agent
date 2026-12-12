@@ -32,6 +32,10 @@ public:
     // message that stated them; forgetting adds a tombstone but keeps history.
     QJsonObject memory() const;
     QJsonObject memoryForget() const;
+    // Newest active fact per field across every conversation. Tombstones from
+    // each conversation are applied before fusing, so a forgotten value never
+    // leaks through the shared view.
+    QJsonObject fusedMemory() const;
     bool setMemory(const QJsonObject &memory, QString *error = nullptr);
     bool setMemoryState(const QJsonObject &memory, const QJsonObject &forgotten,
                         QString *error = nullptr);

@@ -345,8 +345,8 @@ comparar configuraciones, no como promesa de rendimiento.
   conserva la posición.
 - El borrador de streaming muestra el avatar en estado de respuesta y se
   reemplaza por el mensaje final, sin duplicarlo.
-- **Conversación** permite crear, renombrar, importar, exportar y olvidar la
-  memoria recordada sin borrar los mensajes visibles.
+- **Conversación** permite crear, renombrar, importar, exportar, olvidar la
+  memoria recordada y compartir los hechos activos entre conversaciones.
 - **Motor** permite elegir implementación, modelo, dispositivo, reintentar y
   detener.
 - **Proyecto** permite elegir carpeta, listar, leer, crear, indexar y activar
@@ -474,11 +474,17 @@ restaurada usa el mismo historial que una conversación escrita en la ventana. E
 frame de conversación incluye el índice de memoria y sus tombstones, así que una
 conversación restaurada no recupera un dato olvidado.
 
-El índice de hechos por conversación, la recuperación por hilo y el olvido
-explícito ya están implementados. Quedan la fusión de recuerdos entre
-conversaciones y la recuperación semántica sobre MV2. La prueba de aceptación
-—recuperar un hecho después de superar la ventana de contexto y dejar de
-recuperarlo tras borrarlo— se ejecuta en la sección 9.
+**Compartir memoria entre conversaciones** es una opción desactivada por
+defecto. Cuando se activa, Julia fusiona por campo el hecho activo más reciente
+de todas las conversaciones, aplica el tombstone de cada hilo y lo envía como
+contexto de solo lectura. La memoria local y el historial del hilo siempre tienen
+prioridad; un hecho compartido nunca se copia al índice local.
+
+El índice de hechos por conversación, la recuperación por hilo, el olvido
+explícito y la fusión entre conversaciones ya están implementados. Queda la
+recuperación semántica sobre MV2. La prueba de aceptación —recuperar un hecho
+después de superar la ventana de contexto y dejar de recuperarlo tras
+borrarlo— se ejecuta en la sección 9.
 
 ### 7.5 Privacidad y control
 
@@ -576,8 +582,8 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir .build/qt-sdd --output-on-failure
 Cubre backend, conversaciones, contenido, herramientas, propuestas, render del
 chat, diálogo de modelos, protocolo de ambos motores, ajustes, conocimiento,
 catálogo, indexador, MV2, descarga, el índice de memoria por conversación, la
-equivalencia de la restauración LFM2 y el cambio de conversación cuando se
-aporta `JULIA_TEST_MODEL`. La
+fusión de memoria entre conversaciones, la equivalencia de la restauración LFM2
+y el cambio de conversación cuando se aporta `JULIA_TEST_MODEL`. La
 prueba de chat comprueba que el avatar de Julia se renderiza, que el evento
 `answer` guarda el índice de memoria, que la memoria MV2 se puede exportar y
 retomar y que la acción de olvidar persiste sus tombstones.
@@ -608,9 +614,10 @@ Usa temperatura cero. El script exige que el texto sea idéntico, que la sesión
 con instantánea reutilice posiciones de caché y que la sesión limpia no reutilice
 ninguna.
 
-El índice de memoria se comprueba con cuatro casos: recuperación desde el índice
-sin historial, olvido con tombstone, reaprendizaje posterior y recuperación con
-más de 60 turnos de historial.
+El índice de memoria se comprueba con seis casos: recuperación desde el índice
+sin historial, olvido con tombstone, reaprendizaje posterior, recuperación con
+más de 60 turnos de historial, recuperación desde memoria compartida y prioridad
+de la memoria local sobre la compartida.
 
 ```bash
 JULIA_TEST_MODEL=/ruta/LFM2.5-230M-Q4_K_M.gguf \
@@ -660,6 +667,9 @@ Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY
 | Fuera de la ventana | Recupera el hecho con 61 turnos de historial | Verificado: respuesta directa |
 | Olvido explícito | No responde desde el índice tras borrar | Verificado: sin `conversation_memory` |
 | Reaprendizaje | Un dato nuevo posterior al olvido reemplaza al antiguo | Verificado: «Luna» tras olvidar «Nube» |
+| Memoria compartida | Recupera un hecho activo de otra conversación | Verificado: 3/3 CPU y 2/2 OpenCL |
+| Prioridad local | La memoria del hilo gana a la compartida | Verificado: «Luna» local frente a «Nube» compartida |
+| Fusión de índices | Gana el hecho activo más reciente por campo | Prueba CTest entre tres conversaciones |
 | Exportar MV2 | Memoria válida y sin razonamiento | Prueba CTest |
 | Retomar MV2 | Copia editable y mensajes visibles | Prueba CTest |
 | MV2 y memoria | El índice y los tombstones sobreviven a exportar y retomar | Prueba CTest |
@@ -704,8 +714,8 @@ Prioridades:
 1. Medir veinte sesiones y publicar p50/p95.
 2. Instantánea del estado LFM2: completada para reintentos del último turno y
    cambio de conversación; quedan cancelación y contextos llenos.
-3. Índice de memoria por hilo con recuperación y olvido: completado; siguiente
-   paso, fusión entre conversaciones y recuperación semántica sobre MV2.
+3. Índice de memoria por hilo, olvido y fusión entre conversaciones: completado;
+   siguiente paso, recuperación semántica sobre MV2.
 4. Repetir OpenCL en otras GPU y controladores; conservar UHD 620 como referencia.
 5. Empaquetado limpio y pruebas de actualización/desinstalación.
 
@@ -716,6 +726,7 @@ Prioridades:
 - [Evidencia de rewind LFM2](evidencias/rewind-lfm2-2026-12-12.json)
 - [Prueba del índice de memoria](../qt/tests/memory_recall.py)
 - [Evidencia del índice de memoria](evidencias/memoria-indice-2026-12-12.json)
+- [Evidencia de memoria compartida](evidencias/memoria-compartida-2026-12-12.json)
 - [Prueba de cambio de conversación](../qt/tests/conversation_switch.py)
 - [Evidencia de cambio de conversación](evidencias/cambio-conversacion-lfm2-2026-12-12.json)
 - [Pruebas del motor](../qt/tests/engine_protocol_test.cpp)
@@ -967,6 +978,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [paquete-cuda-turbo3.json](evidencias/paquete-cuda-turbo3.json)
 - [paquete-sdd-2026-12-06.json](evidencias/paquete-sdd-2026-12-06.json)
 - [cambio-conversacion-lfm2-2026-12-12.json](evidencias/cambio-conversacion-lfm2-2026-12-12.json)
+- [memoria-compartida-2026-12-12.json](evidencias/memoria-compartida-2026-12-12.json)
 - [memoria-indice-2026-12-12.json](evidencias/memoria-indice-2026-12-12.json)
 - [rewind-lfm2-2026-12-12.json](evidencias/rewind-lfm2-2026-12-12.json)
 - [t3-codellama-7b-cpu-2026-12-06.json](evidencias/t3-codellama-7b-cpu-2026-12-06.json)

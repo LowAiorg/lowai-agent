@@ -253,6 +253,26 @@ QJsonObject Conversations::memoryForget() const {
     return items_.value(activeId_).value("memory_forget").toObject();
 }
 
+QJsonObject Conversations::fusedMemory() const {
+    QJsonObject fused;
+    for (auto item = items_.cbegin(); item != items_.cend(); ++item) {
+        const auto memory = sanitizeMemory(item.value().value("memory").toObject());
+        const auto forgotten = sanitizeForget(item.value().value("memory_forget").toObject());
+        for (const char *field : kMemoryFields) {
+            const auto entry = memory.value(field).toObject();
+            const auto value = entry.value("value").toString();
+            const auto updated = entry.value("updated").toString();
+            if (value.isEmpty()) continue;
+            const auto tombstone = forgotten.value(field).toString();
+            if (!tombstone.isEmpty() && (updated.isEmpty() || updated <= tombstone)) continue;
+            const auto current = fused.value(field).toObject();
+            if (!current.isEmpty() && current.value("updated").toString() >= updated) continue;
+            fused.insert(field, QJsonObject{{"value", value}, {"updated", updated}});
+        }
+    }
+    return fused;
+}
+
 bool Conversations::setMemory(const QJsonObject &memory, QString *error) {
     return setMemoryState(memory, items_.value(activeId_).value("memory_forget").toObject(),
                           error);

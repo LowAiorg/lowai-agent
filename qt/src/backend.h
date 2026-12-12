@@ -18,7 +18,7 @@ public:
     void setInitialModel(const QString &modelPath) { modelOverride_ = modelPath; preserveConfig_ = false; }
     bool sendChat(const QString &text, const QJsonArray &history,
                   const QJsonObject &memory = {}, const QJsonObject &forgotten = {},
-                  const QString &conversation = {});
+                  const QString &conversation = {}, const QJsonObject &shared = {});
     bool sendPlan(const QString &system, const QString &text, const QString &id);
     bool indexProject(const QString &path);
     void setIndexDirectory(const QString &path) { indexDirectory_ = path; }
