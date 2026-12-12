@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "architecture.hpp"
@@ -76,6 +77,17 @@ public:
     std::vector<float> forward_hidden(const std::vector<int32_t> & tokens, int64_t start_pos);
     // Full forward without the output projection; returns [tokens][n_embd].
     std::vector<float> forward_embedding_hidden(const std::vector<int32_t> & tokens);
+    // Hidden state after each requested layer (absolute layer ids), returned as
+    // [requested_layer][token][n_embd] in the order given.
+    std::vector<float> forward_layer_hiddens(
+        const std::vector<int32_t> & tokens, const std::vector<int64_t> & layers);
+    // Combined projection + layer capture for speculative verification: returns
+    // the selected logit rows and fills `hiddens` as [layer][token][n_embd].
+    std::vector<float> forward_capture(const std::vector<int32_t> & tokens,
+                                       int64_t start,
+                                       const std::vector<int64_t> & layers,
+                                       LogitRows rows,
+                                       std::vector<float> * hiddens);
     GenerationResult generate(
         const std::vector<int32_t> & prompt_tokens, int64_t max_new_tokens,
         const std::vector<int32_t> & stop_ids = {}, bool keep_prompt_logits = false,
@@ -316,6 +328,8 @@ private:
     bool paged_ = false;
     bool prefix_only_ = false;
     bool output_hidden_ = false;
+    std::vector<int64_t> capture_layers_;
+    std::vector<std::pair<int64_t, std::vector<float>>> captured_layers_;
     bool stream_weights_ = false;
     int64_t resident_layers_ = -1;
     std::array<void *, 7> stream_buffers_{};

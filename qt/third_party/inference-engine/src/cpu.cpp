@@ -559,6 +559,13 @@ std::vector<float> LlamaCpu::forward(const std::vector<int32_t> & tokens,
 
     for (int64_t layer = 0; layer < spec_.block_count; ++layer) {
         const int64_t layer_started = monotonic_ns();
+        if (!capture_layers_.empty()) {
+            const int64_t absolute = spec_.layer_offset + layer;
+            if (std::find(capture_layers_.begin(), capture_layers_.end(), absolute) !=
+                capture_layers_.end()) {
+                captured_layers_.emplace_back(absolute, x);
+            }
+        }
         const LayerWeights & layer_weights = weights_.layers[static_cast<size_t>(layer)];
         const int64_t n_heads = spec_.head_count[static_cast<size_t>(layer)];
         const int64_t n_kv = spec_.head_count_kv[static_cast<size_t>(layer)];
@@ -1039,7 +1046,6 @@ std::vector<float> LlamaCpu::forward(const std::vector<int32_t> & tokens,
         for (size_t index = 0; index < x.size(); ++index) {
             x[index] += projected[index];
         }
-
         float abs_max = 0.0f;
         for (float value : x) {
             abs_max = std::max(abs_max, std::fabs(value));
@@ -1051,6 +1057,14 @@ std::vector<float> LlamaCpu::forward(const std::vector<int32_t> & tokens,
         event.duration_ns = monotonic_ns() - layer_started;
         event.fields["x_abs_max"] = abs_max;
         trace_->emit(event);
+    }
+
+    if (!capture_layers_.empty()) {
+        const int64_t final_layer = spec_.layer_offset + spec_.block_count;
+        if (std::find(capture_layers_.begin(), capture_layers_.end(), final_layer) !=
+            capture_layers_.end()) {
+            captured_layers_.emplace_back(final_layer, x);
+        }
     }
 
     if (output_hidden_) {
@@ -1124,6 +1138,48 @@ std::vector<float> LlamaCpu::forward_embedding_hidden(
         output_hidden_ = false;
         throw;
     }
+}
+
+std::vector<float> LlamaCpu::forward_layer_hiddens(
+    const std::vector<int32_t> & tokens, const std::vector<int64_t> & layers) {
+    std::vector<float> hiddens;
+    const auto logits = forward_capture(tokens, 0, layers, LogitRows::none, &hiddens);
+    (void)logits;
+    return hiddens;
+}
+
+std::vector<float> LlamaCpu::forward_capture(
+    const std::vector<int32_t> & tokens, int64_t start,
+    const std::vector<int64_t> & layers, LogitRows rows,
+    std::vector<float> * hiddens) {
+    hiddens->clear();
+    if (layers.empty()) return forward(tokens, start, rows);
+    capture_layers_ = layers;
+    captured_layers_.clear();
+    std::vector<float> logits;
+    try {
+        logits = forward(tokens, start, rows);
+    } catch (...) {
+        capture_layers_.clear();
+        captured_layers_.clear();
+        throw;
+    }
+    capture_layers_.clear();
+    const int64_t n_embd = spec_.embedding_length;
+    const int64_t count = static_cast<int64_t>(tokens.size());
+    hiddens->reserve(layers.size() * static_cast<size_t>(count * n_embd));
+    for (const int64_t layer : layers) {
+        auto found = std::find_if(
+            captured_layers_.begin(), captured_layers_.end(),
+            [layer](const auto &entry) { return entry.first == layer; });
+        if (found == captured_layers_.end()) {
+            throw UnsupportedOperationError("layer " + std::to_string(layer) +
+                                            " was not produced by the forward pass");
+        }
+        hiddens->insert(hiddens->end(), found->second.begin(), found->second.end());
+    }
+    captured_layers_.clear();
+    return logits;
 }
 
 std::vector<uint8_t> LlamaCpu::snapshot_state() const {

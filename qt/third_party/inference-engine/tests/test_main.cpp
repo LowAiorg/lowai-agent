@@ -30,6 +30,7 @@
 #include "batch_scheduler.hpp"
 #include "cpu.hpp"
 #include "dequant.hpp"
+#include "dspark.hpp"
 #include "errors.hpp"
 #include "generation.hpp"
 #include "ggml_types.hpp"
@@ -1000,7 +1001,7 @@ void test_spm_tokenizer() {
     CHECK(tokenizer.metadata().unk_id.value_or(-1) == 0);
 
     // Reference IDs from llama-tokenize (llama.cpp) on the same GGUF.
-    CHECK(tokenizer.encode("Hello world", true, true) ==
+    CHECK(tokenizer.encode("Hello world, this is a longer test prompt for the draft encoder.", true, true) ==
           (std::vector<int32_t>{1, 346, 306, 414, 263, 304, 341}));
     CHECK(tokenizer.encode("Once upon a time", true, true) ==
           (std::vector<int32_t>{1, 403, 407, 261, 378}));
@@ -3331,10 +3332,10 @@ void test_opencl_batch_moe() {
 
         const std::vector<std::vector<int32_t>> prompts = {make_prompt(20, 11),
                                                            make_prompt(25, 97)};
-        OpenCLModel reference(model, spec, 128, std::nullopt, false, true, true,
+        OpenCLModel reference(model, spec, 512, std::nullopt, false, true, true,
                               true, true, false, false, true, true, true, false, 4,
                               kv_type, true, true, false, 256, 0, 0);
-        OpenCLModel batching(model, spec, 128, std::nullopt, false, true, true,
+        OpenCLModel batching(model, spec, 512, std::nullopt, false, true, true,
                              true, true, false, false, true, true, true, false, 4,
                              kv_type, true, true, false, 256, 0, 0);
         const std::vector<int32_t> expected_a = sequential(reference, prompts[0], 8);
@@ -3793,6 +3794,165 @@ void test_model_download() {
     std::filesystem::remove_all(directory);
 }
 
+void check_layer_hiddens(const std::string & path, const char * backend) {
+    GgufModel model(path, std::nullopt, false);
+    model.open();
+    const ArchitectureSpec spec = resolve_architecture(model);
+    if (spec.block_count < 2) {
+        std::cout << "SKIP layer hiddens (" << backend << "): too few layers\n";
+        return;
+    }
+    const GgufTokenizer tokenizer = GgufTokenizer::from_gguf(model.metadata());
+    const std::vector<int32_t> prompt = tokenizer.encode("Hello world, this is a longer test prompt for the draft encoder.", true, true);
+    const int64_t last_input = spec.block_count;
+    const size_t row = static_cast<size_t>(spec.embedding_length);
+    const size_t expected_size = prompt.size() * row;
+
+    LlamaWeights weights;
+    std::unique_ptr<LlamaCpu> cpu;
+    std::unique_ptr<OpenCLModel> gpu;
+    if (std::string(backend) == "cpu") {
+        weights = load_llama_weights(model, spec, true);
+        cpu = std::make_unique<LlamaCpu>(weights, 512);
+    } else {
+        OpenCLDeviceInfo device;
+        try {
+            device = select_opencl_device(std::nullopt);
+        } catch (...) {
+            std::cout << "SKIP layer hiddens (opencl): OpenCL is not available\n";
+            return;
+        }
+        const KvType kv_type = device.half_storage ? KvType::f16 : KvType::f32;
+        gpu = std::make_unique<OpenCLModel>(
+            model, spec, 512, std::nullopt, false, true, true, true, true, false,
+            false, false, true, true, false, 4, kv_type, true, true, false, 256, 0,
+            0, true);
+    }
+
+    auto last_hidden = [&]() {
+        if (cpu) return cpu->forward_layer_hiddens(prompt, {last_input});
+        return gpu->forward_layer_hiddens(prompt, {last_input});
+    };
+    auto expected_hidden = [&]() {
+        if (cpu) return cpu->forward_embedding_hidden(prompt);
+        return gpu->forward_embedding_hidden(prompt);
+    };
+    auto reset = [&]() {
+        if (cpu) cpu->reset();
+        else gpu->reset();
+    };
+
+    if (gpu) {
+        const std::vector<int32_t> warm = {prompt.front()};
+        (void)gpu->forward(warm, 0, OpenCLModel::LogitRows::none);
+        gpu->reset();
+    }
+    const std::vector<float> captured_last = last_hidden();
+    reset();
+    const std::vector<float> expected = expected_hidden();
+    CHECK(captured_last.size() == expected_size);
+    CHECK(expected.size() == expected_size);
+    double max_abs = 0.0;
+    for (size_t index = 0; index < expected.size(); ++index) {
+        max_abs = std::max(max_abs, static_cast<double>(
+                                        std::fabs(captured_last[index] - expected[index])));
+    }
+    CHECK(max_abs < 1e-4);
+
+    reset();
+    const std::vector<float> ordered = [&]() {
+        if (cpu) return cpu->forward_layer_hiddens(prompt, {last_input, 0});
+        return gpu->forward_layer_hiddens(prompt, {last_input, 0});
+    }();
+    CHECK(ordered.size() == 2 * expected_size);
+    max_abs = 0.0;
+    for (size_t index = 0; index < expected.size(); ++index) {
+        max_abs = std::max(max_abs, static_cast<double>(
+                                        std::fabs(ordered[index] - expected[index])));
+    }
+    CHECK(max_abs < 1e-4);
+    bool first_finite = true;
+    for (size_t index = expected_size; index < ordered.size(); ++index) {
+        if (!std::isfinite(ordered[index])) {
+            first_finite = false;
+            break;
+        }
+    }
+    CHECK(first_finite);
+    std::cout << "layer hiddens (" << backend << "): " << spec.block_count
+              << " layers, max_abs=" << max_abs << "\n";
+}
+
+void test_layer_hiddens() {
+    if (!file_exists(lfm2_model_path())) {
+        std::cout << "SKIP layer hiddens: model not found at " << lfm2_model_path()
+                  << "\n";
+        return;
+    }
+    check_layer_hiddens(lfm2_model_path(), "cpu");
+    check_layer_hiddens(lfm2_model_path(), "opencl");
+}
+
+void test_dspark_draft() {
+    const char * target_path = std::getenv("IH_TEST_DSPARK_TARGET");
+    const char * draft_path = std::getenv("IH_TEST_DSPARK_DRAFT");
+    if (!target_path || !draft_path || !file_exists(target_path) ||
+        !file_exists(draft_path)) {
+        std::cout << "SKIP DSpark draft: configure IH_TEST_DSPARK_TARGET and "
+                     "IH_TEST_DSPARK_DRAFT\n";
+        return;
+    }
+    GgufModel target_model(target_path, std::nullopt, false);
+    target_model.open();
+    const ArchitectureSpec target_spec = resolve_architecture(target_model);
+    GgufModel draft_model(draft_path, std::nullopt, false);
+    draft_model.open();
+    const ArchitectureSpec draft_spec = resolve_architecture(draft_model);
+    CHECK(draft_spec.architecture == "dflash");
+    CHECK(!draft_spec.dflash_target_layers.empty());
+
+    LlamaWeights target_weights = load_llama_weights(target_model, target_spec, true);
+    LlamaCpu target(target_weights, 128);
+    const GgufTokenizer tokenizer = GgufTokenizer::from_gguf(target_model.metadata());
+    const std::vector<int32_t> prompt = tokenizer.encode("Hello", true, true);
+    std::vector<float> target_hidden;
+    const std::vector<float> logits = target.forward_capture(
+        prompt, 0, draft_spec.dflash_target_layers, LogitRows::last, &target_hidden);
+    CHECK(logits.size() == static_cast<size_t>(target_spec.vocab_size));
+    const size_t row = static_cast<size_t>(target_spec.embedding_length);
+    CHECK(target_hidden.size() ==
+          prompt.size() * draft_spec.dflash_target_layers.size() * row);
+
+    std::vector<float> features(prompt.size() * draft_spec.dflash_target_layers.size() * row);
+    for (size_t layer = 0; layer < draft_spec.dflash_target_layers.size(); ++layer) {
+        for (size_t token = 0; token < prompt.size(); ++token) {
+            std::memcpy(features.data() + (token * draft_spec.dflash_target_layers.size() + layer) * row,
+                        target_hidden.data() + (layer * prompt.size() + token) * row,
+                        row * sizeof(float));
+        }
+    }
+
+    DSparkDraft draft(draft_model, draft_spec, target_weights, 128);
+    CHECK(draft.blockSize() == draft_spec.dflash_block_size);
+    draft.inject(features, static_cast<int64_t>(prompt.size()));
+    CHECK(draft.cached() == static_cast<int64_t>(prompt.size()));
+    const int32_t anchor = [&]() {
+        int32_t best = 0;
+        for (size_t index = 1; index < logits.size(); ++index)
+            if (logits[index] > logits[static_cast<size_t>(best)]) best = int32_t(index);
+        return best;
+    }();
+    const auto proposals = draft.draft(anchor, 4);
+    CHECK(proposals.size() == 4);
+    for (const int32_t token : proposals)
+        CHECK(token >= 0 && token < target_spec.vocab_size);
+    draft.truncate(static_cast<int64_t>(prompt.size()));
+    CHECK(draft.cached() == static_cast<int64_t>(prompt.size()));
+    std::cout << "DSpark draft: block=" << draft.blockSize()
+              << " proposals=" << proposals.size() << " nbytes=" << draft.nbytes()
+              << "\n";
+}
+
 } // namespace
 
 int main() {
@@ -3856,6 +4016,8 @@ int main() {
     test_hybrid_moe_split();
     test_hybrid_lfm2_split();
     test_hybrid_mamba3_split();
+    test_layer_hiddens();
+    test_dspark_draft();
     test_mmap_tensor_view();
     test_opencl_memory_preflight();
     test_memory_plan();

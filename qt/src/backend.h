@@ -19,6 +19,7 @@ public:
     bool sendChat(const QString &text, const QJsonArray &history,
                   const QJsonObject &memory = {}, const QJsonObject &forgotten = {},
                   const QString &conversation = {}, const QJsonObject &shared = {});
+    bool rank(const QString &query, const QJsonArray &documents);
     bool sendPlan(const QString &system, const QString &text, const QString &id);
     bool indexProject(const QString &path);
     void setIndexDirectory(const QString &path) { indexDirectory_ = path; }
@@ -42,6 +43,7 @@ signals:
     void answerDelta(const QString &text);
     void answerReceived(const QString &text);
     void generationCancelled();
+    void rankingReceived(const QJsonArray &scores);
     void memoryUpdated(const QJsonObject &memory);
     void planReceived(const QString &text);
     void indexCompleted(const QString &text);

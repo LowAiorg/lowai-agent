@@ -185,6 +185,31 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
     return true;
 }
 
+bool runRanking(julia_ih::Session *session, const QJsonObject &request,
+                QJsonObject *out, QString *error) {
+    if (!request.value("query").isString() ||
+        !request.value("documents").isArray()) {
+        *error = "Faltan la consulta o los documentos para el ranking.";
+        return false;
+    }
+    std::vector<std::string> documents;
+    const auto array = request.value("documents").toArray();
+    for (const auto &value : array) {
+        if (!value.isString()) continue;
+        documents.push_back(toUtf8(value.toString()));
+        if (documents.size() >= 64) break;
+    }
+    std::vector<float> scores;
+    if (!session->rank(toUtf8(request.value("query").toString()), documents, &scores)) {
+        *error = "No se pudieron calcular los embeddings.";
+        return false;
+    }
+    QJsonArray values;
+    for (const auto score : scores) values.append(double(score));
+    *out = QJsonObject{{"type", "rank"}, {"scores", values}};
+    return true;
+}
+
 bool runSpeculative(julia_ih::SpeculativeSession *session, const QJsonObject &request,
                     QJsonObject *out, QString *error) {
     if (request.value("action").toString() != "chat") {
@@ -328,6 +353,19 @@ int main() {
             const auto models = ModelCatalog::entries(&catalogError);
             if (!catalogError.isEmpty()) event({{"type", "error"}, {"text", catalogError}});
             else event({{"type", "catalog"}, {"models", models}});
+            continue;
+        }
+        if (action == "rank") {
+            QJsonObject response;
+            if (speculative) {
+                event({{"type", "error"}, {"text", "El ranking no está disponible en modo especulativo."}});
+                continue;
+            }
+            if (!runRanking(session.get(), request, &response, &error)) {
+                event({{"type", "error"}, {"text", error}});
+                continue;
+            }
+            event(response);
             continue;
         }
         if (action == "file" || action == "project") {

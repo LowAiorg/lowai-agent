@@ -1,0 +1,37 @@
+{
+  "kind": "mv2_semantic_rank",
+  "created_at": "2026-12-13",
+  "engine": "inference-engine 0.11.0",
+  "command": "python3 qt/tests/mv2_rank.py .build/qt-sdd/engine/julia-inference-engine MODEL --backend BACKEND",
+  "model": "LFM2.5-230M-Q4_K_M.gguf",
+  "query": "¿Cómo se llama mi mascota que maúlla?",
+  "documents": [
+    "Mi gato se llama Nube y duerme en el sofá.",
+    "El motor diésel consume menos combustible en carretera.",
+    "Rex es un perro que ladra a los coches.",
+    "Ayer compré pan y tomates en el mercado."
+  ],
+  "method": "mean-pooled final hidden state, L2 norm, document-set mean removed (all-but-the-top), cosine",
+  "cpu": {
+    "scores": [0.3202255964279175, -0.1670476347208023, -0.12876027822494507, 0.028510190546512604],
+    "winner": "Mi gato se llama Nube y duerme en el sofá.",
+    "cached_tokens_after_rank": 97
+  },
+  "opencl_gen9": {
+    "scores": [0.32277268171310425, -0.17345939576625824, -0.12670554220676422, 0.03489866107702255],
+    "winner": "Mi gato se llama Nube y duerme en el sofá.",
+    "cached_tokens_after_rank": 97
+  },
+  "checks": {
+    "one_score_per_document": true,
+    "semantic_winner_first": true,
+    "unrelated_documents_below_winner": true,
+    "conversation_cache_preserved": true,
+    "missing_documents_reports_error": true
+  },
+  "notes": [
+    "The ranking pass snapshots the conversation state, runs the embedding forward, and restores the cache.",
+    "Up to 64 conversations are embedded per request; keyword ranking remains the fallback when the backend is busy.",
+    "A persistent neural index over MV2 is still pending."
+  ]
+}

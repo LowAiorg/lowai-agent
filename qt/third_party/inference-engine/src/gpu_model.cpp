@@ -2402,6 +2402,16 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
 
     for (int64_t layer_index = 0; layer_index < spec_.block_count; ++layer_index) {
         Layer & layer = layers_[static_cast<size_t>(layer_index)];
+        if (!capture_layers_.empty() && !batch_.active) {
+            const int64_t absolute = spec_.layer_offset + layer_index;
+            if (std::find(capture_layers_.begin(), capture_layers_.end(), absolute) !=
+                capture_layers_.end()) {
+                std::vector<float> hidden(static_cast<size_t>(count * n_embd));
+                runtime_.read_buffer(x_.buffer, hidden.data(),
+                                     hidden.size() * sizeof(float));
+                captured_layers_.emplace_back(absolute, std::move(hidden));
+            }
+        }
         stage_layer(layer);
         if (spec_.pre_attention_router && layer.experts > 0) {
             if (count == 1) {
@@ -3709,6 +3719,17 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
         }
     }
 
+    if (!capture_layers_.empty() && !batch_.active) {
+        const int64_t final_layer = spec_.layer_offset + spec_.block_count;
+        if (std::find(capture_layers_.begin(), capture_layers_.end(), final_layer) !=
+            capture_layers_.end()) {
+            std::vector<float> hidden(static_cast<size_t>(count * n_embd));
+            runtime_.read_buffer(x_.buffer, hidden.data(),
+                                 hidden.size() * sizeof(float));
+            captured_layers_.emplace_back(final_layer, std::move(hidden));
+        }
+    }
+
     if (output_hidden_) {
         std::vector<float> hidden(static_cast<size_t>(count * n_embd));
         runtime_.read_buffer(x_.buffer, hidden.data(), hidden.size() * sizeof(float));
@@ -3768,6 +3789,48 @@ std::vector<float> OpenCLModel::forward_embedding_hidden(
         output_hidden_ = false;
         throw;
     }
+}
+
+std::vector<float> OpenCLModel::forward_layer_hiddens(
+    const std::vector<int32_t> & tokens, const std::vector<int64_t> & layers) {
+    std::vector<float> hiddens;
+    const auto logits = forward_capture(tokens, 0, layers, LogitRows::none, &hiddens);
+    (void)logits;
+    return hiddens;
+}
+
+std::vector<float> OpenCLModel::forward_capture(
+    const std::vector<int32_t> & tokens, int64_t start,
+    const std::vector<int64_t> & layers, LogitRows rows,
+    std::vector<float> * hiddens) {
+    hiddens->clear();
+    if (layers.empty()) return forward(tokens, start, rows);
+    capture_layers_ = layers;
+    captured_layers_.clear();
+    std::vector<float> logits;
+    try {
+        logits = forward(tokens, start, rows);
+    } catch (...) {
+        capture_layers_.clear();
+        captured_layers_.clear();
+        throw;
+    }
+    capture_layers_.clear();
+    const int64_t n_embd = spec_.embedding_length;
+    const int64_t count = static_cast<int64_t>(tokens.size());
+    hiddens->reserve(layers.size() * static_cast<size_t>(count * n_embd));
+    for (const int64_t layer : layers) {
+        auto found = std::find_if(
+            captured_layers_.begin(), captured_layers_.end(),
+            [layer](const auto &entry) { return entry.first == layer; });
+        if (found == captured_layers_.end()) {
+            throw UnsupportedOperationError("layer " + std::to_string(layer) +
+                                            " was not produced by the OpenCL forward pass");
+        }
+        hiddens->insert(hiddens->end(), found->second.begin(), found->second.end());
+    }
+    captured_layers_.clear();
+    return logits;
 }
 
 std::vector<float> OpenCLModel::forward_hidden(const std::vector<int32_t> & tokens,

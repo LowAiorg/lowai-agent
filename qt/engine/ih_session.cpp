@@ -512,6 +512,66 @@ struct Session::Impl {
         cachePointBytes = 0;
     }
 
+    std::vector<uint8_t> snapshotState() const {
+        if (cpu) return cpu->snapshot_state();
+        if (gpu) return gpu->export_session_state();
+        return {};
+    }
+
+    void restoreState(const std::vector<uint8_t> &state) {
+        if (state.empty()) return;
+        if (cpu) cpu->restore_state(state);
+        else if (gpu) gpu->import_session_state(state);
+    }
+
+    bool embed(const std::string &text, std::vector<float> *embedding) {
+        embedding->clear();
+        if (text.empty()) return true;
+        std::vector<uint8_t> savedState;
+        std::vector<int32_t> savedCached;
+        bool interrupted = false;
+        try {
+            auto ids = tokenizer.encode(text, false, true);
+            const int64_t limit = std::max<int64_t>(8, context / 2);
+            if (int64_t(ids.size()) > limit) ids.resize(static_cast<size_t>(limit));
+            if (ids.empty()) return true;
+            savedState = snapshotState();
+            savedCached = cached;
+            resetState();
+            interrupted = true;
+            const auto hidden = cpu ? cpu->forward_embedding_hidden(ids)
+                                    : gpu->forward_embedding_hidden(ids);
+            cached = savedCached;
+            if (!savedState.empty()) restoreState(savedState);
+            else resetState();
+            interrupted = false;
+            const int64_t dim = spec.embedding_length;
+            if (dim <= 0 || hidden.size() % static_cast<size_t>(dim) != 0) return false;
+            const int64_t count = int64_t(hidden.size()) / dim;
+            std::vector<float> sum(static_cast<size_t>(dim), 0.0f);
+            for (int64_t row = 0; row < count; ++row)
+                for (int64_t col = 0; col < dim; ++col)
+                    sum[static_cast<size_t>(col)] += hidden[static_cast<size_t>(row) * dim + col];
+            double norm = 0.0;
+            for (auto &value : sum) {
+                value /= float(count);
+                norm += double(value) * value;
+            }
+            norm = std::sqrt(norm);
+            if (norm > 0.0)
+                for (auto &value : sum) value = float(value / norm);
+            *embedding = std::move(sum);
+            return true;
+        } catch (...) {
+            if (interrupted) {
+                cached = savedCached;
+                if (!savedState.empty()) restoreState(savedState);
+                else resetState();
+            }
+            return false;
+        }
+    }
+
     // Only recurrent architectures need this path: Qwen2 can rewind its dense
     // KV in place, while LFM2 would otherwise lose the whole conversation.
     bool snapshotCapable() const { return spec.shortconv_l_cache > 0; }
@@ -942,6 +1002,63 @@ bool Session::generateChat(const std::string &text,
     messages.push_back(std::move(user));
     return impl_->generate(messages, true, impl_->options.temperature,
                            impl_->options.maxTokens, output, {}, {}, delta, conversation);
+}
+
+bool Session::rank(const std::string &query,
+                   const std::vector<std::string> &documents,
+                   std::vector<float> *scores) {
+    scores->assign(documents.size(), 0.0f);
+    if (query.empty() || documents.empty()) return true;
+    const size_t limit = std::min<size_t>(documents.size(), 64);
+    std::vector<std::vector<float>> documentEmbeddings;
+    documentEmbeddings.reserve(limit);
+    std::vector<float> queryEmbedding;
+    if (!impl_->embed(query, &queryEmbedding) || queryEmbedding.empty()) return false;
+    for (size_t index = 0; index < limit; ++index) {
+        std::vector<float> documentEmbedding;
+        const auto text = documents[index].substr(0, 4000);
+        if (!impl_->embed(text, &documentEmbedding)) return false;
+        if (documentEmbedding.size() != queryEmbedding.size()) {
+            documentEmbeddings.push_back({});
+            continue;
+        }
+        documentEmbeddings.push_back(std::move(documentEmbedding));
+    }
+    // Small causal models concentrate their final hidden state around a shared
+    // direction, so raw cosine makes unrelated sentences look almost equal.
+    // Removing the document-set mean (all-but-the-top) restores contrast.
+    std::vector<float> center(queryEmbedding.size(), 0.0f);
+    size_t valid = 0;
+    for (const auto &embedding : documentEmbeddings) {
+        if (embedding.size() != center.size()) continue;
+        for (size_t i = 0; i < center.size(); ++i) center[i] += embedding[i];
+        ++valid;
+    }
+    if (valid == 0) return true;
+    for (auto &value : center) value /= float(valid);
+    auto normalize = [](std::vector<float> *values) {
+        double norm = 0.0;
+        for (const auto value : *values) norm += double(value) * value;
+        norm = std::sqrt(norm);
+        if (norm <= 0.0) return;
+        for (auto &value : *values) value = float(value / norm);
+    };
+    for (auto &embedding : documentEmbeddings) {
+        if (embedding.size() != center.size()) continue;
+        for (size_t i = 0; i < embedding.size(); ++i) embedding[i] -= center[i];
+        normalize(&embedding);
+    }
+    for (size_t i = 0; i < queryEmbedding.size(); ++i) queryEmbedding[i] -= center[i];
+    normalize(&queryEmbedding);
+    for (size_t index = 0; index < limit; ++index) {
+        const auto &documentEmbedding = documentEmbeddings[index];
+        if (documentEmbedding.empty()) continue;
+        double dot = 0.0;
+        for (size_t i = 0; i < queryEmbedding.size(); ++i)
+            dot += double(queryEmbedding[i]) * documentEmbedding[i];
+        (*scores)[index] = float(std::max(-1.0, std::min(1.0, dot)));
+    }
+    return true;
 }
 
 bool Session::generatePlan(const std::string &system, const std::string &text,

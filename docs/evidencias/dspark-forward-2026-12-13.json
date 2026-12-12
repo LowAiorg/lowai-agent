@@ -1,0 +1,78 @@
+{
+  "kind": "dspark_forward",
+  "created_at": "2026-12-13",
+  "engine": "inference-engine 0.11.0",
+  "target": "LFM2.5-8B-A1B-Q4_K_M.gguf",
+  "draft": "LFM2.5-8B-A1B-DSpark-Q4_K_M.gguf",
+  "draft_architecture": "dflash",
+  "draft_parameters": {
+    "layers": 5,
+    "block_size": 9,
+    "target_layers": [3, 7, 11, 15, 19],
+    "embedding_length": 2048,
+    "feed_forward_length": 6144,
+    "markov_rank": 256,
+    "vocab_size": 128000,
+    "mask_token_id": 125017,
+    "draft_bytes": 194071040
+  },
+  "implementation": [
+    "Layer-input hidden capture at the five target layers on CPU and OpenCL.",
+    "fc + enc.output_norm fusion of the five target features.",
+    "KV injection into a private five-layer draft cache.",
+    "Non-causal block [anchor, mask, ... mask] forward with Q/K norm and RoPE.",
+    "Target token embeddings and tied lm head shared by the draft.",
+    "DSpark Markov head: bias = markov_w2 . markov_w1[prev], argmax per block position.",
+    "Greedy verification with target snapshot/restore and exact replay of accepted prefixes."
+  ],
+  "commands": {
+    "unit": "IH_TEST_MODEL_DIR=/tmp/opencode/models IH_TEST_DSPARK_TARGET=... IH_TEST_DSPARK_DRAFT=... .build/qt-sdd/engine/ihengine/ihengine_tests",
+    "e2e": "python3 qt/tests/dspark.py .build/qt-sdd/engine/julia-inference-engine TARGET DRAFT --max-tokens 24 --draft-tokens 4"
+  },
+  "unit_result": {
+    "checks_passed": 751,
+    "checks_failed": 0,
+    "draft_block": 9,
+    "proposals": 4
+  },
+  "e2e": {
+    "prompt": "Escribe los numeros del 1 al 10 separados por comas:",
+    "backend": "cpu",
+    "max_tokens": 24,
+    "draft_tokens": 4,
+    "text_equal_to_target": true,
+    "proposed": 23,
+    "accepted": 15,
+    "acceptance": 0.6522,
+    "normal_seconds": 9.835,
+    "speculative_seconds": 13.988
+  },
+  "additional_runs": [
+    {
+      "max_tokens": 16,
+      "draft_tokens": 4,
+      "normal_seconds": 2.308045908001077,
+      "speculative_seconds": 2.309850856999999,
+      "proposed": 11,
+      "accepted": 11,
+      "acceptance": 1.0,
+      "text_equal_to_target": true
+    },
+    {
+      "max_tokens": 48,
+      "draft_tokens": 4,
+      "normal_seconds": 6.199389765999513,
+      "speculative_seconds": 8.856597561,
+      "proposed": 38,
+      "accepted": 35,
+      "acceptance": 0.9211,
+      "text_equal_to_target": true
+    }
+  ],
+  "conclusion": "The DSpark draft forward is correct and produces exactly the same greedy text as the target. It does not accelerate on this CPU: the 8B A1B target decodes cheaply, while the CPU draft block, verification of the anchor plus proposals, and snapshot/replay cost more than the tokens they save.",
+  "pending": [
+    "Draft execution on OpenCL.",
+    "Accelerating the draft block and removing unnecessary target snapshots.",
+    "Testing with a GPU-hosted target or a larger batch workload where verification amortizes better."
+  ]
+}

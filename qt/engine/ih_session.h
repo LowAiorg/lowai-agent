@@ -88,6 +88,10 @@ public:
                       const MemoryFacts &sharedMemory = {});
     bool generatePlan(const std::string &system, const std::string &text,
                       GenerationOutput *output);
+    // Mean-pooled hidden-state embeddings and cosine ranking. The chat cache is
+    // restored after the embedding pass.
+    bool rank(const std::string &query, const std::vector<std::string> &documents,
+              std::vector<float> *scores);
     bool generateCode(const std::string &text, GenerationOutput *output);
     bool generateTitle(const std::string &text, GenerationOutput *output);
 

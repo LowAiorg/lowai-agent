@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "json.hpp"
@@ -78,6 +79,18 @@ public:
                                       LogitRows rows = LogitRows::all);
     // Full forward without the output projection; returns [tokens][n_embd].
     std::vector<float> forward_embedding_hidden(const std::vector<int32_t> & tokens);
+    // Hidden state after each requested layer (absolute layer ids). The result
+    // is [requested_layer][token][n_embd] in the order given. Used by draft
+    // models such as DFlash that fuse several target layers.
+    std::vector<float> forward_layer_hiddens(
+        const std::vector<int32_t> & tokens, const std::vector<int64_t> & layers);
+    // Combined projection + layer capture for speculative verification: returns
+    // the selected logit rows and fills `hiddens` as [layer][token][n_embd].
+    std::vector<float> forward_capture(const std::vector<int32_t> & tokens,
+                                       int64_t start,
+                                       const std::vector<int64_t> & layers,
+                                       LogitRows rows,
+                                       std::vector<float> * hiddens);
     GenerationResult generate(
         const std::vector<int32_t> & prompt_tokens, int64_t max_new_tokens,
         const std::vector<int32_t> & stop_ids = {}, bool keep_prompt_logits = false,
@@ -99,6 +112,10 @@ public:
 
 private:
     bool output_hidden_ = false;
+    // Layer capture for draft encoders (DFlash/EAGLE). Absolute ids, matched
+    // against spec_.layer_offset + layer before storing the residual stream.
+    std::vector<int64_t> capture_layers_;
+    std::vector<std::pair<int64_t, std::vector<float>>> captured_layers_;
     std::vector<float> forward_mamba3(const std::vector<int32_t> & tokens, int64_t start,
                                       LogitRows rows);
     const LlamaWeights & weights_;

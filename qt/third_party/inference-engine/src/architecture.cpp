@@ -302,6 +302,9 @@ ArchitectureSpec resolve_architecture(const GgufModel & model) {
             require_int(metadata, prefix + "attention.head_count_kv"));
         spec.key_length = require_int(metadata, prefix + "attention.key_length");
         spec.value_length = require_int(metadata, prefix + "attention.value_length");
+        // DFlash applies RoPE over the full key head; the metadata has no
+        // separate rope.dimension_count key.
+        spec.rope_dimension_count = spec.key_length;
         spec.rms_epsilon =
             metadata.at(prefix + "attention.layer_norm_rms_epsilon")
                 .as_double(prefix + "attention.layer_norm_rms_epsilon");

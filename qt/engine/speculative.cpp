@@ -18,6 +18,7 @@
 #include "chat.hpp"
 #include "chat_template.hpp"
 #include "cpu.hpp"
+#include "dspark.hpp"
 #include "generation.hpp"
 #include "gguf.hpp"
 #include "gpu_model.hpp"
@@ -50,6 +51,7 @@ struct Model {
     ih::LlamaWeights weights;
     std::unique_ptr<ih::LlamaCpu> cpu;
     std::unique_ptr<ih::OpenCLModel> gpu;
+    std::unique_ptr<ih::DSparkDraft> dspark;
 };
 
 void resetModel(Model &model) {
@@ -179,10 +181,11 @@ bool loadModel(Model &model, const std::string &path, int64_t context,
         model.tokenizer = ih::GgufTokenizer::from_gguf(model.gguf->metadata());
         model.chat = ih::ChatTemplate::from_metadata(model.gguf->metadata());
         if (model.spec.architecture == "dflash") {
-            *error =
-                "DSpark/dflash reconocido y validado, pero el forward del draft y "
-                "la captura de estados ocultos del objetivo aún no están integrados.";
-            return false;
+            // The DSpark draft is executed by the CPU block forward; it has no
+            // token embeddings or lm head of its own and is wired after the
+            // target weights are loaded.
+            opencl = false;
+            return true;
         }
         const int64_t effective = std::max<int64_t>(
             32, std::min<int64_t>(context, model.spec.context_length > 0
@@ -267,6 +270,20 @@ struct SpeculativeSession::Impl {
             error = "El modelo draft no comparte el tokenizer y vocabulario del objetivo.";
             return false;
         }
+        if (draft.spec.architecture == "dflash") {
+            if (!target.cpu) {
+                error = "DSpark requiere por ahora un objetivo en CPU (backend cpu).";
+                return false;
+            }
+            try {
+                draft.dspark = std::make_unique<ih::DSparkDraft>(
+                    *draft.gguf, draft.spec, target.weights, context);
+            } catch (const std::exception &failure) {
+                error = std::string("No se pudo preparar el draft DSpark: ") +
+                        failure.what();
+                return false;
+            }
+        }
         templateName = target.chat.name();
         stopIds = stopIdsFor(target.tokenizer, target.chat);
         return true;
@@ -293,6 +310,198 @@ struct SpeculativeSession::Impl {
         const auto finished = std::chrono::steady_clock::now();
         *seconds = std::chrono::duration<double>(finished - started).count();
         return logits;
+    }
+
+    bool generateDspark(const std::vector<int32_t> & ids, int64_t maxNew,
+                        GenerationOutput *output,
+                        const std::function<void(const std::string &)> &delta) {
+        auto &target_cpu = *target.cpu;
+        auto &draft_engine = *draft.dspark;
+        const auto &layers = draft_engine.targetLayers();
+        const int64_t n_embd = int64_t(target.spec.embedding_length);
+        const int64_t vocab = int64_t(target.spec.vocab_size);
+        const int64_t layer_count = int64_t(layers.size());
+
+        auto inject_captured = [&](const std::vector<float> &hidden,
+                                   int64_t count) {
+            if (count <= 0) return;
+            const size_t expected = static_cast<size_t>(count * layer_count * n_embd);
+            if (hidden.size() != expected) {
+                throw std::runtime_error("captured hidden size mismatch");
+            }
+            std::vector<float> features(expected);
+            for (int64_t layer = 0; layer < layer_count; ++layer) {
+                for (int64_t token = 0; token < count; ++token) {
+                    std::memcpy(
+                        features.data() + (token * layer_count + layer) * n_embd,
+                        hidden.data() + (layer * count + token) * n_embd,
+                        static_cast<size_t>(n_embd) * sizeof(float));
+                }
+            }
+            draft_engine.inject(features, count);
+        };
+
+        const auto started = std::chrono::steady_clock::now();
+        target_cpu.reset();
+        draft_engine.reset();
+        std::vector<float> logits;
+        const auto prefill_started = std::chrono::steady_clock::now();
+        const int64_t chunk_size = 64;
+        for (int64_t offset = 0; offset < int64_t(ids.size()); offset += chunk_size) {
+            const int64_t count =
+                std::min<int64_t>(chunk_size, int64_t(ids.size()) - offset);
+            std::vector<int32_t> chunk(
+                ids.begin() + static_cast<std::ptrdiff_t>(offset),
+                ids.begin() + static_cast<std::ptrdiff_t>(offset + count));
+            const bool last = offset + count >= int64_t(ids.size());
+            std::vector<float> hidden;
+            const auto chunk_logits = target_cpu.forward_capture(
+                chunk, offset, layers,
+                last ? ih::LogitRows::last : ih::LogitRows::none, &hidden);
+            if (last) logits = chunk_logits;
+            inject_captured(hidden, count);
+        }
+        const auto prefill_finished = std::chrono::steady_clock::now();
+
+        int64_t target_pos = int64_t(ids.size());
+        int64_t emitted_count = 0;
+        int32_t anchor = argmax(logits);
+        bool anchor_emitted = false;
+        std::string answer;
+        bool stopped = false;
+        int64_t proposed = 0;
+        int64_t accepted_draft = 0;
+
+        auto emit = [&](int32_t token) {
+            if (std::find(stopIds.begin(), stopIds.end(), token) != stopIds.end()) {
+                stopped = true;
+                return false;
+            }
+            ++emitted_count;
+            const auto piece = target.tokenizer.token_text(token, false);
+            answer += piece;
+            if (delta) delta(piece);
+            return true;
+        };
+
+        while (emitted_count < maxNew && !stopped) {
+            const int64_t remaining = maxNew - emitted_count;
+            if (remaining <= 2) {
+                if (!anchor_emitted) {
+                    if (!emit(anchor)) break;
+                    anchor_emitted = true;
+                }
+                if (emitted_count >= maxNew) break;
+                std::vector<float> hidden;
+                logits = target_cpu.forward_capture({anchor}, target_pos, layers,
+                                                    ih::LogitRows::last, &hidden);
+                inject_captured(hidden, 1);
+                ++target_pos;
+                anchor = argmax(logits);
+                anchor_emitted = false;
+                continue;
+            }
+            const int64_t block =
+                std::max<int64_t>(1, std::min<int64_t>({draftTokens,
+                                                        remaining - 2,
+                                                        draft_engine.blockSize()}));
+            const auto proposals = draft_engine.draft(anchor, block);
+            if (proposals.empty()) break;
+            const int64_t count = int64_t(proposals.size());
+            if (target_pos + 1 + count > context) break;
+
+            std::vector<int32_t> verify;
+            verify.reserve(static_cast<size_t>(count + 1));
+            verify.push_back(anchor);
+            verify.insert(verify.end(), proposals.begin(), proposals.end());
+
+            const auto snapshot = target_cpu.snapshot_state();
+            std::vector<float> verify_hidden;
+            const auto verify_logits = target_cpu.forward_capture(
+                verify, target_pos, layers, ih::LogitRows::all, &verify_hidden);
+            if (int64_t(verify_logits.size()) != (count + 1) * vocab) {
+                throw std::runtime_error("DSpark verification returned the wrong logits");
+            }
+
+            int64_t accepted = 0;
+            int32_t correction = -1;
+            for (int64_t index = 0; index < count; ++index) {
+                const float *row = verify_logits.data() + index * vocab;
+                const int32_t predicted = argmax(row, vocab);
+                if (predicted != proposals[static_cast<size_t>(index)]) {
+                    correction = predicted;
+                    break;
+                }
+                ++accepted;
+            }
+            proposed += count;
+            accepted_draft += accepted;
+
+            if (accepted == count) {
+                inject_captured(verify_hidden, count + 1);
+                target_pos += count + 1;
+                if (!anchor_emitted) {
+                    if (!emit(anchor)) break;
+                    anchor_emitted = true;
+                }
+                bool keep = true;
+                for (const auto token : proposals) {
+                    if (!emit(token)) {
+                        keep = false;
+                        break;
+                    }
+                }
+                if (!keep || stopped) break;
+                const float *last_row = verify_logits.data() + count * vocab;
+                const int32_t bonus = argmax(last_row, vocab);
+                if (!emit(bonus)) break;
+                anchor = bonus;
+                anchor_emitted = true;
+                continue;
+            }
+
+            target_cpu.restore_state(snapshot);
+            std::vector<int32_t> replay;
+            replay.reserve(static_cast<size_t>(accepted + 2));
+            replay.push_back(anchor);
+            replay.insert(replay.end(), proposals.begin(),
+                          proposals.begin() + static_cast<std::ptrdiff_t>(accepted));
+            std::vector<float> replay_hidden;
+            logits = target_cpu.forward_capture(replay, target_pos, layers,
+                                                ih::LogitRows::last, &replay_hidden);
+            inject_captured(replay_hidden, static_cast<int64_t>(replay.size()));
+            target_pos += int64_t(replay.size());
+            if (!anchor_emitted) {
+                if (!emit(anchor)) break;
+                anchor_emitted = true;
+            }
+            bool keep = true;
+            for (int64_t index = 0; index < accepted; ++index) {
+                if (!emit(proposals[static_cast<size_t>(index)])) {
+                    keep = false;
+                    break;
+                }
+            }
+            if (!keep || stopped) break;
+            if (!emit(correction)) break;
+            anchor = correction;
+            anchor_emitted = true;
+        }
+
+        const auto finished = std::chrono::steady_clock::now();
+        output->ok = true;
+        output->text = trimUtf8(answer);
+        output->promptTokens = int64_t(ids.size());
+        output->generatedTokens = emitted_count;
+        output->cachedTokens = 0;
+        output->prefillSeconds =
+            std::chrono::duration<double>(prefill_finished - prefill_started).count();
+        output->totalSeconds =
+            std::chrono::duration<double>(finished - started).count();
+        output->finishReason = stopped ? "stop" : "length";
+        output->draftProposed = proposed;
+        output->draftAccepted = accepted_draft;
+        return true;
     }
 
     bool generate(const std::string &text,
@@ -330,6 +539,10 @@ struct SpeculativeSession::Impl {
             if (maxNew <= 0) {
                 error = "No queda espacio para generar.";
                 return false;
+            }
+
+            if (draft.dspark) {
+                return generateDspark(ids, maxNew, output, delta);
             }
 
             const auto started = std::chrono::steady_clock::now();

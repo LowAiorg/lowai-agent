@@ -1,0 +1,125 @@
+"""Verify neural ranking over MV2 conversations with a real model.
+
+Scenarios:
+1. `action=rank` returns one score per document and the semantically relevant
+   conversation wins over unrelated ones.
+2. Ranking rebuilds the KV cache temporarily without losing the chat state:
+   a later turn of the same conversation still reports cached tokens.
+3. Invalid ranking requests are reported as JSON errors.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+DOCUMENTS = [
+    "Mi gato se llama Nube y duerme en el sofá.",
+    "El motor diésel consume menos combustible en carretera.",
+    "Rex es un perro que ladra a los coches.",
+    "Ayer compré pan y tomates en el mercado.",
+]
+
+
+class Engine:
+    def __init__(self, engine, model, backend):
+        self.home = tempfile.TemporaryDirectory(prefix="julia-rank-")
+        env = dict(os.environ, JULIA_HOME=self.home.name, JULIA_CPP_MODEL=model,
+                   JULIA_CPP_CONTEXT="512", JULIA_CPP_MAX_TOKENS="16",
+                   JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
+        self.process = subprocess.Popen(
+            [engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            text=True, bufsize=1)
+        self.ready = self.receive("ready")
+
+    def receive(self, kind, allow_error=False):
+        for line in self.process.stdout:
+            event = json.loads(line)
+            if event["type"] == "error" and not allow_error:
+                raise RuntimeError(event["text"])
+            if event["type"] == kind:
+                return event
+        raise RuntimeError("Motor terminado")
+
+    def chat(self, text, history, conversation):
+        request = dict(action="chat", stream=False, text=text, history=history,
+                       conversation=conversation)
+        self.process.stdin.write(json.dumps(request) + "\n")
+        self.process.stdin.flush()
+        return self.receive("answer")
+
+    def rank(self, query, documents):
+        request = dict(action="rank", query=query, documents=documents)
+        self.process.stdin.write(json.dumps(request) + "\n")
+        self.process.stdin.flush()
+        return self.receive("rank")
+
+    def rank_error(self, request):
+        self.process.stdin.write(json.dumps(request) + "\n")
+        self.process.stdin.flush()
+        return self.receive("error", allow_error=True)
+
+    def close(self):
+        if self.process.poll() is None:
+            self.process.stdin.write('{"action":"quit"}\n')
+            self.process.stdin.flush()
+        self.process.wait(timeout=30)
+        self.home.cleanup()
+
+
+def turn(question, answer):
+    return [dict(role="user", text=question), dict(role="assistant", text=answer)]
+
+
+def verify(engine, model, backend):
+    warm = Engine(engine, model, backend)
+    try:
+        ranked = warm.rank("¿Cómo se llama mi mascota que maúlla?", DOCUMENTS)
+        scores = ranked.get("scores", [])
+        if len(scores) != len(DOCUMENTS):
+            raise RuntimeError(f"Se esperaban {len(DOCUMENTS)} puntuaciones, hay {len(scores)}")
+        if scores[0] != max(scores):
+            raise RuntimeError(f"El gato no quedó primero: {scores}")
+        if scores[0] <= 0.05:
+            raise RuntimeError(f"La relevancia semántica es demasiado baja: {scores}")
+        if scores[1] >= scores[0] or scores[2] >= scores[0]:
+            raise RuntimeError(f"Los documentos irrelevantes puntúan de más: {scores}")
+
+        first = warm.chat("Hola, soy Ana. Responde solo: entendido.", [], "rank-cache")
+        warm.rank("¿De qué color es el cielo?", ["El cielo es azul.", "El mar es verde."])
+        second = warm.chat("Escribe una frase breve sobre el mar.",
+                           turn("Hola, soy Ana. Responde solo: entendido.", first["text"]),
+                           "rank-cache")
+        if second["cached_tokens"] <= 0:
+            raise RuntimeError("El ranking perdió el estado de la conversación")
+
+        missing = warm.rank_error(dict(action="rank", query="gato"))
+        if not missing.get("text"):
+            raise RuntimeError("El error de ranking llegó vacío")
+    finally:
+        warm.close()
+
+    print(json.dumps(dict(
+        status="ok", backend=backend, model=Path(model).name,
+        scores=scores, cached_after_rank=second["cached_tokens"],
+        answer=second["text"]), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("engine")
+    parser.add_argument("model", nargs="?")
+    parser.add_argument("--backend", choices=("cpu", "opencl_gen9"), default="cpu")
+    args = parser.parse_args()
+    model = args.model or os.environ.get("JULIA_TEST_MODEL")
+    if not model:
+        print("ranking MV2: se omite, configura JULIA_TEST_MODEL o pasa un GGUF")
+        sys.exit(0)
+    try:
+        verify(str(Path(args.engine).resolve()), str(Path(model).resolve()),
+               args.backend)
+    except RuntimeError as failure:
+        print(f"ranking MV2: {failure}", file=sys.stderr)
+        sys.exit(1)

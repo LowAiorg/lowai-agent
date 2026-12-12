@@ -45,6 +45,8 @@
 #include <QTextBrowser>
 #include <QTextDocument>
 #include <QUrl>
+#include <QVector>
+#include <algorithm>
 #include <QUuid>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -422,6 +424,23 @@ public:
             if (!store_->setMemory(memory, &error))
                 status_->setText("No se pudo guardar la memoria: " + error);
         });
+#ifdef JULIA_UI_MV2
+        connect(&backend_, &Backend::rankingReceived, this, [this](const QJsonArray &scores) {
+            if (pendingMv2Conversations_.isEmpty()) return;
+            const auto conversations = pendingMv2Conversations_;
+            pendingMv2Conversations_.clear();
+            QVector<Mv2Match> matches;
+            for (int index = 0; index < conversations.size() && index < scores.size(); ++index) {
+                const double score = scores.at(index).toDouble();
+                matches.append({index, score, conversations.at(index).text.left(160).simplified()});
+            }
+            std::sort(matches.begin(), matches.end(), [](const Mv2Match &left, const Mv2Match &right) {
+                return left.score > right.score;
+            });
+            if (matches.size() > 8) matches.resize(8);
+            showMv2Matches(conversations, matches);
+        });
+#endif
         connect(&backend_, &Backend::generationMeasured, this, [this](
             qint64 tokens, double rate, qint64 cached, qint64 prompt, double prefill) {
             metrics_->setText(QString("Última generación · %1 tokens/s · %2 tokens · %3 de %4 en caché · prefill %5 s")
@@ -446,7 +465,13 @@ public:
             }
             appendAnswer(text);
         });
-        connect(&backend_, &Backend::requestFailed, this, [this](const QString &text) { append("error", text); finishAgent(); });
+        connect(&backend_, &Backend::requestFailed, this, [this](const QString &text) {
+#ifdef JULIA_UI_MV2
+            pendingMv2Conversations_.clear();
+#endif
+            append("error", text);
+            finishAgent();
+        });
         connect(&backend_, &Backend::planReceived, this, [this](const QString &text) { handlePlan(text); });
         connect(&backend_, &Backend::indexCompleted, this, [this](const QString &text) { append("tool", text); });
         QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
@@ -594,23 +619,11 @@ private:
         importMv2Conversation(conversations.at(labels.indexOf(choice)));
     }
 
-    void searchMv2() {
-        const auto path = QFileDialog::getExistingDirectory(this, "Abrir memoria MV2");
-        if (path.isEmpty()) return;
-        const auto report = inspectMv2Memory(path, true);
-        const auto conversations = extractMv2Conversations(report);
-        if (conversations.isEmpty()) {
-            QMessageBox::warning(this, "Buscar en MV2", "No se pudo recuperar una conversación confirmada de esta memoria.");
-            return;
-        }
-        bool accepted = false;
-        const auto query = QInputDialog::getText(this, "Buscar en memoria MV2",
-                                                 "Palabras clave:", QLineEdit::Normal,
-                                                 QString(), &accepted);
-        if (!accepted) return;
-        const auto matches = searchMv2Conversations(conversations, query, 8);
+    void showMv2Matches(const QVector<Mv2Conversation> &conversations,
+                        const QVector<Mv2Match> &matches) {
         if (matches.isEmpty()) {
-            QMessageBox::information(this, "Buscar en MV2", "No hay conversaciones que coincidan con la búsqueda.");
+            QMessageBox::information(this, "Buscar en MV2",
+                                     "No hay conversaciones que coincidan con la búsqueda.");
             return;
         }
         QStringList labels;
@@ -623,6 +636,34 @@ private:
                                                   "Conversación", labels, 0, false);
         if (choice.isEmpty()) return;
         importMv2Conversation(conversations.at(matches.at(labels.indexOf(choice)).index));
+    }
+
+    void searchMv2() {
+        const auto path = QFileDialog::getExistingDirectory(this, "Abrir memoria MV2");
+        if (path.isEmpty()) return;
+        const auto report = inspectMv2Memory(path, true);
+        const auto conversations = extractMv2Conversations(report);
+        if (conversations.isEmpty()) {
+            QMessageBox::warning(this, "Buscar en MV2", "No se pudo recuperar una conversación confirmada de esta memoria.");
+            return;
+        }
+        bool accepted = false;
+        const auto query = QInputDialog::getText(this, "Buscar en memoria MV2",
+                                                 "Palabras clave o pregunta:", QLineEdit::Normal,
+                                                 QString(), &accepted);
+        if (!accepted) return;
+        if (backend_.ready() && !backend_.busy()) {
+            QJsonArray documents;
+            for (const auto &conversation : conversations)
+                documents.append(conversation.text.left(4000));
+            pendingMv2Conversations_ = conversations;
+            if (backend_.rank(query, documents)) {
+                status_->setText("Calculando relevancia semántica local…");
+                return;
+            }
+            pendingMv2Conversations_.clear();
+        }
+        showMv2Matches(conversations, searchMv2Conversations(conversations, query, 8));
     }
     void exportConversationMv2() {
         if (!store_ || backend_.busy() || agentActive_) return;
@@ -1024,6 +1065,7 @@ private:
     QAction *importMv2_ = nullptr;
     QAction *searchMv2_ = nullptr;
     QAction *exportMv2_ = nullptr;
+    QVector<Mv2Conversation> pendingMv2Conversations_;
 #endif
     QAction *modelsButton_ = nullptr;
     QAction *speechAction_ = nullptr;

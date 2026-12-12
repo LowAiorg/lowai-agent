@@ -184,6 +184,20 @@ bool Backend::sendChat(const QString &text, const QJsonArray &history,
     return true;
 }
 
+bool Backend::rank(const QString &query, const QJsonArray &documents) {
+    if (!canSend() || query.trimmed().isEmpty() || documents.isEmpty()) return false;
+    const QJsonObject request{{"action", "rank"}, {"query", query},
+                              {"documents", documents}};
+    busy_ = true;
+    if (!writeRequest(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n')) {
+        busy_ = false;
+        return false;
+    }
+    emit stateChanged();
+    emit statusChanged(tr("Calculando relevancia local…"));
+    return true;
+}
+
 bool Backend::writeRequest(const QByteArray &data) {
     if (process_.write(data) != data.size()) {
         fail(tr("No se pudo enviar el mensaje al motor."));
@@ -261,6 +275,11 @@ void Backend::handleLine(const QByteArray &line) {
             emit planReceived(text);
         }
         emit stateChanged();
+    } else if (type == "rank" && busy_ && planId_.isEmpty() && !indexPending_) {
+        busy_ = false;
+        emit rankingReceived(event.value("scores").toArray());
+        emit stateChanged();
+        emit statusChanged(readyStatus_);
     } else if (type == "done" && busy_ && indexPending_) {
         busy_ = indexPending_ = false;
         emit indexCompleted(text);

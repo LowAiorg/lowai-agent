@@ -306,10 +306,13 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
 6. **Generación especulativa.** Implementada como modo experimental con
    `JULIA_SPECULATIVE_MODEL`. Verifica bloques de draft y restaura la instantánea
    del objetivo si hay rechazo. El par 230M → 1.2B produce el mismo texto pero no
-   acelera porque la aceptación es baja. El DSpark del 8B (`dflash`) ya está
-   reconocido y validado por el motor: 5 capas, bloque 9, `target_layers`, rank
-   256 y conjunto de tensores. Falta implementar su forward, la captura de
-   estados ocultos del objetivo y el bucle DSpark.
+   acelera porque la aceptación es baja. El DSpark del 8B (`dflash`) ya ejecuta su
+   forward: captura las capas 3/7/11/15/19 del objetivo, fusiona las features,
+   inyecta K/V, denoísa el bloque con la cabeza Markov y verifica con el
+   objetivo. El texto coincide con el greedy del objetivo, pero tampoco acelera
+   en CPU: el objetivo A1B decodifica barato y el draft en CPU más la verificación
+   cuestan más que los tokens ahorrados. Queda probar el draft en OpenCL y medir
+   con el objetivo en GPU.
 
 ### 5.5 Observabilidad
 
@@ -522,11 +525,15 @@ frame de conversación incluye el índice de memoria y sus tombstones, así que 
 conversación restaurada no recupera un dato olvidado.
 
 **Conversación → Buscar en una memoria MV2…** extrae solo las conversaciones
-confirmadas y las ordena localmente por relevancia. La puntuación combina
-frecuencia de término e inversa de frecuencia de documento sobre el texto de
-usuario y Julia; pliega mayúsculas y acentos. Es recuperación léxica, no una
-representación neuronal. La búsqueda no envía texto fuera del equipo y devuelve
-un fragmento para elegir la conversación antes de restaurarla.
+confirmadas y las ordena localmente por relevancia. Cuando el motor está libre,
+la consulta y cada conversación se convierten en un embedding neuronal: media de
+los estados ocultos de la última capa, normalización L2 y eliminación de la
+dirección media del conjunto de documentos antes del coseno. La consulta y los
+documentos nunca salen del equipo. Si el motor está ocupado, no puede cargar el
+modelo o falla el embedding, se usa la puntuación léxica —frecuencia de término e
+inversa de frecuencia de documento, plegando mayúsculas y acentos— como respaldo.
+La búsqueda devuelve un fragmento para elegir la conversación antes de
+restaurarla.
 
 **Compartir memoria entre conversaciones** es una opción desactivada por
 defecto. Cuando se activa, Julia fusiona por campo el hecho activo más reciente
@@ -535,11 +542,14 @@ contexto de solo lectura. La memoria local y el historial del hilo siempre tiene
 prioridad; un hecho compartido nunca se copia al índice local.
 
 El índice de hechos por conversación, la recuperación por hilo, el olvido
-explícito, la fusión entre conversaciones y la búsqueda MV2 por relevancia ya
-están implementados. Queda la recuperación semántica con embeddings neuronales y
-un índice persistente sobre MV2. La prueba de aceptación —recuperar un hecho
-después de superar la ventana de contexto y dejar de recuperarlo tras
-borrarlo— se ejecuta en la sección 9.
+explícito, la fusión entre conversaciones y la búsqueda MV2 con embeddings
+neuronales ya están implementados. La búsqueda semántica reconstruye el estado de
+la conversación tras cada embedding, así que no rompe la caché del chat. Queda un
+índice persistente de embeddings sobre MV2 y un modelo de embeddings dedicado;
+hoy se usa el modelo de chat cargado y se limita cada consulta a 64
+conversaciones. La prueba de aceptación —recuperar un hecho después de superar la
+ventana de contexto y dejar de recuperarlo tras borrarlo— se ejecuta en la
+sección 9.
 
 ### 7.5 Privacidad y control
 
@@ -881,7 +891,7 @@ en otra GPU. Evidencia:
 | Exportar MV2 | Memoria válida y sin razonamiento | Prueba CTest |
 | Retomar MV2 | Copia editable y mensajes visibles | Prueba CTest |
 | MV2 y memoria | El índice y los tombstones sobreviven a exportar y retomar | Prueba CTest |
-| Búsqueda MV2 | Ordena conversaciones confirmadas por relevancia local | Prueba CTest: «gato» → conv-a con puntuación 3,79 |
+| Búsqueda MV2 | Ordena conversaciones confirmadas por relevancia semántica y conserva la caché | Prueba CTest: gato 0,320; 97 tokens restaurados |
 | Búsqueda MV2 vacía | Sin coincidencias devuelve lista vacía; consulta vacía devuelve todas | Prueba CTest |
 | Extracción MV2 | Ignora segmentos que no son conversaciones y fusiona frames con el mismo id | Prueba CTest |
 | Avatar en respuesta | Recurso `:/julia/avatar` no nulo | Prueba CTest |
@@ -922,7 +932,10 @@ en otra GPU. Evidencia:
 | Texto especulativo | Idéntico al objetivo greedy | Verificado con dos prompts |
 | Aceleración especulativa | Debe superar al objetivo | Pendiente: 230M → 1.2B es más lento (6,1-8,6 s frente a 3,9 s) |
 | Arquitectura dflash | DSpark reconocido y tensores validados | Verificado: 5 capas, bloque 9, 128k, rank 256 |
-| Forward dflash | Ejecutar el draft DSpark | Pendiente: captura de hidden del objetivo y forward del bloque |
+| Forward dflash | Ejecutar el draft DSpark | Verificado en CPU: bloque no causal, K/V inyectada, Markov y hidden de capas 3/7/11/15/19 |
+| Texto DSpark | Idéntico al objetivo greedy | Verificado: mismo texto con 16, 24 y 48 tokens |
+| Aceleración DSpark CPU | Superar al objetivo 8B A1B | No: 24 tokens en 13,99 s frente a 9,84 s; aceptación 65,2 % |
+| Embebido semántico MV2 | La consulta elige la conversación correcta | Verificado: gato 0,320 frente a −0,167; caché de 97 tokens intacta |
 | Fallback de atención | KV cuantizada y GPU sin SG32 conservan la ruta anterior | Sin cambios de texto |
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
@@ -973,13 +986,13 @@ Prioridades:
 2. Instantánea del estado LFM2: completada para reintentos del último turno,
    cambio de conversación, cancelación y contexto lleno.
 3. Índice de memoria por hilo, olvido, fusión entre conversaciones y búsqueda
-   MV2 por relevancia: completado; siguiente paso, embeddings neuronales e
-   índice persistente sobre MV2.
+   MV2 semántica: completado; siguiente paso, índice persistente de embeddings.
 4. OpenCL de la UHD 620: completado con perfilado desactivado, decode `sg`,
    prefill MoE agrupado y atención flash por subgrupos. Falta repetir en otras
    GPU/controladores; conservar UHD 620 como referencia.
-5. Generación especulativa: implementada y correcta; falta un draft compatible
-   con aceptación suficiente (el DSpark del 8B usa `dflash`, aún no soportada).
+5. Generación especulativa: implementada y correcta; DSpark ejecuta su forward y
+   reproduce el texto greedy del objetivo. No acelera en CPU; falta probar el
+   draft en OpenCL y medir con el objetivo en GPU.
 6. Empaquetado limpio y pruebas de actualización/desinstalación: completado
    con 0.1.4 → 0.1.5 y comprobación de 102 archivos.
 
@@ -1023,6 +1036,8 @@ Prioridades:
 - [Atención cuantizada SG32 2026-12-12](evidencias/gpu-attention-quant-sg-2026-12-12.json)
 - [Generación especulativa 2026-12-12](evidencias/gpu-speculative-2026-12-12.json)
 - [Reconocimiento dflash/DSpark 2026-12-12](evidencias/dflash-2026-12-12.json)
+- [Forward DSpark 2026-12-13](evidencias/dspark-forward-2026-12-13.json)
+- [Ranking semántico MV2 2026-12-13](evidencias/mv2-rank-2026-12-13.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Hilos y afinidad 2/4/8 2026-12-12](evidencias/cpu-hilos-2-8-2026-12-12.json)
 - [Carga controlada CPU 2026-12-12](evidencias/cpu-carga-10-2026-12-12.json)
@@ -1269,6 +1284,8 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [gpu-attention-quant-sg-2026-12-12.json](evidencias/gpu-attention-quant-sg-2026-12-12.json)
 - [gpu-attention-sg-2026-12-12.json](evidencias/gpu-attention-sg-2026-12-12.json)
 - [dflash-2026-12-12.json](evidencias/dflash-2026-12-12.json)
+- [dspark-forward-2026-12-13.json](evidencias/dspark-forward-2026-12-13.json)
+- [mv2-rank-2026-12-13.json](evidencias/mv2-rank-2026-12-13.json)
 - [gpu-speculative-2026-12-12.json](evidencias/gpu-speculative-2026-12-12.json)
 - [gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json)
 - [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json)
