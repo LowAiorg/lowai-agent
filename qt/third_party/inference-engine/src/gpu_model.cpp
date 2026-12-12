@@ -664,6 +664,10 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
         moe_token_slots_.buffer =
             runtime_.create_empty_buffer(grouped_slots * sizeof(int32_t));
         moe_token_weights_.buffer = scratch(grouped_slots);
+        if (std::getenv("JULIA_OPENCL_MOE_T8_SPLIT") != nullptr) {
+            moe_grouped_gate_.buffer = scratch(grouped_slots * moe_ff);
+            moe_grouped_up_.buffer = scratch(grouped_slots * moe_ff);
+        }
         moe_grouped_act_.buffer = scratch(grouped_slots * moe_ff);
         moe_grouped_partial_.buffer = scratch(grouped_slots * n_embd);
         expert_ids_.buffer =
@@ -3213,8 +3217,14 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                     (layer.down_exps.type == "Q4_K" ||
                      layer.down_exps.type == "Q6_K");
                 const char * t8_env = std::getenv("JULIA_OPENCL_MOE_T8");
+                const char * split_env =
+                    std::getenv("JULIA_OPENCL_MOE_T8_SPLIT");
                 const bool use_t8 = grouped_prefill && t8_env != nullptr &&
                                     t8_env[0] == '1';
+                const bool use_t8_split = grouped_prefill &&
+                                          split_env != nullptr &&
+                                          split_env[0] == '1';
+                const bool build_t8 = use_t8 || use_t8_split;
                 bool grouped_done = false;
                 if (grouped_prefill) {
                     const int64_t topk = layer.expert_used;
@@ -3252,7 +3262,7 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                                 block_experts.push_back(static_cast<int32_t>(expert));
                                 block_offsets.push_back(static_cast<int32_t>(base_slot));
                             }
-                            if (use_t8) {
+                            if (build_t8) {
                                 for (int64_t base_slot = 0;
                                      base_slot < static_cast<int64_t>(token_list.size());
                                      base_slot += 8) {
@@ -3298,7 +3308,7 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                             runtime_.write_buffer(
                                 moe_block_offsets_.buffer, block_offsets.data(),
                                 block_offsets.size() * sizeof(int32_t));
-                            if (use_t8) {
+                            if (build_t8) {
                                 runtime_.write_buffer(
                                     moe_t8_block_experts_.buffer,
                                     t8_block_experts.data(),
@@ -3314,29 +3324,74 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                             runtime_.write_buffer(
                                 moe_token_weights_.buffer, token_weights.data(),
                                 token_weights.size() * sizeof(float));
-                            run(use_t8 ? "moe_grouped_gate_up_act_q4k_t8"
-                                       : "moe_grouped_gate_up_act_q4k",
-                                {static_cast<size_t>(layer.gate_exps.rows * 8),
-                                 use_t8 ? t8_block_experts.size() : num_blocks},
-                                {8, 1},
-                                {KernelArg::buffer_arg(layer.gate_exps.buffer),
-                                 KernelArg::buffer_arg(layer.up_exps.buffer),
-                                 KernelArg::buffer_arg(norm_.buffer),
-                                 KernelArg::buffer_arg(moe_grouped_act_.buffer),
-                                 KernelArg::int_arg(static_cast<int32_t>(
-                                     layer.gate_exps.cols)),
-                                 KernelArg::buffer_arg(moe_route_tokens_.buffer),
-                                 KernelArg::buffer_arg(moe_expert_offsets_.buffer),
-                                 KernelArg::buffer_arg(
-                                     use_t8 ? moe_t8_block_experts_.buffer
-                                            : moe_block_experts_.buffer),
-                                 KernelArg::buffer_arg(
-                                     use_t8 ? moe_t8_block_offsets_.buffer
-                                            : moe_block_offsets_.buffer),
-                                 KernelArg::int_arg(static_cast<int32_t>(gate_block)),
-                                 KernelArg::int_arg(static_cast<int32_t>(up_block)),
-                                 KernelArg::int_arg(static_cast<int32_t>(n_embd)),
-                                 KernelArg::int_arg(spec_.moe_relu ? 1 : 0)});
+                            if (use_t8_split) {
+                                auto projection = [&](void * weights, void * output,
+                                                      int64_t stride) {
+                                    run("moe_grouped_tokens_q4k_t8",
+                                        {static_cast<size_t>(
+                                             layer.gate_exps.rows * 8),
+                                         t8_block_experts.size()},
+                                        {8, 1},
+                                        {KernelArg::buffer_arg(weights),
+                                         KernelArg::buffer_arg(norm_.buffer),
+                                         KernelArg::buffer_arg(output),
+                                         KernelArg::int_arg(static_cast<int32_t>(
+                                             layer.gate_exps.cols)),
+                                         KernelArg::buffer_arg(
+                                             moe_route_tokens_.buffer),
+                                         KernelArg::buffer_arg(
+                                             moe_expert_offsets_.buffer),
+                                         KernelArg::buffer_arg(
+                                             moe_t8_block_experts_.buffer),
+                                         KernelArg::buffer_arg(
+                                             moe_t8_block_offsets_.buffer),
+                                         KernelArg::int_arg(static_cast<int32_t>(
+                                             stride)),
+                                         KernelArg::int_arg(static_cast<int32_t>(
+                                             n_embd))});
+                                };
+                                projection(layer.gate_exps.buffer,
+                                           moe_grouped_gate_.buffer, gate_block);
+                                projection(layer.up_exps.buffer,
+                                           moe_grouped_up_.buffer, up_block);
+                                const size_t activation_count =
+                                    static_cast<size_t>(total) *
+                                    static_cast<size_t>(moe_ff);
+                                run(moe_activation,
+                                    {activation_count},
+                                    {KernelArg::buffer_arg(moe_grouped_gate_.buffer),
+                                     KernelArg::buffer_arg(moe_grouped_up_.buffer),
+                                     KernelArg::buffer_arg(moe_grouped_act_.buffer),
+                                     KernelArg::int_arg(static_cast<int32_t>(
+                                         activation_count))});
+                            } else {
+                                run(use_t8 ? "moe_grouped_gate_up_act_q4k_t8"
+                                           : "moe_grouped_gate_up_act_q4k",
+                                    {static_cast<size_t>(
+                                         layer.gate_exps.rows * 8),
+                                     use_t8 ? t8_block_experts.size() : num_blocks},
+                                    {8, 1},
+                                    {KernelArg::buffer_arg(layer.gate_exps.buffer),
+                                     KernelArg::buffer_arg(layer.up_exps.buffer),
+                                     KernelArg::buffer_arg(norm_.buffer),
+                                     KernelArg::buffer_arg(moe_grouped_act_.buffer),
+                                     KernelArg::int_arg(static_cast<int32_t>(
+                                         layer.gate_exps.cols)),
+                                     KernelArg::buffer_arg(moe_route_tokens_.buffer),
+                                     KernelArg::buffer_arg(moe_expert_offsets_.buffer),
+                                     KernelArg::buffer_arg(
+                                         use_t8 ? moe_t8_block_experts_.buffer
+                                                : moe_block_experts_.buffer),
+                                     KernelArg::buffer_arg(
+                                         use_t8 ? moe_t8_block_offsets_.buffer
+                                                : moe_block_offsets_.buffer),
+                                     KernelArg::int_arg(static_cast<int32_t>(
+                                         gate_block)),
+                                     KernelArg::int_arg(static_cast<int32_t>(
+                                         up_block)),
+                                     KernelArg::int_arg(static_cast<int32_t>(n_embd)),
+                                     KernelArg::int_arg(spec_.moe_relu ? 1 : 0)});
+                            }
                             const std::string grouped_down =
                                 layer.down_exps.type == "Q6_K"
                                     ? "moe_grouped_down_q6k"

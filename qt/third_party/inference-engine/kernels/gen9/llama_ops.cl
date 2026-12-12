@@ -3717,6 +3717,82 @@ __kernel void moe_grouped_gate_up_act_q4k_t8(
     }
 }
 
+// Single projection over eight token slots. The gate and up projections are
+// launched separately so each kernel keeps only eight accumulators; this avoids
+// the register pressure of the fused T8 variant.
+SG8
+__kernel void moe_grouped_tokens_q4k_t8(
+        __global const uchar * weights,
+        __global const float * x,
+        __global float * out,
+        const int cols,
+        __global const int * route_tokens,
+        __global const int * expert_offsets,
+        __global const int * block_experts,
+        __global const int * block_offsets,
+        const int expert_stride,
+        const int x_stride) {
+    const int gid = (int) get_global_id(0);
+    const int row = gid >> 3;
+    const int lane = gid & 7;
+    const int within = lane * 4;
+    const int block = (int) get_global_id(1);
+    const int expert = block_experts[block];
+    const int start = expert_offsets[expert];
+    const int n = expert_offsets[expert + 1] - start;
+    const int base_slot = block_offsets[block];
+    if (base_slot >= n) return;
+    const int count = min(8, n - base_slot);
+    const int rows = (int) get_global_size(0) >> 3;
+    const int blocks = cols >> 8;
+    const __global uchar * base =
+        weights + (size_t) expert * expert_stride + (size_t) row * blocks * 144;
+    const __global float * xs[8];
+    #pragma unroll
+    for (int t = 0; t < 8; ++t) {
+        const int slot = min(base_slot + t, n - 1);
+        xs[t] = x + (size_t) route_tokens[start + slot] * x_stride;
+    }
+    float sums[8];
+    #pragma unroll
+    for (int t = 0; t < 8; ++t) sums[t] = 0.0f;
+    for (int b = 0; b < blocks; ++b) {
+        const __global uchar * blk = base + b * 144;
+        const float d = (float) vload_half(0, (const __global half *) blk);
+        const float dm = (float) vload_half(0, (const __global half *) (blk + 2));
+        #pragma unroll
+        for (int pair = 0; pair < 4; ++pair) {
+            #pragma unroll
+            for (int side = 0; side < 2; ++side) {
+                const int sub = pair * 2 + side;
+                const int offset = b * 256 + pair * 64 + side * 32 + within;
+                const int4 packed = convert_int4(vload4(0, blk + 16 + pair * 32 + within));
+                const int4 value = side ? ((packed >> 4) & 0x0F) : (packed & 0x0F);
+                const int sc = sub < 4 ? (int) (blk[4 + sub] & 0x3F)
+                                       : (int) ((blk[12 + sub - 4] & 0x0F) |
+                                                ((blk[4 + sub - 4] >> 2) & 0x30));
+                const int mn = sub < 4 ? (int) (blk[8 + sub] & 0x3F)
+                                       : (int) ((blk[12 + sub - 4] >> 4) |
+                                                ((blk[8 + sub - 4] >> 2) & 0x30));
+                const float4 wv = d * (float) sc * convert_float4(value) -
+                                  dm * (float) mn;
+                #pragma unroll
+                for (int t = 0; t < 8; ++t) {
+                    const float4 xv =
+                        vload4(0, xs[t] + offset);
+                    sums[t] += dot(wv, xv);
+                }
+            }
+        }
+    }
+    #pragma unroll
+    for (int t = 0; t < 8; ++t) {
+        const float total = sub_group_reduce_add(sums[t]);
+        if (t < count && lane == 0)
+            out[(size_t) (start + base_slot + t) * rows + row] = total;
+    }
+}
+
 SG8
 __kernel void moe_grouped_down_q4k(
         __global const uchar * weights,

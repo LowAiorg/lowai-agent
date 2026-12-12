@@ -64,7 +64,9 @@ tokens. El resto conserva el camino por experto.
 
 La reducción de lanzamientos es del 61 % y el prefill baja alrededor del 22 %.
 Una variante T8 del gate/up agrupado (`JULIA_OPENCL_MOE_T8=1`) quedó en 3,20 s
-frente a 2,93 s de T4; se conserva solo como control opt-in. Evidencia:
+frente a 2,93 s de T4; se conserva solo como control opt-in. Separar gate y up
+en dos kernel T8 (`JULIA_OPENCL_MOE_T8_SPLIT=1`) dio 3,60 s, también peor. La
+ruta T4 fusionada sigue siendo la predeterminada. Evidencia:
 [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json).
 
 ## Atención flash de contexto largo

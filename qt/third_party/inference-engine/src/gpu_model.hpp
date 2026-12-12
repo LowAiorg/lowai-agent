@@ -395,6 +395,8 @@ private:
     Tensor moe_t8_block_offsets_;
     Tensor moe_token_slots_;
     Tensor moe_token_weights_;
+    Tensor moe_grouped_gate_;
+    Tensor moe_grouped_up_;
     Tensor moe_grouped_act_;
     Tensor moe_grouped_partial_;
     // Compact per-layer routing table: all expert token lists in one buffer so

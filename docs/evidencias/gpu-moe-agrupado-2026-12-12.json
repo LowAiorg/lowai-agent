@@ -16,12 +16,12 @@
  },
  "binaries": {
   "per_expert": "73c5a477e628fa87dce9279ea09f70022e38b2cb295d7e823b7904f599466710",
-  "grouped": "4743d7bd3b9decaf68b84383dcfe9843cbd5d4ec37b75502fece2ded762d9ad0"
+  "grouped": "c1a36a2a0d40ff085085bcfcd547c5e3d162f41c9a168067fd588ddcd7fa843b"
  },
  "source_sha256": {
-  "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl": "d450093eb8b121ac75547316d15116141e913162ba1675133d454e7c4a5e4c7d",
-  "qt/third_party/inference-engine/src/gpu_model.cpp": "b6df673e29db79f0fd46f7b5304027e34d613ca082f817368e764b03f0608600",
-  "qt/third_party/inference-engine/src/gpu_model.hpp": "b6f2608bca9b514fee94295af83aa50732b81616a34fef4b267c17dabb34ad82"
+  "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl": "d3a9aa2a5f00e97f4fcd2673ed50acee053f293566a118bbc296aa066391dcd6",
+  "qt/third_party/inference-engine/src/gpu_model.cpp": "dce379461e1aab1e013edac81cb633ad8bf86de3be6b67f516559c662a122374",
+  "qt/third_party/inference-engine/src/gpu_model.hpp": "0a43168ee9937119865c23762cabf71fd5e1d1fb20e98458dfe7a6a2968bbf1c"
  },
  "configuration": {
   "context": 512,
@@ -174,5 +174,11 @@
   "t4_prefill_median": 2.93,
   "t8_prefill_median": 3.2,
   "note": "JULIA_OPENCL_MOE_T8=1; no se activa por defecto"
+ },
+ "t8_split": {
+  "status": "opt-in y más lento",
+  "t4_prefill_median": 2.72,
+  "t8_split_prefill_median": 3.6,
+  "note": "JULIA_OPENCL_MOE_T8_SPLIT=1; no se activa por defecto"
  }
 }
