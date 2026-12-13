@@ -111,6 +111,13 @@ QJsonObject describeOutput(const julia_ih::GenerationOutput &output,
             event.insert("draft_proposed", qint64(output.draftProposed));
             event.insert("draft_accepted", qint64(output.draftAccepted));
         }
+        if (output.cachePointBytes > 0) {
+            event.insert("cache_point_bytes", qint64(output.cachePointBytes));
+            event.insert("cache_point_total_bytes",
+                         qint64(output.cachePointTotalBytes));
+            event.insert("cache_point_count", qint64(output.cachePointCount));
+            event.insert("cache_point_seconds", output.cachePointSeconds);
+        }
         if (!id.isEmpty()) event.insert("id", id);
         return event;
     }

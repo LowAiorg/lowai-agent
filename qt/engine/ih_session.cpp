@@ -660,6 +660,10 @@ struct Session::Impl {
     };
     std::deque<CachePoint> cachePoints;
     size_t cachePointBytes = 0;
+    int64_t lastCachePointBytes = 0;
+    int64_t lastCachePointTotalBytes = 0;
+    int64_t lastCachePointCount = 0;
+    double lastCachePointSeconds = 0.0;
     std::vector<std::string> plannerVocabulary;
     JsonGrammarFilter::MaskCache plannerMasks;
     std::vector<int32_t> stopIds;
@@ -697,6 +701,10 @@ struct Session::Impl {
         resetState();
         cachePoints.clear();
         cachePointBytes = 0;
+        lastCachePointBytes = 0;
+        lastCachePointTotalBytes = 0;
+        lastCachePointCount = 0;
+        lastCachePointSeconds = 0.0;
     }
 
     std::vector<uint8_t> snapshotState() const {
@@ -863,15 +871,28 @@ struct Session::Impl {
 
     void captureCachePoint(const std::vector<int32_t> &tokens,
                            const std::string &conversation) {
+        lastCachePointBytes = 0;
+        lastCachePointTotalBytes = int64_t(cachePointBytes);
+        lastCachePointCount = int64_t(cachePoints.size());
+        lastCachePointSeconds = 0.0;
         if (!snapshotCapable() || (!cpu && !gpu)) return;
+        const auto started = std::chrono::steady_clock::now();
         try {
             std::vector<uint8_t> state =
                 cpu ? cpu->snapshot_state() : gpu->export_session_state();
             const size_t cost = state.size() + tokens.size() * sizeof(int32_t) +
                                 conversation.size();
+            lastCachePointSeconds =
+                std::chrono::duration<double>(std::chrono::steady_clock::now() -
+                                              started)
+                    .count();
+            lastCachePointBytes = int64_t(cost);
             if (state.empty() || cost > kMaxCachePointBytes) {
                 cachePoints.clear();
                 cachePointBytes = 0;
+                lastCachePointBytes = 0;
+                lastCachePointTotalBytes = 0;
+                lastCachePointCount = 0;
                 return;
             }
             while (!cachePoints.empty() &&
@@ -884,9 +905,14 @@ struct Session::Impl {
             }
             cachePointBytes += cost;
             cachePoints.push_back({tokens, std::move(state), conversation});
+            lastCachePointTotalBytes = int64_t(cachePointBytes);
+            lastCachePointCount = int64_t(cachePoints.size());
         } catch (...) {
             cachePoints.clear();
             cachePointBytes = 0;
+            lastCachePointBytes = 0;
+            lastCachePointTotalBytes = 0;
+            lastCachePointCount = 0;
         }
     }
 
@@ -1078,6 +1104,10 @@ struct Session::Impl {
             }
             cached = ids;
             captureCachePoint(cached, conversation);
+            output->cachePointBytes = lastCachePointBytes;
+            output->cachePointTotalBytes = lastCachePointTotalBytes;
+            output->cachePointCount = lastCachePointCount;
+            output->cachePointSeconds = lastCachePointSeconds;
             const auto finished = std::chrono::steady_clock::now();
             output->ok = true;
             output->cachedTokens = int64_t(ids.size());
@@ -1235,6 +1265,10 @@ struct Session::Impl {
                 cached = ids;
                 cached.insert(cached.end(), advanced.begin(), advanced.end());
                 captureCachePoint(cached, conversation);
+                output->cachePointBytes = lastCachePointBytes;
+                output->cachePointTotalBytes = lastCachePointTotalBytes;
+                output->cachePointCount = lastCachePointCount;
+                output->cachePointSeconds = lastCachePointSeconds;
             } else {
                 resetState();
             }

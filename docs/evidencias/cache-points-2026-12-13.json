@@ -1,0 +1,141 @@
+{
+  "kind": "cache_point_cost",
+  "created_at": "2026-12-13",
+  "engine": ".build/qt-sdd/engine/julia-inference-engine",
+  "model": "LFM2.5-230M-Q4_K_M.gguf",
+  "configuration": {
+    "context": 512,
+    "max_tokens": 16,
+    "turns": 12,
+    "temperature": 0.0
+  },
+  "cpu": {
+    "capture_median": 0.009535,
+    "capture_max": 0.018674,
+    "bytes_last": 12651884,
+    "total_bytes_last": 50606648,
+    "count_last": 4,
+    "samples": [
+      {
+        "turn": 1,
+        "bytes": 12650256,
+        "total_bytes": 12650256,
+        "count": 1,
+        "seconds": 0.01867375,
+        "prefill_seconds": 0.5607842829995207,
+        "cached_tokens": 0
+      },
+      {
+        "turn": 2,
+        "bytes": 12650404,
+        "total_bytes": 25300660,
+        "count": 2,
+        "seconds": 0.013321559,
+        "prefill_seconds": 0.15741995500138728,
+        "cached_tokens": 97
+      },
+      {
+        "turn": 3,
+        "bytes": 12650552,
+        "total_bytes": 37951212,
+        "count": 3,
+        "seconds": 0.011329093,
+        "prefill_seconds": 0.18964403599966317,
+        "cached_tokens": 134
+      },
+      {
+        "turn": 4,
+        "bytes": 12650700,
+        "total_bytes": 50601912,
+        "count": 4,
+        "seconds": 0.009753824,
+        "prefill_seconds": 0.288632397998299,
+        "cached_tokens": 171
+      },
+      {
+        "turn": 5,
+        "bytes": 12650848,
+        "total_bytes": 50602504,
+        "count": 4,
+        "seconds": 0.011963784,
+        "prefill_seconds": 0.25422017100228905,
+        "cached_tokens": 208
+      },
+      {
+        "turn": 6,
+        "bytes": 12650996,
+        "total_bytes": 50603096,
+        "count": 4,
+        "seconds": 0.009489595,
+        "prefill_seconds": 0.2546932079931139,
+        "cached_tokens": 245
+      },
+      {
+        "turn": 7,
+        "bytes": 12651144,
+        "total_bytes": 50603688,
+        "count": 4,
+        "seconds": 0.008899957,
+        "prefill_seconds": 0.2696812020003563,
+        "cached_tokens": 282
+      },
+      {
+        "turn": 8,
+        "bytes": 12651292,
+        "total_bytes": 50604280,
+        "count": 4,
+        "seconds": 0.008713208,
+        "prefill_seconds": 0.19060661099521886,
+        "cached_tokens": 319
+      },
+      {
+        "turn": 9,
+        "bytes": 12651440,
+        "total_bytes": 50604872,
+        "count": 4,
+        "seconds": 0.009581316,
+        "prefill_seconds": 0.1972156029951293,
+        "cached_tokens": 356
+      },
+      {
+        "turn": 10,
+        "bytes": 12651588,
+        "total_bytes": 50605464,
+        "count": 4,
+        "seconds": 0.008850658,
+        "prefill_seconds": 0.2983842969988473,
+        "cached_tokens": 393
+      },
+      {
+        "turn": 11,
+        "bytes": 12651736,
+        "total_bytes": 50606056,
+        "count": 4,
+        "seconds": 0.008383045,
+        "prefill_seconds": 0.2095380790051422,
+        "cached_tokens": 430
+      },
+      {
+        "turn": 12,
+        "bytes": 12651884,
+        "total_bytes": 50606648,
+        "count": 4,
+        "seconds": 0.007958864,
+        "prefill_seconds": 0.21634797099977732,
+        "cached_tokens": 467
+      }
+    ]
+  },
+  "opencl_gen9": {
+    "capture_median": 0.008736,
+    "capture_max": 0.013111,
+    "bytes_last": 12650484,
+    "total_bytes_last": 50601048,
+    "count_last": 4
+  },
+  "bounds": {
+    "max_points": 4,
+    "max_total_bytes": 201326592
+  },
+  "conclusion": "Snapshots cost 8-19 ms each and the four points hold about 50.6 MB at context 512, well below the 192 MiB cap. The cost stays flat per turn because each point grows with the KV length while the oldest one is evicted. Capturing points is not the dominant cost of a turn."
+}

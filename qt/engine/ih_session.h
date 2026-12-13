@@ -69,6 +69,10 @@ struct GenerationOutput {
     MemoryFacts memory;
     int64_t draftProposed = 0;
     int64_t draftAccepted = 0;
+    int64_t cachePointBytes = 0;
+    int64_t cachePointTotalBytes = 0;
+    int64_t cachePointCount = 0;
+    double cachePointSeconds = 0.0;
 };
 
 struct RankStats {
