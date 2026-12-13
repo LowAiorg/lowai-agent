@@ -7692,3 +7692,71 @@ __kernel void greedy_winner(__global const float * logits,
     }
     token[0] = best;
 }
+
+// Copy a contiguous float range between two buffers. Used by the DFlash KV
+// injection, where the freshly projected K/V rows are appended to a context
+// cache that lives at an arbitrary position.
+__kernel void copy_offset_f32(__global const float * src,
+                              __global float * dst,
+                              const int src_offset,
+                              const int dst_offset,
+                              const int n) {
+    const int i = (int) get_global_id(0);
+    if (i < n) dst[dst_offset + i] = src[src_offset + i];
+}
+
+// Non-causal grouped-query attention for the DFlash block. Each work-item
+// handles one token/head and attends over the injected context followed by the
+// whole current block, so mask positions can see each other.
+__kernel void dspark_attention_f32(
+        __global const float * q,      // [block, heads, head_dim]
+        __global const float * k_ctx,  // [ctx, kv_heads, head_dim]
+        __global const float * v_ctx,  // [ctx, kv_heads, head_dim]
+        __global const float * k_blk,  // [block, kv_heads, head_dim]
+        __global const float * v_blk,  // [block, kv_heads, head_dim]
+        __global float * out,          // [block, heads, head_dim]
+        const int ctx_len,
+        const int blk_len,
+        const int n_heads,
+        const int n_kv,
+        const int head_dim,
+        const float scale) {
+    const int token = (int) get_global_id(0);
+    const int head = (int) get_global_id(1);
+    if (token >= blk_len || head >= n_heads || head_dim > 128) return;
+    const int group = n_heads / n_kv;
+    const int kv_head = head / group;
+    const __global float * qv = q + ((size_t) token * n_heads + head) * head_dim;
+    float acc[128];
+    for (int d = 0; d < head_dim; ++d) acc[d] = 0.0f;
+    float max_score = -INFINITY;
+    float sum = 0.0f;
+    const int total = ctx_len + blk_len;
+    for (int position = 0; position < total; ++position) {
+        const __global float * kv;
+        const __global float * vv;
+        if (position < ctx_len) {
+            kv = k_ctx + ((size_t) position * n_kv + kv_head) * head_dim;
+            vv = v_ctx + ((size_t) position * n_kv + kv_head) * head_dim;
+        } else {
+            const int t = position - ctx_len;
+            kv = k_blk + ((size_t) t * n_kv + kv_head) * head_dim;
+            vv = v_blk + ((size_t) t * n_kv + kv_head) * head_dim;
+        }
+        float dot = 0.0f;
+        for (int d = 0; d < head_dim; ++d) dot += qv[d] * kv[d];
+        const float score = dot * scale;
+        if (score > max_score) {
+            const float factor = exp(max_score - score);
+            sum *= factor;
+            for (int d = 0; d < head_dim; ++d) acc[d] *= factor;
+            max_score = score;
+        }
+        const float weight = exp(score - max_score);
+        sum += weight;
+        for (int d = 0; d < head_dim; ++d) acc[d] += weight * vv[d];
+    }
+    __global float * ov = out + ((size_t) token * n_heads + head) * head_dim;
+    const float inverse = sum > 0.0f ? 1.0f / sum : 0.0f;
+    for (int d = 0; d < head_dim; ++d) ov[d] = acc[d] * inverse;
+}

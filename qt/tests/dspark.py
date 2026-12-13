@@ -17,7 +17,8 @@ import time
 PROMPT = "Escribe los numeros del 1 al 10 separados por comas:"
 
 
-def run(engine, model, draft, backend, max_tokens, draft_tokens):
+def run(engine, model, draft, backend, max_tokens, draft_tokens,
+        draft_backend=None):
     with tempfile.TemporaryDirectory(prefix="julia-dspark-") as home:
         env = dict(os.environ, JULIA_HOME=home, JULIA_CPP_MODEL=model,
                    JULIA_CPP_CONTEXT="512", JULIA_CPP_MAX_TOKENS=str(max_tokens),
@@ -26,6 +27,8 @@ def run(engine, model, draft, backend, max_tokens, draft_tokens):
         if draft:
             env["JULIA_SPECULATIVE_MODEL"] = draft
             env["JULIA_SPECULATIVE_TOKENS"] = str(draft_tokens)
+            if draft_backend:
+                env["JULIA_DSPARK_BACKEND"] = draft_backend
         process = subprocess.Popen(
             [engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             text=True, bufsize=1)
@@ -56,6 +59,10 @@ def run(engine, model, draft, backend, max_tokens, draft_tokens):
                             generation_seconds=event["generation_seconds"],
                             proposed=event.get("draft_proposed", 0),
                             accepted=event.get("draft_accepted", 0),
+                            draft_seconds=event.get("dspark_draft_seconds", 0.0),
+                            verify_seconds=event.get("dspark_verify_seconds", 0.0),
+                            inject_seconds=event.get("dspark_inject_seconds", 0.0),
+                            replay_seconds=event.get("dspark_replay_seconds", 0.0),
                             text=event["text"], ready=ready)
         raise RuntimeError("Motor terminado sin respuesta")
 
@@ -68,6 +75,7 @@ if __name__ == "__main__":
     parser.add_argument("--backend", choices=("cpu", "opencl_gen9"), default="cpu")
     parser.add_argument("--max-tokens", type=int, default=24)
     parser.add_argument("--draft-tokens", type=int, default=4)
+    parser.add_argument("--draft-backend", choices=("cpu", "opencl"), default="cpu")
     args = parser.parse_args()
     target = args.target or os.environ.get("JULIA_TEST_DSPARK_TARGET")
     draft = args.draft or os.environ.get("JULIA_TEST_DSPARK_DRAFT")
@@ -80,8 +88,12 @@ if __name__ == "__main__":
                      None, args.backend, args.max_tokens, args.draft_tokens)
         speculative = run(str(Path(args.engine).resolve()),
                           str(Path(target).resolve()), str(Path(draft).resolve()),
-                          args.backend, args.max_tokens, args.draft_tokens)
+                          args.backend, args.max_tokens, args.draft_tokens,
+                          args.draft_backend)
     except RuntimeError as failure:
+        if args.draft_backend == "opencl" and "OpenCL" in str(failure):
+            print(f"DSpark OpenCL: se omite, {failure}")
+            sys.exit(0)
         print(f"DSpark: {failure}", file=sys.stderr)
         sys.exit(1)
     if normal["text"] != speculative["text"]:
@@ -94,10 +106,15 @@ if __name__ == "__main__":
         sys.exit(1)
     print(json.dumps(dict(
         status="ok", backend=args.backend, target=Path(target).name,
-        draft=Path(draft).name, target_family=speculative["ready"].get(
-            "model_family"),
+        draft=Path(draft).name, draft_backend=speculative["ready"].get(
+            "draft_backend"),
+        target_family=speculative["ready"].get("model_family"),
         text=speculative["text"], proposed=speculative["proposed"],
         accepted=speculative["accepted"],
         acceptance=round(speculative["accepted"] / speculative["proposed"], 4),
+        draft_seconds=round(speculative["draft_seconds"], 3),
+        verify_seconds=round(speculative["verify_seconds"], 3),
+        inject_seconds=round(speculative["inject_seconds"], 3),
+        replay_seconds=round(speculative["replay_seconds"], 3),
         normal_seconds=normal["wall_seconds"],
         speculative_seconds=speculative["wall_seconds"]), ensure_ascii=False))

@@ -1,0 +1,61 @@
+{
+  "kind": "dspark_opencl_draft",
+  "created_at": "2026-12-13",
+  "engine": ".build/qt-sdd/engine/julia-inference-engine",
+  "target": "LFM2.5-8B-A1B-Q4_K_M.gguf",
+  "draft": "LFM2.5-8B-A1B-DSpark-Q4_K_M.gguf",
+  "opt_in": "JULIA_DSPARK_BACKEND=opencl",
+  "default": "cpu",
+  "implementation": [
+    "DSparkGpu runs the 5-layer draft on OpenCL with quantized Q4_K/Q6_K weights kept on the device.",
+    "fc fusion, enc/output norms, Q/K norm, NeoX RoPE and a non-causal context+block attention kernel.",
+    "KV injection appends projected context rows through a copy-offset kernel.",
+    "Target token embeddings and tied lm head are uploaded from the target GGUF.",
+    "Markov w1 stays as a host row table; w2, base logits and argmax run through the GPU/CPU handoff.",
+    "DSparkBackend interface lets SpeculativeSession choose CPU or OpenCL without changing verification."
+  ],
+  "results": [
+    {
+      "target_backend": "cpu",
+      "draft_backend": "cpu",
+      "max_tokens": 16,
+      "normal_seconds": 9.381,
+      "speculative_seconds": 11.031,
+      "draft_seconds": 0.464,
+      "verify_seconds": 1.817,
+      "acceptance": 1.0
+    },
+    {
+      "target_backend": "opencl_gen9",
+      "draft_backend": "opencl_gen9",
+      "max_tokens": 16,
+      "normal_seconds": 5.392,
+      "speculative_seconds": 7.56,
+      "draft_seconds": 1.349,
+      "verify_seconds": 1.313,
+      "acceptance": 1.0
+    },
+    {
+      "target_backend": "opencl_gen9",
+      "draft_backend": "cpu",
+      "max_tokens": 16,
+      "normal_seconds": 5.308,
+      "speculative_seconds": 6.493,
+      "draft_seconds": 0.652,
+      "verify_seconds": 1.644,
+      "replay_seconds": 0.132,
+      "acceptance": 0.7692
+    }
+  ],
+  "checks": {
+    "text_equal_to_target": true,
+    "draft_backend_reported": "opencl_gen9",
+    "acceptance_matches_cpu_draft": true
+  },
+  "conclusion": "The DSpark draft now runs on OpenCL and produces the same greedy text and acceptance as the CPU draft. On the UHD 620 it is slower than the CPU draft: 16 tokens take 7.56 s with the GPU draft versus 6.49 s with the CPU draft, and the plain target takes 5.39 s. The default stays CPU; OpenCL is opt-in for other devices or future kernels.",
+  "pending": [
+    "Matrix-matrix kernels for the block instead of per-row GEMV.",
+    "Measure a discrete GPU where the 5-layer draft can amortize better.",
+    "Avoid the Markov host round-trip by doing bias, argmax and the next-token gather on the device."
+  ]
+}

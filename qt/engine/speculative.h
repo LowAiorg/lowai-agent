@@ -34,6 +34,7 @@ public:
     const std::string &family() const;
     const std::string &chatTemplate() const;
     const std::string &draftModel() const;
+    const std::string &draftBackend() const;
     int64_t context() const;
     int64_t draftTokens() const;
     bool opencl() const;

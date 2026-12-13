@@ -57,6 +57,7 @@ add_library(ihengine_core STATIC
   src/opencl_ops.cpp
   src/gpu_model.cpp
   src/dspark.cpp
+  src/dspark_gpu.cpp
   src/hybrid_model.cpp
   src/opencl_timeline.cpp
   src/scheduler/device_registry.cpp

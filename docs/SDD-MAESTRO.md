@@ -323,7 +323,11 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
    en CPU: el objetivo A1B decodifica barato y el draft en CPU más la verificación
    cuestan más que los tokens ahorrados. Con el objetivo en OpenCL el texto sigue
    siendo idéntico y la brecha se reduce, pero el draft en CPU mantiene la
-   generación por debajo del objetivo. Queda ejecutar el draft en OpenCL.
+   generación por debajo del objetivo. El draft también puede ejecutarse en
+   OpenCL con `JULIA_DSPARK_BACKEND=opencl`: reproduce el mismo texto y la misma
+   aceptación, pero en la UHD 620 es más lento que el draft en CPU (16 tokens:
+   7,56 s frente a 6,49 s; objetivo solo 5,39 s). El valor predeterminado sigue
+   siendo CPU.
 
 ### 5.5 Observabilidad
 
@@ -964,6 +968,7 @@ en otra GPU. Evidencia:
 | Texto DSpark | Idéntico al objetivo greedy | Verificado: mismo texto con 16, 24 y 48 tokens |
 | Aceleración DSpark CPU | Superar al objetivo 8B A1B | No: 24 tokens en 13,99 s frente a 9,84 s; aceptación 65,2 % |
 | DSpark con objetivo OpenCL | Mismo texto y menos brecha | Verificado: texto idéntico; 48 tokens 15,96 s frente a 8,68 s |
+| Draft DSpark en OpenCL | Mismo texto y aceptación que CPU | Verificado: 16 tokens, aceptación 100 %; 7,56 s frente a 6,49 s con draft CPU; opt-in |
 | Embebido semántico MV2 | La consulta elige la conversación correcta | Verificado: gato 0,320 frente a −0,167; caché de 97 tokens intacta |
 | Índice de embeddings MV2 | Reutilizar vectores entre procesos y podar conversaciones | Verificado: 5 aciertos, 0 recálculos, 0,56 s → 0,0001 s; 2 vectores podados y 1 recalculado |
 | Modelo de embeddings dedicado | Independiente del modelo de chat | Verificado: Qwen 0.5B de chat + LFM2 230M de embeddings; `ready` lo declara y la caché del chat queda intacta |
@@ -1024,8 +1029,9 @@ Prioridades:
    modelos densos en CPU y usa OpenCL para LFM2/MoE. Falta repetir en otras
    GPU/controladores; conservar UHD 620 como referencia.
 5. Generación especulativa: implementada y correcta; DSpark ejecuta su forward y
-   reproduce el texto greedy del objetivo con objetivo CPU u OpenCL. No acelera
-   en ninguna de las dos configuraciones; falta ejecutar el draft en OpenCL.
+   reproduce el texto greedy del objetivo con objetivo CPU u OpenCL y con draft
+   CPU u OpenCL. Ninguna configuración acelera en la UHD 620; el draft OpenCL es
+   opt-in y queda pendiente optimizar sus matmuls o probar una GPU discreta.
 6. Empaquetado limpio y pruebas de actualización/desinstalación: completado
    con 0.1.4 → 0.1.5 y comprobación de 102 archivos.
 
@@ -1070,6 +1076,7 @@ Prioridades:
 - [Generación especulativa 2026-12-12](evidencias/gpu-speculative-2026-12-12.json)
 - [Reconocimiento dflash/DSpark 2026-12-12](evidencias/dflash-2026-12-12.json)
 - [Forward DSpark 2026-12-13](evidencias/dspark-forward-2026-12-13.json)
+- [Draft DSpark en OpenCL 2026-12-13](evidencias/dspark-opencl-2026-12-13.json)
 - [Ranking semántico MV2 2026-12-13](evidencias/mv2-rank-2026-12-13.json)
 - [Índice persistente de embeddings MV2 2026-12-13](evidencias/mv2-embedding-cache-2026-12-13.json)
 - [Modelo de embeddings dedicado 2026-12-13](evidencias/mv2-dedicated-embedding-2026-12-13.json)
@@ -1324,6 +1331,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [gpu-attention-sg-2026-12-12.json](evidencias/gpu-attention-sg-2026-12-12.json)
 - [dflash-2026-12-12.json](evidencias/dflash-2026-12-12.json)
 - [dspark-forward-2026-12-13.json](evidencias/dspark-forward-2026-12-13.json)
+- [dspark-opencl-2026-12-13.json](evidencias/dspark-opencl-2026-12-13.json)
 - [mv2-rank-2026-12-13.json](evidencias/mv2-rank-2026-12-13.json)
 - [mv2-embedding-cache-2026-12-13.json](evidencias/mv2-embedding-cache-2026-12-13.json)
 - [mv2-dedicated-embedding-2026-12-13.json](evidencias/mv2-dedicated-embedding-2026-12-13.json)

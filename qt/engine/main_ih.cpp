@@ -111,6 +111,12 @@ QJsonObject describeOutput(const julia_ih::GenerationOutput &output,
             event.insert("draft_proposed", qint64(output.draftProposed));
             event.insert("draft_accepted", qint64(output.draftAccepted));
         }
+        if (output.dsparkDraftSeconds > 0.0) {
+            event.insert("dspark_draft_seconds", output.dsparkDraftSeconds);
+            event.insert("dspark_verify_seconds", output.dsparkVerifySeconds);
+            event.insert("dspark_inject_seconds", output.dsparkInjectSeconds);
+            event.insert("dspark_replay_seconds", output.dsparkReplaySeconds);
+        }
         if (output.cachePointBytes > 0) {
             event.insert("cache_point_bytes", qint64(output.cachePointBytes));
             event.insert("cache_point_total_bytes",
@@ -378,6 +384,7 @@ int main() {
     if (speculative) {
         ready.insert("speculative", true);
         ready.insert("draft_model", fromUtf8(speculative->draftModel()));
+        ready.insert("draft_backend", fromUtf8(speculative->draftBackend()));
         ready.insert("draft_tokens", int(speculative->draftTokens()));
     }
     if (session && opencl) {

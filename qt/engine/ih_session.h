@@ -73,6 +73,10 @@ struct GenerationOutput {
     int64_t cachePointTotalBytes = 0;
     int64_t cachePointCount = 0;
     double cachePointSeconds = 0.0;
+    double dsparkDraftSeconds = 0.0;
+    double dsparkVerifySeconds = 0.0;
+    double dsparkInjectSeconds = 0.0;
+    double dsparkReplaySeconds = 0.0;
 };
 
 struct RankStats {

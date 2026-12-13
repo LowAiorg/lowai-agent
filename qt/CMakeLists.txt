@@ -104,6 +104,10 @@ if(BUILD_TESTING)
         add_test(NAME inference-engine-dspark COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/dspark.py"
             $<TARGET_FILE:julia-inference-engine>)
+        add_test(NAME inference-engine-dspark-opencl COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/dspark.py"
+            $<TARGET_FILE:julia-inference-engine> --backend opencl_gen9
+            --draft-backend opencl --max-tokens 16)
         add_test(NAME inference-engine-backend-auto COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/backend_auto.py"
             $<TARGET_FILE:julia-inference-engine>)

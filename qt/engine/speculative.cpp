@@ -51,7 +51,7 @@ struct Model {
     ih::LlamaWeights weights;
     std::unique_ptr<ih::LlamaCpu> cpu;
     std::unique_ptr<ih::OpenCLModel> gpu;
-    std::unique_ptr<ih::DSparkDraft> dspark;
+    std::unique_ptr<ih::DSparkBackend> dspark;
 };
 
 void resetModel(Model &model) {
@@ -218,6 +218,7 @@ struct SpeculativeSession::Impl {
     std::string backend;
     std::string device;
     std::string templateName;
+    std::string draftBackendName = "cpu";
     std::string error;
     std::vector<int32_t> stopIds;
     int64_t context = 0;
@@ -275,17 +276,40 @@ struct SpeculativeSession::Impl {
                 error = "DSpark requiere un objetivo CPU u OpenCL cargado.";
                 return false;
             }
-            try {
-                if (target.weights.layers.empty()) {
-                    target.weights = ih::load_llama_weights(*target.gguf, target.spec,
-                                                            true);
+            if (target.weights.layers.empty()) {
+                target.weights = ih::load_llama_weights(*target.gguf, target.spec,
+                                                        true);
+            }
+            std::string preference = "cpu";
+            if (const char * value = std::getenv("JULIA_DSPARK_BACKEND")) {
+                preference = value;
+            }
+            if (preference != "cpu") {
+                try {
+                    draft.dspark = std::make_unique<ih::DSparkGpu>(
+                        *draft.gguf, draft.spec, *target.gguf, target.spec,
+                        target.weights, context, std::nullopt);
+                    draftBackendName = "opencl_gen9";
+                } catch (const std::exception &failure) {
+                    if (preference == "opencl" ||
+                        preference == "opencl_gen9") {
+                        error = std::string("No se pudo preparar el draft DSpark "
+                                            "en OpenCL: ") +
+                                failure.what();
+                        return false;
+                    }
                 }
-                draft.dspark = std::make_unique<ih::DSparkDraft>(
-                    *draft.gguf, draft.spec, target.weights, context);
-            } catch (const std::exception &failure) {
-                error = std::string("No se pudo preparar el draft DSpark: ") +
-                        failure.what();
-                return false;
+            }
+            if (!draft.dspark) {
+                try {
+                    draft.dspark = std::make_unique<ih::DSparkDraft>(
+                        *draft.gguf, draft.spec, target.weights, context);
+                    draftBackendName = "cpu";
+                } catch (const std::exception &failure) {
+                    error = std::string("No se pudo preparar el draft DSpark: ") +
+                            failure.what();
+                    return false;
+                }
             }
         }
         templateName = target.chat.name();
@@ -391,6 +415,15 @@ struct SpeculativeSession::Impl {
         bool stopped = false;
         int64_t proposed = 0;
         int64_t accepted_draft = 0;
+        double draft_seconds = 0.0;
+        double verify_seconds = 0.0;
+        double inject_seconds = 0.0;
+        double replay_seconds = 0.0;
+        auto elapsed = [](const auto &start) {
+            return std::chrono::duration<double>(
+                       std::chrono::steady_clock::now() - start)
+                .count();
+        };
 
         auto emit = [&](int32_t token) {
             if (std::find(stopIds.begin(), stopIds.end(), token) != stopIds.end()) {
@@ -413,9 +446,13 @@ struct SpeculativeSession::Impl {
                 }
                 if (emitted_count >= maxNew) break;
                 std::vector<float> hidden;
+                const auto verify_started = std::chrono::steady_clock::now();
                 logits = forward_capture({anchor}, target_pos,
                                          ih::LogitRows::last, &hidden);
+                verify_seconds += elapsed(verify_started);
+                const auto inject_started = std::chrono::steady_clock::now();
                 inject_captured(hidden, 1);
+                inject_seconds += elapsed(inject_started);
                 ++target_pos;
                 anchor = argmax(logits);
                 anchor_emitted = false;
@@ -425,7 +462,9 @@ struct SpeculativeSession::Impl {
                 std::max<int64_t>(1, std::min<int64_t>({draftTokens,
                                                         remaining - 2,
                                                         draft_engine.blockSize()}));
+            const auto draft_started = std::chrono::steady_clock::now();
             const auto proposals = draft_engine.draft(anchor, block);
+            draft_seconds += elapsed(draft_started);
             if (proposals.empty()) break;
             const int64_t count = int64_t(proposals.size());
             if (target_pos + 1 + count > context) break;
@@ -435,10 +474,12 @@ struct SpeculativeSession::Impl {
             verify.push_back(anchor);
             verify.insert(verify.end(), proposals.begin(), proposals.end());
 
+            const auto verify_started = std::chrono::steady_clock::now();
             const auto snapshot = snapshotModel(target);
             std::vector<float> verify_hidden;
             const auto verify_logits = forward_capture(
                 verify, target_pos, ih::LogitRows::all, &verify_hidden);
+            verify_seconds += elapsed(verify_started);
             if (int64_t(verify_logits.size()) != (count + 1) * vocab) {
                 throw std::runtime_error("DSpark verification returned the wrong logits");
             }
@@ -458,7 +499,9 @@ struct SpeculativeSession::Impl {
             accepted_draft += accepted;
 
             if (accepted == count) {
+                const auto inject_started = std::chrono::steady_clock::now();
                 inject_captured(verify_hidden, count + 1);
+                inject_seconds += elapsed(inject_started);
                 target_pos += count + 1;
                 if (!anchor_emitted) {
                     if (!emit(anchor)) break;
@@ -480,6 +523,7 @@ struct SpeculativeSession::Impl {
                 continue;
             }
 
+            const auto replay_started = std::chrono::steady_clock::now();
             restoreModel(target, snapshot);
             std::vector<int32_t> replay;
             replay.reserve(static_cast<size_t>(accepted + 2));
@@ -491,6 +535,7 @@ struct SpeculativeSession::Impl {
                                      &replay_hidden);
             inject_captured(replay_hidden, static_cast<int64_t>(replay.size()));
             target_pos += int64_t(replay.size());
+            replay_seconds += elapsed(replay_started);
             if (!anchor_emitted) {
                 if (!emit(anchor)) break;
                 anchor_emitted = true;
@@ -521,6 +566,10 @@ struct SpeculativeSession::Impl {
         output->finishReason = stopped ? "stop" : "length";
         output->draftProposed = proposed;
         output->draftAccepted = accepted_draft;
+        output->dsparkDraftSeconds = draft_seconds;
+        output->dsparkVerifySeconds = verify_seconds;
+        output->dsparkInjectSeconds = inject_seconds;
+        output->dsparkReplaySeconds = replay_seconds;
         return true;
     }
 
@@ -719,6 +768,9 @@ const std::string &SpeculativeSession::chatTemplate() const {
 }
 const std::string &SpeculativeSession::draftModel() const {
     return impl_->draftPath;
+}
+const std::string &SpeculativeSession::draftBackend() const {
+    return impl_->draftBackendName;
 }
 int64_t SpeculativeSession::context() const { return impl_->context; }
 int64_t SpeculativeSession::draftTokens() const { return impl_->draftTokens; }
