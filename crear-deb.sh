@@ -3,6 +3,9 @@
 set -euo pipefail
 project_dir="$(cd "$(dirname "$0")" && pwd)"
 repo_dir="$project_dir"
+if ! command -v cargo >/dev/null 2>&1 && [[ -x "$HOME/.cargo/bin/cargo" ]]; then
+  export PATH="$HOME/.cargo/bin:$PATH"
+fi
 backend="${JULIA_BACKEND_GENERIC:-$project_dir/.build/julia-backend-generic}"
 backend_avx2="${JULIA_BACKEND_AVX2:-$project_dir/.build/julia-backend-avx2}"
 backend_cuda="${JULIA_BACKEND_CUDA:-$project_dir/.build/julia-backend-cuda}"

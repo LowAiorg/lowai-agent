@@ -2,6 +2,9 @@
 set -euo pipefail
 project="$(cd "$(dirname "$0")" && pwd)"
 repo="$project"
+if ! command -v cargo >/dev/null 2>&1 && [[ -x "$HOME/.cargo/bin/cargo" ]]; then
+  export PATH="$HOME/.cargo/bin:$PATH"
+fi
 [[ "$(dpkg --print-architecture)" == amd64 ]] || { echo 'Este proceso produce binarios amd64.' >&2; exit 1; }
 for variant in generic avx2; do
   build="$project/.build/llama-$variant"
