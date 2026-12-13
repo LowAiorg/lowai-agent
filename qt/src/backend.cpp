@@ -207,7 +207,7 @@ bool Backend::rank(const QString &query, const QJsonArray &documents,
 bool Backend::prime(const QJsonArray &history, const QJsonObject &memory,
                     const QJsonObject &forgotten, const QString &conversation,
                     const QJsonObject &shared) {
-    if (!canSend() || speculative_) return false;
+    if (!canSend() || speculative_ || !cppEngine_) return false;
     QJsonObject request{{"action", "prime"}, {"history", history},
                         {"memory", memory}, {"memory_forget", forgotten},
                         {"conversation", conversation}};

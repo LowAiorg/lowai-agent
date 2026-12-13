@@ -894,10 +894,9 @@ private:
         const auto shared = shareMemory_ && shareMemory_->isChecked()
                                 ? store_->fusedMemory()
                                 : QJsonObject{};
-        if (backend_.prime(history, memory, forgotten, id, shared)) {
+        if (backend_.prime(history, memory, forgotten, id, shared))
             primedConversations_.insert(id);
-            primePending_ = false;
-        }
+        primePending_ = false;
     }
 
     void submitText(const QString &text, bool clearInput) {
