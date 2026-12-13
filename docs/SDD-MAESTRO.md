@@ -169,7 +169,7 @@ produce respuestas válidas. La evidencia está en
 
 ```text
 ┌──────────────────────────────┐
-│ julia-qt (Qt 6 Widgets)      │
+│ julia (Qt 6 Widgets)         │
 │ ventana, historial, memoria  │
 └──────────────┬───────────────┘
                │ JSON Lines por stdin/stdout
@@ -607,7 +607,7 @@ ctest --test-dir .build/qt-sdd --output-on-failure
 ./iniciar.sh
 ```
 
-El objetivo `julia-qt` construye los dos motores y sus utilidades. Para instalar
+El objetivo de la interfaz construye los dos motores y sus utilidades. Para instalar
 en el perfil de usuario se puede ejecutar [instalar-qt-inference-engine.sh](../instalar-qt-inference-engine.sh).
 El programa independiente `ihengine` se compila bajo demanda y queda fuera de
 la instalación de Julia.
@@ -663,7 +663,7 @@ JULIA_CPP_MODEL="$HOME/.local/share/julia/models/LFM2.5-230M-Q4_K_M.gguf" \
 cmake -S qt -B .build/qt-package -DCMAKE_BUILD_TYPE=Release -DJULIA_ENABLE_DEB=ON
 cmake --build .build/qt-package --parallel 4
 cpack --config .build/qt-package/CPackConfig.cmake -B dist/qt-deb
-scripts/ci/check-qt-deb.sh dist/qt-deb/julia-qt_*.deb
+scripts/ci/check-qt-deb.sh dist/qt-deb/julia_*.deb
 ```
 
 El paquete incluye la interfaz, inference-engine, el descargador, el inspector
@@ -676,8 +676,8 @@ La actualización y desinstalación se prueban con dos paquetes consecutivos:
 
 ```bash
 scripts/ci/check-qt-deb-lifecycle.sh \
-  dist/qt-deb/julia-qt_0.1.4_amd64.deb \
-  dist/qt-deb-2/julia-qt_0.1.5_amd64.deb
+  dist/qt-deb/julia_0.1.4_amd64.deb \
+  dist/qt-deb-2/julia_0.1.5_amd64.deb
 ```
 
 La prueba extrae el paquete anterior, aplica el nuevo, comprueba binarios y SDD,

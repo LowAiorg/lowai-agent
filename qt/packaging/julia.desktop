@@ -2,7 +2,7 @@
 Type=Application
 Name=Julia
 Comment=Asistente local con inferencia en C++
-Exec=julia-qt
+Exec=julia
 Icon=julia
 Terminal=false
 Categories=Utility;

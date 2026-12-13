@@ -33,7 +33,7 @@ fi
 dpkg-deb -x "$old" "$root"
 dpkg-deb -x "$new" "$root"
 [[ "$(dpkg-deb -f "$new" Version)" == "$new_version" ]]
-test -x "$root/usr/bin/julia-qt"
+test -x "$root/usr/bin/julia"
 test -x "$root/usr/bin/julia-inference-engine"
 test -s "$root/usr/share/doc/julia/SDD-MAESTRO.md"
 test -s "$root/usr/share/doc/julia/SDD-OPENCL-MOE-7B.md"

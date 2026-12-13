@@ -30,13 +30,13 @@ jobs:
       - name: Construir y comprobar el paquete
         run: |
           cpack --config .build/qt-package/CPackConfig.cmake -B dist/qt-deb
-          scripts/ci/check-qt-deb.sh dist/qt-deb/julia-qt_*.deb
+          scripts/ci/check-qt-deb.sh dist/qt-deb/julia_*.deb
 
       - name: Subir artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: julia-qt-deb
+          name: julia-deb
           path: |
-            dist/qt-deb/julia-qt_*.deb
-            dist/qt-deb/julia-qt_*.deb.sha256
+            dist/qt-deb/julia_*.deb
+            dist/qt-deb/julia_*.deb.sha256
           if-no-files-found: error

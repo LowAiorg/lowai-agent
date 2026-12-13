@@ -894,6 +894,12 @@ private:
         const auto shared = shareMemory_ && shareMemory_->isChecked()
                                 ? store_->fusedMemory()
                                 : QJsonObject{};
+        if (history.isEmpty() && memory.isEmpty() && shared.isEmpty()) {
+            // Nothing stable to prefill; avoid an extra round-trip on a new
+            // conversation and on engines that do not implement prime.
+            primePending_ = false;
+            return;
+        }
         if (backend_.prime(history, memory, forgotten, id, shared))
             primedConversations_.insert(id);
         primePending_ = false;
