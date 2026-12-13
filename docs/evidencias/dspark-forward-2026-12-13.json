@@ -8,7 +8,13 @@
   "draft_parameters": {
     "layers": 5,
     "block_size": 9,
-    "target_layers": [3, 7, 11, 15, 19],
+    "target_layers": [
+      3,
+      7,
+      11,
+      15,
+      19
+    ],
     "embedding_length": 2048,
     "feed_forward_length": 6144,
     "markov_rank": 256,
@@ -23,7 +29,8 @@
     "Non-causal block [anchor, mask, ... mask] forward with Q/K norm and RoPE.",
     "Target token embeddings and tied lm head shared by the draft.",
     "DSpark Markov head: bias = markov_w2 . markov_w1[prev], argmax per block position.",
-    "Greedy verification with target snapshot/restore and exact replay of accepted prefixes."
+    "Greedy verification with target snapshot/restore and exact replay of accepted prefixes.",
+    "The target may run on CPU or OpenCL; the draft still runs on the CPU reference path."
   ],
   "commands": {
     "unit": "IH_TEST_MODEL_DIR=/tmp/opencode/models IH_TEST_DSPARK_TARGET=... IH_TEST_DSPARK_DRAFT=... .build/qt-sdd/engine/ihengine/ihengine_tests",
@@ -67,11 +74,33 @@
       "accepted": 35,
       "acceptance": 0.9211,
       "text_equal_to_target": true
+    },
+    {
+      "backend": "opencl_gen9",
+      "max_tokens": 16,
+      "draft_tokens": 4,
+      "normal_seconds": 5.034,
+      "speculative_seconds": 5.887,
+      "proposed": 13,
+      "accepted": 10,
+      "acceptance": 0.7692,
+      "text_equal_to_target": true
+    },
+    {
+      "backend": "opencl_gen9",
+      "max_tokens": 48,
+      "draft_tokens": 4,
+      "normal_seconds": 8.681,
+      "speculative_seconds": 15.962,
+      "proposed": 57,
+      "accepted": 31,
+      "acceptance": 0.5439,
+      "text_equal_to_target": true
     }
   ],
-  "conclusion": "The DSpark draft forward is correct and produces exactly the same greedy text as the target. It does not accelerate on this CPU: the 8B A1B target decodes cheaply, while the CPU draft block, verification of the anchor plus proposals, and snapshot/replay cost more than the tokens they save.",
+  "conclusion": "The DSpark draft forward is correct and produces exactly the same greedy text as the target on CPU and OpenCL targets. It does not accelerate in either configuration: the 8B A1B target decodes cheaply, while the CPU draft block, verification of the anchor plus proposals, and snapshot/replay cost more than the tokens they save.",
   "pending": [
-    "Draft execution on OpenCL.",
+    "Move the draft block itself to OpenCL (currently only the target can use OpenCL).",
     "Accelerating the draft block and removing unnecessary target snapshots.",
     "Testing with a GPU-hosted target or a larger batch workload where verification amortizes better."
   ]

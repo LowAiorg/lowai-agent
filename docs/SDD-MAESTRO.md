@@ -311,8 +311,9 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
    inyecta K/V, denoísa el bloque con la cabeza Markov y verifica con el
    objetivo. El texto coincide con el greedy del objetivo, pero tampoco acelera
    en CPU: el objetivo A1B decodifica barato y el draft en CPU más la verificación
-   cuestan más que los tokens ahorrados. Queda probar el draft en OpenCL y medir
-   con el objetivo en GPU.
+   cuestan más que los tokens ahorrados. Con el objetivo en OpenCL el texto sigue
+   siendo idéntico y la brecha se reduce, pero el draft en CPU mantiene la
+   generación por debajo del objetivo. Queda ejecutar el draft en OpenCL.
 
 ### 5.5 Observabilidad
 
@@ -939,6 +940,7 @@ en otra GPU. Evidencia:
 | Forward dflash | Ejecutar el draft DSpark | Verificado en CPU: bloque no causal, K/V inyectada, Markov y hidden de capas 3/7/11/15/19 |
 | Texto DSpark | Idéntico al objetivo greedy | Verificado: mismo texto con 16, 24 y 48 tokens |
 | Aceleración DSpark CPU | Superar al objetivo 8B A1B | No: 24 tokens en 13,99 s frente a 9,84 s; aceptación 65,2 % |
+| DSpark con objetivo OpenCL | Mismo texto y menos brecha | Verificado: texto idéntico; 48 tokens 15,96 s frente a 8,68 s |
 | Embebido semántico MV2 | La consulta elige la conversación correcta | Verificado: gato 0,320 frente a −0,167; caché de 97 tokens intacta |
 | Índice de embeddings MV2 | Reutilizar vectores entre procesos | Verificado: 5 aciertos, 0 recálculos, 0,56 s → 0,0001 s; mismo orden |
 | Fallback de atención | KV cuantizada y GPU sin SG32 conservan la ruta anterior | Sin cambios de texto |
@@ -997,8 +999,8 @@ Prioridades:
    prefill MoE agrupado y atención flash por subgrupos. Falta repetir en otras
    GPU/controladores; conservar UHD 620 como referencia.
 5. Generación especulativa: implementada y correcta; DSpark ejecuta su forward y
-   reproduce el texto greedy del objetivo. No acelera en CPU; falta probar el
-   draft en OpenCL y medir con el objetivo en GPU.
+   reproduce el texto greedy del objetivo con objetivo CPU u OpenCL. No acelera
+   en ninguna de las dos configuraciones; falta ejecutar el draft en OpenCL.
 6. Empaquetado limpio y pruebas de actualización/desinstalación: completado
    con 0.1.4 → 0.1.5 y comprobación de 102 archivos.
 

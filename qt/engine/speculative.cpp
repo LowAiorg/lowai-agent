@@ -271,11 +271,15 @@ struct SpeculativeSession::Impl {
             return false;
         }
         if (draft.spec.architecture == "dflash") {
-            if (!target.cpu) {
-                error = "DSpark requiere por ahora un objetivo en CPU (backend cpu).";
+            if (!target.cpu && !target.gpu) {
+                error = "DSpark requiere un objetivo CPU u OpenCL cargado.";
                 return false;
             }
             try {
+                if (target.weights.layers.empty()) {
+                    target.weights = ih::load_llama_weights(*target.gguf, target.spec,
+                                                            true);
+                }
                 draft.dspark = std::make_unique<ih::DSparkDraft>(
                     *draft.gguf, draft.spec, target.weights, context);
             } catch (const std::exception &failure) {
@@ -315,12 +319,27 @@ struct SpeculativeSession::Impl {
     bool generateDspark(const std::vector<int32_t> & ids, int64_t maxNew,
                         GenerationOutput *output,
                         const std::function<void(const std::string &)> &delta) {
-        auto &target_cpu = *target.cpu;
         auto &draft_engine = *draft.dspark;
         const auto &layers = draft_engine.targetLayers();
         const int64_t n_embd = int64_t(target.spec.embedding_length);
         const int64_t vocab = int64_t(target.spec.vocab_size);
         const int64_t layer_count = int64_t(layers.size());
+
+        auto forward_capture = [&](const std::vector<int32_t> &tokens,
+                                   int64_t start, ih::LogitRows rows,
+                                   std::vector<float> *hidden) {
+            if (target.cpu)
+                return target.cpu->forward_capture(tokens, start, layers, rows,
+                                                   hidden);
+            using GpuRows = ih::OpenCLModel::LogitRows;
+            const GpuRows gpu_rows =
+                rows == ih::LogitRows::all
+                    ? GpuRows::all
+                    : (rows == ih::LogitRows::last ? GpuRows::last
+                                                   : GpuRows::none);
+            return target.gpu->forward_capture(tokens, start, layers, gpu_rows,
+                                               hidden);
+        };
 
         auto inject_captured = [&](const std::vector<float> &hidden,
                                    int64_t count) {
@@ -342,7 +361,8 @@ struct SpeculativeSession::Impl {
         };
 
         const auto started = std::chrono::steady_clock::now();
-        target_cpu.reset();
+        if (target.cpu) target.cpu->reset();
+        if (target.gpu) target.gpu->reset();
         draft_engine.reset();
         std::vector<float> logits;
         const auto prefill_started = std::chrono::steady_clock::now();
@@ -355,8 +375,8 @@ struct SpeculativeSession::Impl {
                 ids.begin() + static_cast<std::ptrdiff_t>(offset + count));
             const bool last = offset + count >= int64_t(ids.size());
             std::vector<float> hidden;
-            const auto chunk_logits = target_cpu.forward_capture(
-                chunk, offset, layers,
+            const auto chunk_logits = forward_capture(
+                chunk, offset,
                 last ? ih::LogitRows::last : ih::LogitRows::none, &hidden);
             if (last) logits = chunk_logits;
             inject_captured(hidden, count);
@@ -393,8 +413,8 @@ struct SpeculativeSession::Impl {
                 }
                 if (emitted_count >= maxNew) break;
                 std::vector<float> hidden;
-                logits = target_cpu.forward_capture({anchor}, target_pos, layers,
-                                                    ih::LogitRows::last, &hidden);
+                logits = forward_capture({anchor}, target_pos,
+                                         ih::LogitRows::last, &hidden);
                 inject_captured(hidden, 1);
                 ++target_pos;
                 anchor = argmax(logits);
@@ -415,10 +435,10 @@ struct SpeculativeSession::Impl {
             verify.push_back(anchor);
             verify.insert(verify.end(), proposals.begin(), proposals.end());
 
-            const auto snapshot = target_cpu.snapshot_state();
+            const auto snapshot = snapshotModel(target);
             std::vector<float> verify_hidden;
-            const auto verify_logits = target_cpu.forward_capture(
-                verify, target_pos, layers, ih::LogitRows::all, &verify_hidden);
+            const auto verify_logits = forward_capture(
+                verify, target_pos, ih::LogitRows::all, &verify_hidden);
             if (int64_t(verify_logits.size()) != (count + 1) * vocab) {
                 throw std::runtime_error("DSpark verification returned the wrong logits");
             }
@@ -460,15 +480,15 @@ struct SpeculativeSession::Impl {
                 continue;
             }
 
-            target_cpu.restore_state(snapshot);
+            restoreModel(target, snapshot);
             std::vector<int32_t> replay;
             replay.reserve(static_cast<size_t>(accepted + 2));
             replay.push_back(anchor);
             replay.insert(replay.end(), proposals.begin(),
                           proposals.begin() + static_cast<std::ptrdiff_t>(accepted));
             std::vector<float> replay_hidden;
-            logits = target_cpu.forward_capture(replay, target_pos, layers,
-                                                ih::LogitRows::last, &replay_hidden);
+            logits = forward_capture(replay, target_pos, ih::LogitRows::last,
+                                     &replay_hidden);
             inject_captured(replay_hidden, static_cast<int64_t>(replay.size()));
             target_pos += int64_t(replay.size());
             if (!anchor_emitted) {
