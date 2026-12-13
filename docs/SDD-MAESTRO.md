@@ -287,8 +287,10 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
    restaura. En LFM2 CPU el prefill del primer turno baja de 0,637 s a 0,131 s
    (OpenCL: 0,336 s → 0,086 s); en Qwen2.5-0.5B CPU, de 2,422 s a 0,508 s. La
    captura de puntos en conversaciones crecientes cuesta 8–19 ms por turno y
-   cuatro puntos ocupan 50,6 MB en contexto 512, lejos del límite de 192 MiB; no
-   es el coste dominante. Queda repetir la captura en contextos mucho más largos.
+   cuatro puntos ocupan 50,6 MB en contexto 512. En 2048 la captura sube a 80 ms
+   y caben tres puntos; en 4096 sube a 164 ms y solo cabe uno por el límite de
+   192 MiB. La captura no es el coste dominante; en contextos largos el límite
+   sacrifica puntos antiguos para proteger la memoria.
 2. **Estado recurrente de LFM2.** Implementado: se conservan hasta cuatro
    fronteras de turno etiquetadas por conversación (KV y estado shortconv) y, si
    la petición diverge, se restaura la más reciente de ese hilo que sigue siendo
@@ -900,7 +902,7 @@ en otra GPU. Evidencia:
 | Segundo turno generativo | Primer token < 0,8 s y caché > 0 | Cumplido: CPU 0,24 s; OpenCL 0,11 s; caché > 0. |
 | Tercer turno con caché | Primer token < 0,8 s | Cumplido: CPU 0,25 s; OpenCL 0,12 s. |
 | Precarga de memoria | El primer turno reutiliza sistema + tarjeta | Verificado: LFM2 CPU 0,637 s → 0,131 s; OpenCL 0,336 s → 0,086 s; Qwen 2,422 s → 0,508 s |
-| Captura de puntos | Coste acotado en conversaciones crecientes | Verificado: 8–19 ms/turno; 4 puntos, 50,6 MB en contexto 512 |
+| Captura de puntos | Coste acotado en conversaciones crecientes | Verificado: 8–19 ms/turno y 4 puntos/50,6 MB en 512; 80 ms y 3 en 2048; 164 ms y 1 en 4096 |
 | Carga del modelo | < 0,5 s | Medido: 0,08 s |
 | Memoria de dos turnos | Recupera el nombre del gato | Medido con LFM2 y Qwen |
 | Recuerdo explícito | Responde sin generar tokens | Medido: 0 tokens, respuesta directa |

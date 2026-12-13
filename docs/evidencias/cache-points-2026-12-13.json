@@ -137,5 +137,25 @@
     "max_points": 4,
     "max_total_bytes": 201326592
   },
-  "conclusion": "Snapshots cost 8-19 ms each and the four points hold about 50.6 MB at context 512, well below the 192 MiB cap. The cost stays flat per turn because each point grows with the KV length while the oldest one is evicted. Capturing points is not the dominant cost of a turn."
+  "conclusion": "Snapshots cost 8-19 ms at context 512, 80 ms at 2048 and 164 ms at 4096. Four points fit at 512 (50.6 MB), three at 2048 (151 MB) and only one at 4096 (100.7 MB) because of the 192 MiB cap. Capture is not the dominant turn cost; at long contexts the cap deliberately trades old rewind points for memory.",
+  "larger_contexts": [
+    {
+      "context": 2048,
+      "turns": 6,
+      "capture_median": 0.080364,
+      "capture_max": 0.086227,
+      "bytes_last": 50399732,
+      "total_bytes_last": 151198752,
+      "count_last": 3
+    },
+    {
+      "context": 4096,
+      "turns": 5,
+      "capture_median": 0.16405,
+      "capture_max": 0.187424,
+      "bytes_last": 100731232,
+      "total_bytes_last": 100731232,
+      "count_last": 1
+    }
+  ]
 }

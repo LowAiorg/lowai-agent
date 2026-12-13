@@ -15,10 +15,10 @@ import tempfile
 
 
 class Engine:
-    def __init__(self, engine, model, backend):
+    def __init__(self, engine, model, backend, context):
         self.home = tempfile.TemporaryDirectory(prefix="julia-cache-points-")
         env = dict(os.environ, JULIA_HOME=self.home.name, JULIA_CPP_MODEL=model,
-                   JULIA_CPP_CONTEXT="512", JULIA_CPP_MAX_TOKENS="16",
+                   JULIA_CPP_CONTEXT=str(context), JULIA_CPP_MAX_TOKENS="16",
                    JULIA_CPP_TEMPERATURE="0",
                    JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
         self.process = subprocess.Popen(
@@ -50,8 +50,8 @@ class Engine:
         self.home.cleanup()
 
 
-def verify(engine, model, backend, turns):
-    warm = Engine(engine, model, backend)
+def verify(engine, model, backend, turns, context):
+    warm = Engine(engine, model, backend, context)
     samples = []
     history = []
     try:
@@ -87,7 +87,7 @@ def verify(engine, model, backend, turns):
     times = [sample["seconds"] for sample in samples]
     print(json.dumps(dict(
         status="ok", backend=backend, model=Path(model).name,
-        turns=len(samples),
+        context=context, turns=len(samples),
         capture_median=round(statistics.median(times), 6),
         capture_max=round(max(times), 6),
         bytes_last=samples[-1]["bytes"],
@@ -102,6 +102,7 @@ if __name__ == "__main__":
     parser.add_argument("model", nargs="?")
     parser.add_argument("--backend", choices=("cpu", "opencl_gen9"), default="cpu")
     parser.add_argument("--turns", type=int, default=12)
+    parser.add_argument("--context", type=int, default=512)
     args = parser.parse_args()
     model = args.model or os.environ.get("JULIA_TEST_MODEL")
     if not model:
@@ -109,7 +110,7 @@ if __name__ == "__main__":
         sys.exit(0)
     try:
         verify(str(Path(args.engine).resolve()), str(Path(model).resolve()),
-               args.backend, args.turns)
+               args.backend, args.turns, args.context)
     except RuntimeError as failure:
         print(f"cache points: {failure}", file=sys.stderr)
         sys.exit(1)
