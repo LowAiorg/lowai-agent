@@ -21,30 +21,6 @@ bool quantized_type_name(const std::string &name) {
            name == "Q4_0" || name == "Q4_1" || name == "Q2_K";
 }
 
-CpuMatrixType cpu_matrix_type(const std::string &name) {
-    if (name == "Q3_K") return CpuMatrixType::q3_k;
-    if (name == "Q4_K") return CpuMatrixType::q4_k;
-    if (name == "Q6_K") return CpuMatrixType::q6_k;
-    if (name == "Q8_0") return CpuMatrixType::q8_0;
-    if (name == "Q5_0") return CpuMatrixType::q5_0;
-    if (name == "Q5_1") return CpuMatrixType::q5_1;
-    if (name == "Q4_0") return CpuMatrixType::q4_0;
-    if (name == "Q4_1") return CpuMatrixType::q4_1;
-    return CpuMatrixType::f32;
-}
-
-int32_t argmax(const float *values, int64_t count) {
-    int32_t best = 0;
-    float best_value = values[0];
-    for (int64_t index = 1; index < count; ++index) {
-        if (values[index] > best_value) {
-            best_value = values[index];
-            best = static_cast<int32_t>(index);
-        }
-    }
-    return best;
-}
-
 }  // namespace
 
 struct DSparkGpu::Impl {
@@ -100,7 +76,7 @@ struct DSparkGpu::Impl {
     Tensor rope_factors;
     std::vector<float> rope_ones;
 
-    CpuMatrix markov_w1;
+    Tensor markov_w1;
 
     void *features = nullptr;
     void *g = nullptr;
@@ -117,6 +93,8 @@ struct DSparkGpu::Impl {
     void *logits = nullptr;
     void *markov = nullptr;
     void *bias = nullptr;
+    void *prev_token = nullptr;
+    void *markov_tokens = nullptr;
     void *inject_keys = nullptr;
     void *inject_values = nullptr;
     uint64_t buffer_bytes = 0;
@@ -197,11 +175,43 @@ struct DSparkGpu::Impl {
         if (weights.type != "Q4_K" && weights.type != "Q6_K") {
             throw std::runtime_error("DSpark GPU does not implement " + weights.type);
         }
-        if (sg8 && tokens == 4) {
+        if (tokens == 1) {
             runtime.run(runtime.kernel(weights.type == "Q4_K"
-                                           ? "matvec_q4k_decode_sg8_batch_t4"
-                                           : "matvec_q6k_decode_sg8_batch_t4"),
-                        {static_cast<size_t>(weights.rows * 8)}, {8},
+                                           ? "matvec_q4k_decode_vec"
+                                           : "matvec_q6k_decode_vec"),
+                        {static_cast<size_t>(weights.rows)}, {},
+                        {KernelArg::buffer_arg(weights.buffer),
+                         KernelArg::buffer_arg(input),
+                         KernelArg::buffer_arg(output),
+                         KernelArg::int_arg(static_cast<int32_t>(weights.cols))});
+            return;
+        }
+        if (sg8 && tokens == 8) {
+            const std::string kernel =
+                weights.type == "Q4_K"
+                    ? "matvec_q4k_decode_sg8_batch_t8_r2"
+                    : "matvec_q6k_decode_sg8_batch_t8_r2";
+            const size_t work_rows =
+                (static_cast<size_t>(weights.rows) + 1) / 2;
+            runtime.run(runtime.kernel(kernel), {work_rows * 8}, {8},
+                        {KernelArg::buffer_arg(weights.buffer),
+                         KernelArg::buffer_arg(input),
+                         KernelArg::buffer_arg(output),
+                         KernelArg::int_arg(static_cast<int32_t>(weights.cols)),
+                         KernelArg::int_arg(static_cast<int32_t>(weights.rows)),
+                         KernelArg::int_arg(0), KernelArg::int_arg(0)});
+            return;
+        }
+        if (sg8 && tokens == 4) {
+            const int row_group = weights.type == "Q4_K" ? 4 : 2;
+            const std::string kernel =
+                weights.type == "Q4_K" ? "matvec_q4k_decode_sg8_batch_t4_r4"
+                                       : "matvec_q6k_decode_sg8_batch_t4_r2";
+            const size_t work_rows =
+                (static_cast<size_t>(weights.rows) +
+                 static_cast<size_t>(row_group) - 1) /
+                static_cast<size_t>(row_group);
+            runtime.run(runtime.kernel(kernel), {work_rows * 8}, {8},
                         {KernelArg::buffer_arg(weights.buffer),
                          KernelArg::buffer_arg(input),
                          KernelArg::buffer_arg(output),
@@ -233,12 +243,15 @@ struct DSparkGpu::Impl {
                      KernelArg::int_arg(static_cast<int32_t>(cols))});
     }
 
-    void add(void *a, void *b, void *out, int64_t count) {
-        runtime.run(runtime.kernel("add_f32"),
-                    {static_cast<size_t>(count)}, {},
+    void add_rmsnorm(const Tensor &weight, void *a, void *b, void *out_x,
+                     void *out_norm, int64_t rows) {
+        runtime.run(runtime.kernel("add_rmsnorm_f32"),
+                    {static_cast<size_t>(rows)}, {},
                     {KernelArg::buffer_arg(a), KernelArg::buffer_arg(b),
-                     KernelArg::buffer_arg(out),
-                     KernelArg::int_arg(static_cast<int32_t>(count))});
+                     KernelArg::buffer_arg(weight.buffer),
+                     KernelArg::buffer_arg(out_x), KernelArg::buffer_arg(out_norm),
+                     KernelArg::float_arg(static_cast<float>(spec.rms_epsilon)),
+                     KernelArg::int_arg(static_cast<int32_t>(n_embd))});
     }
 
     void rope(void *values, int64_t tokens, int64_t heads, int64_t start) {
@@ -326,29 +339,20 @@ DSparkGpu::DSparkGpu(const GgufModel &draft, const ArchitectureSpec &spec,
     p.enc_norm = p.upload_vector(draft, "enc.output_norm.weight", p.n_embd);
     p.out_norm = p.upload_vector(draft, "output_norm.weight", p.n_embd);
     p.markov_w2 = p.upload_matrix(draft, "markov_w2.weight", p.vocab, p.rank);
-    p.markov_w1 = [&]() {
+    {
         const TensorInfo &info = draft.tensor("markov_w1.weight");
-        CpuMatrix matrix;
-        matrix.rows = p.vocab;
-        matrix.cols = p.rank;
-        const TensorView view = draft.tensor_view("markov_w1.weight");
-        const bool quantized = quantized_type_name(info.type_name);
-        matrix.type = cpu_matrix_type(info.type_name);
-        if (quantized && view.valid()) {
-            matrix.mapped = view.data;
-            matrix.mapped_size = view.size;
-            matrix.mapped_owner = view.owner;
-            matrix.bytes.clear();
-            matrix.row_bytes = view.size / p.vocab;
-        } else {
-            const auto values = dequantize_tensor(draft.tensor_bytes("markov_w1.weight"),
-                                                  info.type_name, info.shape);
-            if (values.size() != static_cast<size_t>(p.vocab * p.rank))
-                throw std::runtime_error("markov_w1 has an unexpected size");
-            matrix.f32 = values;
-        }
-        return matrix;
-    }();
+        const auto values = dequantize_tensor(draft.tensor_bytes("markov_w1.weight"),
+                                              info.type_name, info.shape);
+        if (values.size() != static_cast<size_t>(p.vocab * p.rank))
+            throw std::runtime_error("markov_w1 has an unexpected size");
+        p.markov_w1.type = "F32";
+        p.markov_w1.rows = p.vocab;
+        p.markov_w1.cols = p.rank;
+        p.markov_w1.bytes = values.size() * sizeof(float);
+        p.markov_w1.buffer =
+            p.runtime.create_buffer(values.data(), p.markov_w1.bytes);
+        p.buffer_bytes += p.markov_w1.bytes;
+    }
 
     const std::string output_name =
         target_weights.output_tied ? "token_embd.weight" : "output.weight";
@@ -404,6 +408,8 @@ DSparkGpu::DSparkGpu(const GgufModel &draft, const ArchitectureSpec &spec,
     p.logits = alloc(draft_batch * static_cast<size_t>(p.vocab) * sizeof(float));
     p.markov = alloc(static_cast<size_t>(p.rank) * sizeof(float));
     p.bias = alloc(static_cast<size_t>(p.vocab) * sizeof(float));
+    p.prev_token = alloc(sizeof(int32_t));
+    p.markov_tokens = alloc(draft_batch * sizeof(int32_t));
     p.inject_keys = alloc(static_cast<size_t>(kMaxInjectTokens * p.kv_dim) * sizeof(float));
     p.inject_values = alloc(static_cast<size_t>(kMaxInjectTokens * p.kv_dim) * sizeof(float));
 
@@ -472,8 +478,10 @@ std::vector<int32_t> DSparkGpu::draft(int32_t anchor, int64_t max_tokens) {
     p.runtime.write_buffer(p.x, embeddings.data(),
                            embeddings.size() * sizeof(float));
 
-    for (auto &layer : p.layers) {
-        p.rmsnorm(layer.attn_norm, p.x, p.norm, count, p.n_embd);
+    if (!p.layers.empty())
+        p.rmsnorm(p.layers[0].attn_norm, p.x, p.norm, count, p.n_embd);
+    for (size_t layer_index = 0; layer_index < p.layers.size(); ++layer_index) {
+        auto &layer = p.layers[layer_index];
         p.matmul(layer.wq, p.norm, p.q, count);
         p.matmul(layer.wk, p.norm, p.k, count);
         p.matmul(layer.wv, p.norm, p.v, count);
@@ -497,8 +505,7 @@ std::vector<int32_t> DSparkGpu::draft(int32_t anchor, int64_t max_tokens) {
                        KernelArg::float_arg(
                            1.0f / std::sqrt(static_cast<float>(p.head_dim)))});
         p.matmul(layer.wo, p.attention, p.projected, count);
-        p.add(p.x, p.projected, p.x, count * p.n_embd);
-        p.rmsnorm(layer.ffn_norm, p.x, p.norm, count, p.n_embd);
+        p.add_rmsnorm(layer.ffn_norm, p.x, p.projected, p.x, p.norm, count);
         p.matmul(layer.gate, p.norm, p.gate, count);
         p.matmul(layer.up, p.norm, p.up, count);
         p.runtime.run(p.runtime.kernel("silu_mul_f32"),
@@ -507,31 +514,36 @@ std::vector<int32_t> DSparkGpu::draft(int32_t anchor, int64_t max_tokens) {
                        KernelArg::buffer_arg(p.activated),
                        KernelArg::int_arg(static_cast<int32_t>(count * p.n_ff))});
         p.matmul(layer.down, p.activated, p.projected, count);
-        p.add(p.x, p.projected, p.x, count * p.n_embd);
+        const auto &next_norm =
+            layer_index + 1 < p.layers.size() ? p.layers[layer_index + 1].attn_norm
+                                              : p.out_norm;
+        p.add_rmsnorm(next_norm, p.x, p.projected, p.x, p.norm, count);
     }
-    p.rmsnorm(p.out_norm, p.x, p.norm, count, p.n_embd);
     p.matmul(p.target_out, p.norm, p.logits, count);
 
-    std::vector<float> logits(static_cast<size_t>(count * p.vocab));
-    p.runtime.read_buffer(p.logits, logits.data(), logits.size() * sizeof(float));
-    std::vector<float> markov(static_cast<size_t>(p.rank));
-    std::vector<float> bias(static_cast<size_t>(p.vocab));
-    std::vector<int32_t> result;
-    result.reserve(static_cast<size_t>(count));
-    int32_t previous = anchor;
+    p.runtime.write_buffer(p.prev_token, &anchor, sizeof(anchor));
     for (int64_t index = 0; index < count; ++index) {
-        p.markov_w1.row_to_float(previous, markov.data());
-        p.runtime.write_buffer(p.markov, markov.data(),
-                               markov.size() * sizeof(float));
+        p.runtime.run(p.runtime.kernel("dspark_gather_row_f32"),
+                      {static_cast<size_t>(p.rank)}, {},
+                      {KernelArg::buffer_arg(p.markov_w1.buffer),
+                       KernelArg::buffer_arg(p.prev_token),
+                       KernelArg::buffer_arg(p.markov),
+                       KernelArg::int_arg(0),
+                       KernelArg::int_arg(static_cast<int32_t>(p.rank))});
         p.matmul(p.markov_w2, p.markov, p.bias, 1);
-        p.runtime.read_buffer(p.bias, bias.data(), bias.size() * sizeof(float));
-        float *column = logits.data() + index * p.vocab;
-        for (int64_t token = 0; token < p.vocab; ++token)
-            column[token] += bias[static_cast<size_t>(token)];
-        const int32_t next = argmax(column, p.vocab);
-        result.push_back(next);
-        previous = next;
+        p.runtime.run(p.runtime.kernel("dspark_argmax_bias_f32"),
+                      {256}, {256},
+                      {KernelArg::buffer_arg(p.logits),
+                       KernelArg::buffer_arg(p.bias),
+                       KernelArg::int_arg(static_cast<int32_t>(index * p.vocab)),
+                       KernelArg::int_arg(static_cast<int32_t>(p.vocab)),
+                       KernelArg::buffer_arg(p.prev_token),
+                       KernelArg::buffer_arg(p.markov_tokens),
+                       KernelArg::int_arg(static_cast<int32_t>(index))});
     }
+    std::vector<int32_t> result(static_cast<size_t>(count));
+    p.runtime.read_buffer(p.markov_tokens, result.data(),
+                          result.size() * sizeof(int32_t));
     return result;
 }
 

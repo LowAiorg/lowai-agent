@@ -7760,3 +7760,79 @@ __kernel void dspark_attention_f32(
     const float inverse = sum > 0.0f ? 1.0f / sum : 0.0f;
     for (int d = 0; d < head_dim; ++d) ov[d] = acc[d] * inverse;
 }
+
+// DSpark Markov helpers. The whole chain stays on the device so the host does
+// not read the 128k-way bias at every block position.
+__kernel void dspark_gather_row_f32(__global const float * src,
+                                    __global const int * tokens,
+                                    __global float * out,
+                                    const int token_index,
+                                    const int rank) {
+    const int i = (int) get_global_id(0);
+    if (i < rank) {
+        const int token = tokens[token_index];
+        out[i] = src[(size_t) token * rank + i];
+    }
+}
+
+__kernel void dspark_add_bias_f32(__global float * logits,
+                                  __global const float * bias,
+                                  const int offset,
+                                  const int n) {
+    const int i = (int) get_global_id(0);
+    if (i < n) logits[offset + i] += bias[i];
+}
+
+__kernel void dspark_copy_token(__global const int * token,
+                                __global int * previous,
+                                __global int * results,
+                                const int index) {
+    const int value = token[0];
+    previous[0] = value;
+    results[index] = value;
+}
+
+// Single-workgroup argmax over base_logits + bias. It also stores the winner
+// as the next Markov token, avoiding candidates + winner + copy launches.
+__kernel void dspark_argmax_bias_f32(
+        __global const float * logits,
+        __global const float * bias,
+        const int offset,
+        const int vocab,
+        __global int * previous,
+        __global int * results,
+        const int index) {
+    __local float best_scores[256];
+    __local int best_ids[256];
+    const int lid = (int) get_local_id(0);
+    const int size = (int) get_local_size(0);
+    float best = -INFINITY;
+    int best_id = 0;
+    for (int v = lid; v < vocab; v += size) {
+        const float score = logits[offset + v] + bias[v];
+        if (score > best) {
+            best = score;
+            best_id = v;
+        }
+    }
+    best_scores[lid] = best;
+    best_ids[lid] = best_id;
+    barrier(CLK_LOCAL_MEM_FENCE);
+    for (int stride = size / 2; stride > 0; stride >>= 1) {
+        if (lid < stride) {
+            const float other = best_scores[lid + stride];
+            const int other_id = best_ids[lid + stride];
+            if (other > best_scores[lid] ||
+                (other == best_scores[lid] && other_id < best_ids[lid])) {
+                best_scores[lid] = other;
+                best_ids[lid] = other_id;
+            }
+        }
+        barrier(CLK_LOCAL_MEM_FENCE);
+    }
+    if (lid == 0) {
+        const int token = best_ids[0];
+        previous[0] = token;
+        results[index] = token;
+    }
+}

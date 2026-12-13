@@ -52,10 +52,47 @@
     "draft_backend_reported": "opencl_gen9",
     "acceptance_matches_cpu_draft": true
   },
-  "conclusion": "The DSpark draft now runs on OpenCL and produces the same greedy text and acceptance as the CPU draft. On the UHD 620 it is slower than the CPU draft: 16 tokens take 7.56 s with the GPU draft versus 6.49 s with the CPU draft, and the plain target takes 5.39 s. The default stays CPU; OpenCL is opt-in for other devices or future kernels.",
+  "conclusion": "The Markov head no longer round-trips the 128k bias through the host and the block uses fused norm/add plus four-token tiled kernels. At 48 tokens the GPU-draft run drops from 21.4 s to 13.6 s, but it still loses to the CPU draft and to the plain target (8.4 s) on the UHD 620. The default remains CPU; the OpenCL draft stays opt-in.",
   "pending": [
     "Matrix-matrix kernels for the block instead of per-row GEMV.",
     "Measure a discrete GPU where the 5-layer draft can amortize better.",
     "Avoid the Markov host round-trip by doing bias, argmax and the next-token gather on the device."
-  ]
+  ],
+  "optimizations": [
+    "Fused residual add + RMSNorm (add_rmsnorm_f32) in the block.",
+    "Q4_K/Q6_K T4 row-group kernels (_r4/_r2) for four-token blocks.",
+    "Markov chain kept on device: gather w1 row, w2 GEMV, fuse bias and argmax in one workgroup kernel; only the final B tokens are read back.",
+    "Draft block uses the same tiled 4-token kernels as the target prefill instead of scalar GEMV."
+  ],
+  "optimized_runs": [
+    {
+      "target_backend": "opencl_gen9",
+      "draft_backend": "opencl_gen9",
+      "max_tokens": 16,
+      "normal_seconds": 5.17,
+      "speculative_seconds": 7.452,
+      "draft_seconds": 1.293,
+      "verify_seconds": 1.323,
+      "acceptance": 1.0
+    },
+    {
+      "target_backend": "opencl_gen9",
+      "draft_backend": "opencl_gen9",
+      "max_tokens": 48,
+      "normal_seconds": 8.433,
+      "speculative_seconds": 13.564,
+      "draft_seconds": 2.16,
+      "verify_seconds": 5.452,
+      "replay_seconds": 1.341,
+      "proposed": 45,
+      "accepted": 34,
+      "acceptance": 0.7556
+    }
+  ],
+  "before_optimization": {
+    "max_tokens": 48,
+    "speculative_seconds": 21.414,
+    "draft_seconds": null,
+    "note": "round-trip Markov and scalar GEMV"
+  }
 }

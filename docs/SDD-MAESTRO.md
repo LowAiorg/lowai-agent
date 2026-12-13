@@ -326,8 +326,10 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
    generación por debajo del objetivo. El draft también puede ejecutarse en
    OpenCL con `JULIA_DSPARK_BACKEND=opencl`: reproduce el mismo texto y la misma
    aceptación, pero en la UHD 620 es más lento que el draft en CPU (16 tokens:
-   7,56 s frente a 6,49 s; objetivo solo 5,39 s). El valor predeterminado sigue
-   siendo CPU.
+   7,45 s frente a 6,49 s; objetivo solo 5,39 s). La cadena Markov ya no vuelve
+   al host y el bloque usa kernels de cuatro tokens y `add_rmsnorm` fusionado:
+   en 48 tokens el draft GPU baja de 21,4 s a 13,6 s, todavía por encima de los
+   8,4 s del objetivo. El valor predeterminado sigue siendo CPU.
 
 ### 5.5 Observabilidad
 
@@ -968,7 +970,7 @@ en otra GPU. Evidencia:
 | Texto DSpark | Idéntico al objetivo greedy | Verificado: mismo texto con 16, 24 y 48 tokens |
 | Aceleración DSpark CPU | Superar al objetivo 8B A1B | No: 24 tokens en 13,99 s frente a 9,84 s; aceptación 65,2 % |
 | DSpark con objetivo OpenCL | Mismo texto y menos brecha | Verificado: texto idéntico; 48 tokens 15,96 s frente a 8,68 s |
-| Draft DSpark en OpenCL | Mismo texto y aceptación que CPU | Verificado: 16 tokens, aceptación 100 %; 7,56 s frente a 6,49 s con draft CPU; opt-in |
+| Draft DSpark en OpenCL | Mismo texto y aceptación que CPU | Verificado: 16 tokens, aceptación 100 %; 7,45 s frente a 6,49 s con draft CPU. En 48 tokens baja de 21,4 s a 13,6 s tras eliminar el ida y vuelta Markov; opt-in |
 | Embebido semántico MV2 | La consulta elige la conversación correcta | Verificado: gato 0,320 frente a −0,167; caché de 97 tokens intacta |
 | Índice de embeddings MV2 | Reutilizar vectores entre procesos y podar conversaciones | Verificado: 5 aciertos, 0 recálculos, 0,56 s → 0,0001 s; 2 vectores podados y 1 recalculado |
 | Modelo de embeddings dedicado | Independiente del modelo de chat | Verificado: Qwen 0.5B de chat + LFM2 230M de embeddings; `ready` lo declara y la caché del chat queda intacta |
@@ -1030,8 +1032,9 @@ Prioridades:
    GPU/controladores; conservar UHD 620 como referencia.
 5. Generación especulativa: implementada y correcta; DSpark ejecuta su forward y
    reproduce el texto greedy del objetivo con objetivo CPU u OpenCL y con draft
-   CPU u OpenCL. Ninguna configuración acelera en la UHD 620; el draft OpenCL es
-   opt-in y queda pendiente optimizar sus matmuls o probar una GPU discreta.
+   CPU u OpenCL. La cadena Markov ya está en el dispositivo y el bloque usa
+   kernels de cuatro tokens y normas fusionadas; aun así no acelera en la UHD 620.
+   El draft OpenCL es opt-in; falta una GPU discreta o kernels de más tokens.
 6. Empaquetado limpio y pruebas de actualización/desinstalación: completado
    con 0.1.4 → 0.1.5 y comprobación de 102 archivos.
 
