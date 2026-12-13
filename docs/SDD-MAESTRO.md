@@ -781,6 +781,9 @@ taskset -c 4-7 python3 qt/tests/chat_latency.py --sessions 20 --backend cpu .bui
 
 [Ochenta turnos con texto, caché y tiempos](evidencias/latencia-lfm2-20-sesiones-cpu.jsonl)
 
+Serie vigente tras las optimizaciones, CPU y OpenCL:
+[`lfm2-20-2026-12-13.json`](evidencias/lfm2-20-2026-12-13.json).
+
 Dos ensayos exploratorios orientan la siguiente iteración. Con `OMP_WAIT_POLICY=PASSIVE`, cuatro continuaciones generativas terminaron entre 1,73 y 2,12 s en dos sesiones. Repitieron la confusión de identidad. En otra sesión se acortó la instrucción inicial para explicitar que los recuerdos describen al usuario y a sus mascotas. El primer prompt pasó de 97 a 70 tokens. El modelo distinguió a la mascota, pero repitió «Sí, me refiero a tu gato» en ambas peticiones y añadió texto al acuse de recibo. Se conservó la configuración predeterminada mientras se amplía la comparación con más conversaciones.
 
 ### Serie de veinte sesiones con Qwen2.5-1.5B
@@ -883,9 +886,9 @@ en otra GPU. Evidencia:
 
 | Caso | Criterio | Estado |
 |---|---|---|
-| Primer token del perfil rápido | < 1 s en CPU de referencia | Objetivo pendiente en CPU. Mediana 5,18 s en la serie de veinte sesiones. |
-| Segundo turno generativo | Primer token < 0,8 s y caché > 0 | Objetivo pendiente. Mediana 1,32 s, 101 tokens en caché. |
-| Tercer turno con caché | Primer token < 0,8 s | Objetivo pendiente. Mediana 1,33 s, 131 tokens en caché. |
+| Primer token del perfil rápido | < 1 s en CPU de referencia | CPU: mediana 1,03 s, a 32 ms del objetivo. OpenCL: 0,37 s. |
+| Segundo turno generativo | Primer token < 0,8 s y caché > 0 | Cumplido: CPU 0,24 s; OpenCL 0,11 s; caché > 0. |
+| Tercer turno con caché | Primer token < 0,8 s | Cumplido: CPU 0,25 s; OpenCL 0,12 s. |
 | Carga del modelo | < 0,5 s | Medido: 0,08 s |
 | Memoria de dos turnos | Recupera el nombre del gato | Medido con LFM2 y Qwen |
 | Recuerdo explícito | Responde sin generar tokens | Medido: 0 tokens, respuesta directa |
@@ -1324,6 +1327,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [paquete-cuda-turbo3.json](evidencias/paquete-cuda-turbo3.json)
 - [paquete-sdd-2026-12-06.json](evidencias/paquete-sdd-2026-12-06.json)
 - [cambio-conversacion-lfm2-2026-12-12.json](evidencias/cambio-conversacion-lfm2-2026-12-12.json)
+- [lfm2-20-2026-12-13.json](evidencias/lfm2-20-2026-12-13.json)
 - [cancelacion-lfm2-2026-12-12.json](evidencias/cancelacion-lfm2-2026-12-12.json)
 - [contexto-lleno-lfm2-2026-12-12.json](evidencias/contexto-lleno-lfm2-2026-12-12.json)
 - [memoria-compartida-2026-12-12.json](evidencias/memoria-compartida-2026-12-12.json)

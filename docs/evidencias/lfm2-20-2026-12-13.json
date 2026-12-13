@@ -1,0 +1,45 @@
+{
+  "kind": "lfm2_twenty_sessions_current",
+  "created_at": "2026-12-13",
+  "platform": "Linux-7.0.0-48-generic-x86_64",
+  "host": {
+    "cpu": "Intel Core i5-8265U",
+    "affinity": "4-7",
+    "threads": 4
+  },
+  "model": {
+    "id": "lfm2.5-230m",
+    "path": "/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf"
+  },
+  "engine": {
+    "path": ".build/qt-sdd/engine/julia-inference-engine",
+    "sha256": "201431d4e66e1f6d80ea51222e9f41c5bda8c2e8a349facf149e2182ce31f5fb"
+  },
+  "configuration": {
+    "context": 512,
+    "max_tokens": 16,
+    "sessions": 20,
+    "temperature": 0.0
+  },
+  "cpu": {
+    "turn1": {"first_delta_median": 1.032, "first_delta_p95": 1.384, "wall_median": 1.137, "prefill_median": 1.03, "generation_median": 0.077},
+    "turn2": {"first_delta_median": 0.239, "first_delta_p95": 0.253, "wall_median": 0.432, "prefill_median": 0.237, "generation_median": 0.172},
+    "turn3": {"first_delta_median": 0.246, "first_delta_p95": 0.255, "wall_median": 0.435, "prefill_median": 0.244, "generation_median": 0.177}
+  },
+  "opencl_gen9": {
+    "turn1": {"first_delta_median": 0.366, "first_delta_p95": 0.467, "wall_median": 0.462, "prefill_median": 0.364, "generation_median": 0.078},
+    "turn2": {"first_delta_median": 0.11, "first_delta_p95": 0.149, "wall_median": 0.209, "prefill_median": 0.108, "generation_median": 0.082},
+    "turn3": {"first_delta_median": 0.119, "first_delta_p95": 0.154, "wall_median": 0.229, "prefill_median": 0.116, "generation_median": 0.089}
+  },
+  "acceptance": {
+    "cpu_turn1_under_1s": false,
+    "opencl_turn1_under_1s": true,
+    "turn2_under_0_8s_cached": true,
+    "turn3_under_0_8s": true
+  },
+  "notes": [
+    "Replaces the older 20-session table that still showed 5.18 s for the fast profile.",
+    "The CPU first token is 32 ms over the 1 s target; CPU turns 2 and 3 are already below 0.25 s.",
+    "The previous latencia-lfm2-20-sesiones-cpu.jsonl file was captured before the prefill and shortconv optimizations."
+  ]
+}
