@@ -9,6 +9,8 @@ namespace ih {
 
 class Sha256 {
 public:
+    using Digest = std::array<uint8_t, 32>;
+
     Sha256();
     void update(const void * data, size_t size);
     void update(const std::string & text);

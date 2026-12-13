@@ -13,7 +13,10 @@
 #include <cstring>
 #include <ctime>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <map>
 #include <optional>
 #include <thread>
 #include <unordered_map>
@@ -32,6 +35,7 @@
 #include "json_schema.hpp"
 #include "opencl_runtime.hpp"
 #include "sampler.hpp"
+#include "sha256.hpp"
 #include "tokenizer.hpp"
 #include "weights.hpp"
 
@@ -48,6 +52,119 @@ constexpr size_t kHistoryTextLimit = 8000;
 // safe on machines where a KV snapshot is large.
 constexpr size_t kMaxCachePoints = 4;
 constexpr size_t kMaxCachePointBytes = 192u * 1024u * 1024u;
+constexpr size_t kMaxEmbeddingEntries = 8192;
+
+// Content-addressed embedding cache. The file is keyed by a model identity
+// (path, size and mtime) so changing the GGUF invalidates every vector. Only
+// float vectors are stored; the conversation text never leaves the process.
+class EmbeddingCache {
+public:
+    using Key = ih::Sha256::Digest;
+    static constexpr uint32_t kMagic = 0x4a454d42;  // JEMB
+    static constexpr uint32_t kVersion = 1;
+
+    EmbeddingCache(std::string path, std::string modelKey)
+        : path_(std::move(path)), modelKey_(std::move(modelKey)) {}
+
+    bool load() {
+        if (path_.empty()) return false;
+        std::ifstream in(path_, std::ios::binary);
+        if (!in) return false;
+        uint32_t magic = 0;
+        uint32_t version = 0;
+        uint32_t keySize = 0;
+        uint32_t count = 0;
+        in.read(reinterpret_cast<char *>(&magic), sizeof(magic));
+        in.read(reinterpret_cast<char *>(&version), sizeof(version));
+        if (!in || magic != kMagic || version != kVersion) return false;
+        in.read(reinterpret_cast<char *>(&keySize), sizeof(keySize));
+        if (!in || keySize == 0 || keySize > 4096) return false;
+        std::string modelKey(keySize, '\0');
+        in.read(modelKey.data(), static_cast<std::streamsize>(keySize));
+        if (!in || modelKey != modelKey_) return false;
+        in.read(reinterpret_cast<char *>(&count), sizeof(count));
+        if (!in || count > 100000) return false;
+        entries_.clear();
+        for (uint32_t index = 0; index < count; ++index) {
+            Key key{};
+            uint32_t dim = 0;
+            in.read(reinterpret_cast<char *>(key.data()), key.size());
+            in.read(reinterpret_cast<char *>(&dim), sizeof(dim));
+            if (!in || dim == 0 || dim > 65536) {
+                entries_.clear();
+                return false;
+            }
+            std::vector<float> values(dim);
+            in.read(reinterpret_cast<char *>(values.data()),
+                    static_cast<std::streamsize>(dim * sizeof(float)));
+            if (!in) {
+                entries_.clear();
+                return false;
+            }
+            entries_.emplace(key, std::move(values));
+        }
+        return true;
+    }
+
+    bool get(const ih::Sha256::Digest &key, std::vector<float> *values) const {
+        const auto found = entries_.find(key);
+        if (found == entries_.end()) return false;
+        *values = found->second;
+        return true;
+    }
+
+    void put(const ih::Sha256::Digest &key, std::vector<float> values) {
+        if (entries_.size() >= kMaxEmbeddingEntries && entries_.count(key) == 0)
+            entries_.erase(entries_.begin());
+        entries_.insert_or_assign(key, std::move(values));
+        dirty_ = true;
+    }
+
+    bool flush() {
+        if (path_.empty() || !dirty_) return true;
+        std::error_code error;
+        const std::filesystem::path target(path_);
+        if (target.has_parent_path())
+            std::filesystem::create_directories(target.parent_path(), error);
+        const std::string temporary = path_ + ".tmp";
+        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        const uint32_t magic = kMagic;
+        const uint32_t version = kVersion;
+        const uint32_t keySize = static_cast<uint32_t>(modelKey_.size());
+        const uint32_t count = static_cast<uint32_t>(entries_.size());
+        out.write(reinterpret_cast<const char *>(&magic), sizeof(magic));
+        out.write(reinterpret_cast<const char *>(&version), sizeof(version));
+        out.write(reinterpret_cast<const char *>(&keySize), sizeof(keySize));
+        out.write(modelKey_.data(), static_cast<std::streamsize>(modelKey_.size()));
+        out.write(reinterpret_cast<const char *>(&count), sizeof(count));
+        for (const auto &entry : entries_) {
+            const uint32_t dim = static_cast<uint32_t>(entry.second.size());
+            out.write(reinterpret_cast<const char *>(entry.first.data()),
+                      entry.first.size());
+            out.write(reinterpret_cast<const char *>(&dim), sizeof(dim));
+            out.write(reinterpret_cast<const char *>(entry.second.data()),
+                      static_cast<std::streamsize>(entry.second.size() * sizeof(float)));
+            if (!out) return false;
+        }
+        out.close();
+        if (!out) return false;
+        std::filesystem::rename(temporary, target, error);
+        if (error) {
+            std::filesystem::remove(temporary, error);
+            return false;
+        }
+        dirty_ = false;
+        return true;
+    }
+
+private:
+    std::string path_;
+    std::string modelKey_;
+    std::map<Key, std::vector<float>> entries_;
+    bool dirty_ = false;
+};
+
 
 unsigned availableCpus() {
 #ifdef __linux__
@@ -497,6 +614,8 @@ struct Session::Impl {
     std::string family;
     std::string templateName;
     bool opencl = false;
+    std::unique_ptr<EmbeddingCache> embeddingCache;
+    bool embeddingCacheDisabled = false;
 
     explicit Impl(SessionOptions value) : options(std::move(value)) {}
 
@@ -522,6 +641,47 @@ struct Session::Impl {
         if (state.empty()) return;
         if (cpu) cpu->restore_state(state);
         else if (gpu) gpu->import_session_state(state);
+    }
+
+    void ensureEmbeddingCache() {
+        if (embeddingCache || embeddingCacheDisabled) return;
+        const char * home = std::getenv("JULIA_HOME");
+        if (home == nullptr || *home == '\0') {
+            embeddingCacheDisabled = true;
+            return;
+        }
+        std::error_code error;
+        const std::filesystem::path model(options.modelPath);
+        std::string identity = options.modelPath;
+        const auto size = std::filesystem::file_size(model, error);
+        if (!error) identity += ":" + std::to_string(size);
+        error.clear();
+        const auto modified = std::filesystem::last_write_time(model, error);
+        if (!error)
+            identity += ":" + std::to_string(modified.time_since_epoch().count());
+        const auto path = std::filesystem::path(home) / "embeddings.cache";
+        embeddingCache = std::make_unique<EmbeddingCache>(
+            path.string(), ih::Sha256::hex(identity));
+        embeddingCache->load();
+    }
+
+    bool embedCached(const std::string &text, std::vector<float> *embedding,
+                     RankStats *stats) {
+        if (text.empty()) {
+            embedding->clear();
+            return true;
+        }
+        ensureEmbeddingCache();
+        const auto key = ih::Sha256::hash(text);
+        if (embeddingCache && embeddingCache->get(key, embedding)) {
+            if (stats) ++stats->cacheHits;
+            return true;
+        }
+        if (!embed(text, embedding)) return false;
+        if (!embedding->empty() && embeddingCache)
+            embeddingCache->put(key, *embedding);
+        if (stats) ++stats->computed;
+        return true;
     }
 
     bool embed(const std::string &text, std::vector<float> *embedding) {
@@ -1006,18 +1166,21 @@ bool Session::generateChat(const std::string &text,
 
 bool Session::rank(const std::string &query,
                    const std::vector<std::string> &documents,
-                   std::vector<float> *scores) {
+                   std::vector<float> *scores, RankStats *stats) {
+    if (stats) *stats = RankStats();
     scores->assign(documents.size(), 0.0f);
     if (query.empty() || documents.empty()) return true;
     const size_t limit = std::min<size_t>(documents.size(), 64);
     std::vector<std::vector<float>> documentEmbeddings;
     documentEmbeddings.reserve(limit);
     std::vector<float> queryEmbedding;
-    if (!impl_->embed(query, &queryEmbedding) || queryEmbedding.empty()) return false;
+    if (!impl_->embedCached(query, &queryEmbedding, stats) ||
+        queryEmbedding.empty())
+        return false;
     for (size_t index = 0; index < limit; ++index) {
         std::vector<float> documentEmbedding;
         const auto text = documents[index].substr(0, 4000);
-        if (!impl_->embed(text, &documentEmbedding)) return false;
+        if (!impl_->embedCached(text, &documentEmbedding, stats)) return false;
         if (documentEmbedding.size() != queryEmbedding.size()) {
             documentEmbeddings.push_back({});
             continue;
@@ -1034,7 +1197,10 @@ bool Session::rank(const std::string &query,
         for (size_t i = 0; i < center.size(); ++i) center[i] += embedding[i];
         ++valid;
     }
-    if (valid == 0) return true;
+    if (valid == 0) {
+        if (impl_->embeddingCache) impl_->embeddingCache->flush();
+        return true;
+    }
     for (auto &value : center) value /= float(valid);
     auto normalize = [](std::vector<float> *values) {
         double norm = 0.0;
@@ -1058,6 +1224,7 @@ bool Session::rank(const std::string &query,
             dot += double(queryEmbedding[i]) * documentEmbedding[i];
         (*scores)[index] = float(std::max(-1.0, std::min(1.0, dot)));
     }
+    if (impl_->embeddingCache) impl_->embeddingCache->flush();
     return true;
 }
 

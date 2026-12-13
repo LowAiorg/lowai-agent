@@ -11,6 +11,7 @@
 #include <QTextStream>
 
 #include <algorithm>
+#include <chrono>
 #include <csignal>
 #include <memory>
 #include <string>
@@ -200,13 +201,22 @@ bool runRanking(julia_ih::Session *session, const QJsonObject &request,
         if (documents.size() >= 64) break;
     }
     std::vector<float> scores;
-    if (!session->rank(toUtf8(request.value("query").toString()), documents, &scores)) {
+    julia_ih::RankStats stats;
+    const auto started = std::chrono::steady_clock::now();
+    if (!session->rank(toUtf8(request.value("query").toString()), documents,
+                       &scores, &stats)) {
         *error = "No se pudieron calcular los embeddings.";
         return false;
     }
+    const double seconds =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - started)
+            .count();
     QJsonArray values;
     for (const auto score : scores) values.append(double(score));
-    *out = QJsonObject{{"type", "rank"}, {"scores", values}};
+    *out = QJsonObject{{"type", "rank"}, {"scores", values},
+                       {"cache_hits", qint64(stats.cacheHits)},
+                       {"cache_misses", qint64(stats.computed)},
+                       {"rank_seconds", seconds}};
     return true;
 }
 

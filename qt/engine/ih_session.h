@@ -69,6 +69,11 @@ struct GenerationOutput {
     int64_t draftAccepted = 0;
 };
 
+struct RankStats {
+    int64_t cacheHits = 0;
+    int64_t computed = 0;
+};
+
 class Session {
 public:
     explicit Session(SessionOptions options);
@@ -89,9 +94,10 @@ public:
     bool generatePlan(const std::string &system, const std::string &text,
                       GenerationOutput *output);
     // Mean-pooled hidden-state embeddings and cosine ranking. The chat cache is
-    // restored after the embedding pass.
+    // restored after the embedding pass. Embeddings are cached by text hash and
+    // model identity under JULIA_HOME.
     bool rank(const std::string &query, const std::vector<std::string> &documents,
-              std::vector<float> *scores);
+              std::vector<float> *scores, RankStats *stats = nullptr);
     bool generateCode(const std::string &text, GenerationOutput *output);
     bool generateTitle(const std::string &text, GenerationOutput *output);
 
