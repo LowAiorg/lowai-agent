@@ -7,6 +7,7 @@ Scenarios:
    a later turn of the same conversation still reports cached tokens.
 3. Invalid ranking requests are reported as JSON errors.
 4. A second process reuses the persistent embedding cache without recomputing.
+5. Pruning by MV2 conversation id removes stale vectors and forces a recompute.
 """
 import argparse
 import json
@@ -22,6 +23,8 @@ DOCUMENTS = [
     "Rex es un perro que ladra a los coches.",
     "Ayer compré pan y tomates en el mercado.",
 ]
+IDS = ["conv-a", "conv-b", "conv-c", "conv-d"]
+SCOPE = "/tmp/mv2-rank-test"
 
 
 class Engine:
@@ -55,8 +58,13 @@ class Engine:
         self.process.stdin.flush()
         return self.receive("answer")
 
-    def rank(self, query, documents):
+    def rank(self, query, documents, ids=None, scope=None, prune=False):
         request = dict(action="rank", query=query, documents=documents)
+        if ids is not None:
+            request["document_ids"] = ids
+        if scope is not None:
+            request["scope"] = scope
+            request["prune"] = prune
         self.process.stdin.write(json.dumps(request) + "\n")
         self.process.stdin.flush()
         return self.receive("rank")
@@ -83,7 +91,8 @@ def verify(engine, model, backend):
     home = tempfile.mkdtemp(prefix="julia-rank-cache-")
     warm = Engine(engine, model, backend, home)
     try:
-        ranked = warm.rank("¿Cómo se llama mi mascota que maúlla?", DOCUMENTS)
+        ranked = warm.rank("¿Cómo se llama mi mascota que maúlla?", DOCUMENTS,
+                           IDS, SCOPE, True)
         scores = ranked.get("scores", [])
         first_rank_seconds = ranked.get("rank_seconds", 0.0)
         if len(scores) != len(DOCUMENTS):
@@ -111,7 +120,8 @@ def verify(engine, model, backend):
 
     cached = Engine(engine, model, backend, home)
     try:
-        repeated = cached.rank("¿Cómo se llama mi mascota que maúlla?", DOCUMENTS)
+        repeated = cached.rank("¿Cómo se llama mi mascota que maúlla?", DOCUMENTS,
+                               IDS, SCOPE, True)
         if repeated["scores"] != scores:
             raise RuntimeError("El índice persistente devolvió otras puntuaciones")
         if repeated.get("cache_misses", -1) != 0:
@@ -122,6 +132,14 @@ def verify(engine, model, backend):
         if repeated.get("rank_seconds", 0.0) >= first_rank_seconds:
             raise RuntimeError(
                 f"El índice persistente no fue más rápido: {repeated.get('rank_seconds')} >= {first_rank_seconds}")
+        pruned = cached.rank("¿Qué animal ladra?", DOCUMENTS[:2], IDS[:2],
+                             SCOPE, True)
+        if pruned.get("cache_pruned", 0) < 2:
+            raise RuntimeError(
+                f"La poda no retiró las conversaciones ausentes: {pruned.get('cache_pruned', 0)}")
+        recomputed = cached.rank("¿Cómo se llama mi mascota que maúlla?", [DOCUMENTS[3]], [IDS[3]], SCOPE, True)
+        if recomputed.get("cache_misses", 0) != 1:
+            raise RuntimeError("La conversación podada no se recalculó")
     finally:
         cached.close()
         import shutil
@@ -131,6 +149,8 @@ def verify(engine, model, backend):
         status="ok", backend=backend, model=Path(model).name,
         scores=scores, cached_after_rank=second["cached_tokens"],
         persistent_hits=repeated["cache_hits"],
+        pruned=pruned["cache_pruned"],
+        recomputed_after_prune=recomputed["cache_misses"],
         first_rank_seconds=round(first_rank_seconds, 4),
         cached_rank_seconds=round(repeated["rank_seconds"], 6),
         answer=second["text"]), ensure_ascii=False))

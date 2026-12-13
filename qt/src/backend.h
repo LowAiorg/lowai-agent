@@ -19,7 +19,9 @@ public:
     bool sendChat(const QString &text, const QJsonArray &history,
                   const QJsonObject &memory = {}, const QJsonObject &forgotten = {},
                   const QString &conversation = {}, const QJsonObject &shared = {});
-    bool rank(const QString &query, const QJsonArray &documents);
+    bool rank(const QString &query, const QJsonArray &documents,
+              const QJsonArray &ids = {}, const QString &scope = {},
+              bool prune = false);
     bool sendPlan(const QString &system, const QString &text, const QString &id);
     bool indexProject(const QString &path);
     void setIndexDirectory(const QString &path) { indexDirectory_ = path; }

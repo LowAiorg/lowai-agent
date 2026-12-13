@@ -184,10 +184,16 @@ bool Backend::sendChat(const QString &text, const QJsonArray &history,
     return true;
 }
 
-bool Backend::rank(const QString &query, const QJsonArray &documents) {
+bool Backend::rank(const QString &query, const QJsonArray &documents,
+                   const QJsonArray &ids, const QString &scope, bool prune) {
     if (!canSend() || query.trimmed().isEmpty() || documents.isEmpty()) return false;
-    const QJsonObject request{{"action", "rank"}, {"query", query},
-                              {"documents", documents}};
+    QJsonObject request{{"action", "rank"}, {"query", query},
+                        {"documents", documents}};
+    if (!ids.isEmpty()) request.insert("document_ids", ids);
+    if (!scope.isEmpty()) {
+        request.insert("scope", scope);
+        request.insert("prune", prune);
+    }
     busy_ = true;
     if (!writeRequest(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n')) {
         busy_ = false;

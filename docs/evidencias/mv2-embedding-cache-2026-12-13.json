@@ -6,12 +6,14 @@
   "backend": "cpu",
   "cache": {
     "path": "$JULIA_HOME/embeddings.cache",
-    "format": "JEMB version 1",
+    "format": "JEMB version 2 (reads version 1)",
     "key": "SHA-256 of the text",
     "invalidation": "SHA-256 of model path, file size and mtime",
     "contents": "only L2-normalized float vectors; no conversation text",
     "max_entries": 8192,
-    "write": "temporary file + rename"
+    "write": "temporary file + rename",
+    "metadata": "scope (MV2 memory path) and conversation id per vector",
+    "pruning": "a rank request with prune=true removes vectors of that scope whose conversation id is not in document_ids"
   },
   "command": "python3 qt/tests/mv2_rank.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu",
   "query": "¿Cómo se llama mi mascota que maúlla?",
@@ -21,7 +23,12 @@
     "Rex es un perro que ladra a los coches.",
     "Ayer compré pan y tomates en el mercado."
   ],
-  "scores": [0.3202255964279175, -0.1670476347208023, -0.12876027822494507, 0.028510190546512604],
+  "scores": [
+    0.3202255964279175,
+    -0.1670476347208023,
+    -0.12876027822494507,
+    0.028510190546512604
+  ],
   "first_process": {
     "cache_hits": 0,
     "cache_misses": 5,
@@ -38,6 +45,23 @@
     "persistent_across_processes": true,
     "no_recomputation_on_hit": true,
     "identical_scores": true,
-    "chat_cache_preserved": true
+    "chat_cache_preserved": true,
+    "prune_by_conversation": true
+  },
+  "pruning": {
+    "scope": "/tmp/mv2-rank-test",
+    "kept": [
+      "conv-a",
+      "conv-b"
+    ],
+    "pruned": 2,
+    "removed_conversations": [
+      "conv-c",
+      "conv-d"
+    ],
+    "later_query": {
+      "cache_misses": 1,
+      "meaning": "the pruned conversation was embedded again"
+    }
   }
 }

@@ -72,6 +72,15 @@ struct GenerationOutput {
 struct RankStats {
     int64_t cacheHits = 0;
     int64_t computed = 0;
+    int64_t pruned = 0;
+};
+
+struct RankOptions {
+    // Optional conversation ids parallel to the document list. When `prune` is
+    // set, cached vectors for this scope whose id is not in `ids` are removed.
+    std::vector<std::string> ids;
+    std::string scope;
+    bool prune = false;
 };
 
 class Session {
@@ -97,7 +106,8 @@ public:
     // restored after the embedding pass. Embeddings are cached by text hash and
     // model identity under JULIA_HOME.
     bool rank(const std::string &query, const std::vector<std::string> &documents,
-              std::vector<float> *scores, RankStats *stats = nullptr);
+              std::vector<float> *scores, RankStats *stats = nullptr,
+              const RankOptions &options = RankOptions());
     bool generateCode(const std::string &text, GenerationOutput *output);
     bool generateTitle(const std::string &text, GenerationOutput *output);
 

@@ -551,13 +551,16 @@ neuronales ya están implementados. La búsqueda semántica reconstruye el estad
 la conversación tras cada embedding, así que no rompe la caché del chat. Los
 vectores se guardan en `$JULIA_HOME/embeddings.cache`, direccionados por el hash
 del texto e invalidados por ruta, tamaño y fecha del GGUF; el archivo solo
-contiene vectores normalizados, nunca el texto. Una segunda búsqueda reutiliza
-los cinco vectores y baja de 0,56 s a 0,0001 s. Queda un modelo de embeddings
-dedicado y un manifiesto por conversación que permita podar entradas obsoletas
-sin depender del hash del texto; hoy se usa el modelo de chat cargado y se limita
-cada consulta a 64 conversaciones. La prueba de aceptación —recuperar un hecho
-después de superar la ventana de contexto y dejar de recuperarlo tras
-borrarlo— se ejecuta en la sección 9.
+contiene vectores normalizados, nunca el texto. Cada vector guarda además el
+ámbito —la ruta de la memoria MV2— y el id de conversación. Al buscar sobre una
+memoria, el motor poda los vectores de ese ámbito cuyas conversaciones ya no
+existen. Una segunda búsqueda reutiliza los cinco vectores y baja de 0,56 s a
+0,0001 s; tras podar dos conversaciones, la siguiente consulta a una de ellas
+vuelve a calcular exactamente un vector. Queda un modelo de embeddings dedicado;
+hoy se usa el modelo de chat cargado y se limita cada consulta a 64
+conversaciones. La prueba de aceptación —recuperar un hecho después de superar la
+ventana de contexto y dejar de recuperarlo tras borrarlo— se ejecuta en la
+sección 9.
 
 ### 7.5 Privacidad y control
 
@@ -951,7 +954,7 @@ en otra GPU. Evidencia:
 | Aceleración DSpark CPU | Superar al objetivo 8B A1B | No: 24 tokens en 13,99 s frente a 9,84 s; aceptación 65,2 % |
 | DSpark con objetivo OpenCL | Mismo texto y menos brecha | Verificado: texto idéntico; 48 tokens 15,96 s frente a 8,68 s |
 | Embebido semántico MV2 | La consulta elige la conversación correcta | Verificado: gato 0,320 frente a −0,167; caché de 97 tokens intacta |
-| Índice de embeddings MV2 | Reutilizar vectores entre procesos | Verificado: 5 aciertos, 0 recálculos, 0,56 s → 0,0001 s; mismo orden |
+| Índice de embeddings MV2 | Reutilizar vectores entre procesos y podar conversaciones | Verificado: 5 aciertos, 0 recálculos, 0,56 s → 0,0001 s; 2 vectores podados y 1 recalculado |
 | Fallback de atención | KV cuantizada y GPU sin SG32 conservan la ruta anterior | Sin cambios de texto |
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
@@ -1002,8 +1005,8 @@ Prioridades:
 2. Instantánea del estado LFM2: completada para reintentos del último turno,
    cambio de conversación, cancelación y contexto lleno.
 3. Índice de memoria por hilo, olvido, fusión entre conversaciones, búsqueda
-   MV2 semántica e índice persistente de embeddings: completado; siguiente paso,
-   modelo de embeddings dedicado y poda por conversación.
+   MV2 semántica, índice persistente y poda por conversación: completado;
+   siguiente paso, modelo de embeddings dedicado.
 4. OpenCL de la UHD 620: completado con perfilado desactivado, decode `sg`,
    prefill MoE agrupado y atención flash por subgrupos. `auto` mantiene los
    modelos densos en CPU y usa OpenCL para LFM2/MoE. Falta repetir en otras

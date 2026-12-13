@@ -200,11 +200,19 @@ bool runRanking(julia_ih::Session *session, const QJsonObject &request,
         documents.push_back(toUtf8(value.toString()));
         if (documents.size() >= 64) break;
     }
+    julia_ih::RankOptions options;
+    const auto ids = request.value("document_ids").toArray();
+    for (const auto &value : ids) {
+        if (!value.isString()) continue;
+        options.ids.push_back(toUtf8(value.toString()));
+    }
+    options.scope = toUtf8(request.value("scope").toString());
+    options.prune = request.value("prune").toBool(false);
     std::vector<float> scores;
     julia_ih::RankStats stats;
     const auto started = std::chrono::steady_clock::now();
     if (!session->rank(toUtf8(request.value("query").toString()), documents,
-                       &scores, &stats)) {
+                       &scores, &stats, options)) {
         *error = "No se pudieron calcular los embeddings.";
         return false;
     }
@@ -216,6 +224,7 @@ bool runRanking(julia_ih::Session *session, const QJsonObject &request,
     *out = QJsonObject{{"type", "rank"}, {"scores", values},
                        {"cache_hits", qint64(stats.cacheHits)},
                        {"cache_misses", qint64(stats.computed)},
+                       {"cache_pruned", qint64(stats.pruned)},
                        {"rank_seconds", seconds}};
     return true;
 }

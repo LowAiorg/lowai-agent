@@ -654,10 +654,13 @@ private:
         if (!accepted) return;
         if (backend_.ready() && !backend_.busy()) {
             QJsonArray documents;
-            for (const auto &conversation : conversations)
+            QJsonArray ids;
+            for (const auto &conversation : conversations) {
                 documents.append(conversation.text.left(4000));
+                ids.append(conversation.id);
+            }
             pendingMv2Conversations_ = conversations;
-            if (backend_.rank(query, documents)) {
+            if (backend_.rank(query, documents, ids, path, true)) {
                 status_->setText("Calculando relevancia semántica local…");
                 return;
             }

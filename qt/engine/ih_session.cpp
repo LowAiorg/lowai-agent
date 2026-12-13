@@ -18,6 +18,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <thread>
 #include <unordered_map>
 #include <stdexcept>
@@ -69,7 +70,13 @@ class EmbeddingCache {
 public:
     using Key = ih::Sha256::Digest;
     static constexpr uint32_t kMagic = 0x4a454d42;  // JEMB
-    static constexpr uint32_t kVersion = 1;
+    static constexpr uint32_t kVersion = 2;
+
+    struct Entry {
+        std::vector<float> values;
+        std::string scope;
+        std::string id;
+    };
 
     EmbeddingCache(std::string path, std::string modelKey)
         : path_(std::move(path)), modelKey_(std::move(modelKey)) {}
@@ -84,7 +91,8 @@ public:
         uint32_t count = 0;
         in.read(reinterpret_cast<char *>(&magic), sizeof(magic));
         in.read(reinterpret_cast<char *>(&version), sizeof(version));
-        if (!in || magic != kMagic || version != kVersion) return false;
+        if (!in || magic != kMagic || (version != 1 && version != kVersion))
+            return false;
         in.read(reinterpret_cast<char *>(&keySize), sizeof(keySize));
         if (!in || keySize == 0 || keySize > 4096) return false;
         std::string modelKey(keySize, '\0');
@@ -96,20 +104,36 @@ public:
         for (uint32_t index = 0; index < count; ++index) {
             Key key{};
             uint32_t dim = 0;
+            uint32_t scopeSize = 0;
+            uint32_t idSize = 0;
             in.read(reinterpret_cast<char *>(key.data()), key.size());
             in.read(reinterpret_cast<char *>(&dim), sizeof(dim));
-            if (!in || dim == 0 || dim > 65536) {
+            if (version >= 2) {
+                in.read(reinterpret_cast<char *>(&scopeSize), sizeof(scopeSize));
+                in.read(reinterpret_cast<char *>(&idSize), sizeof(idSize));
+            }
+            if (!in || dim == 0 || dim > 65536 || scopeSize > 4096 ||
+                idSize > 4096) {
                 entries_.clear();
                 return false;
             }
-            std::vector<float> values(dim);
-            in.read(reinterpret_cast<char *>(values.data()),
+            Entry entry;
+            entry.values.resize(dim);
+            in.read(reinterpret_cast<char *>(entry.values.data()),
                     static_cast<std::streamsize>(dim * sizeof(float)));
+            if (scopeSize > 0) {
+                entry.scope.resize(scopeSize);
+                in.read(entry.scope.data(), static_cast<std::streamsize>(scopeSize));
+            }
+            if (idSize > 0) {
+                entry.id.resize(idSize);
+                in.read(entry.id.data(), static_cast<std::streamsize>(idSize));
+            }
             if (!in) {
                 entries_.clear();
                 return false;
             }
-            entries_.emplace(key, std::move(values));
+            entries_.emplace(key, std::move(entry));
         }
         return true;
     }
@@ -117,15 +141,34 @@ public:
     bool get(const ih::Sha256::Digest &key, std::vector<float> *values) const {
         const auto found = entries_.find(key);
         if (found == entries_.end()) return false;
-        *values = found->second;
+        *values = found->second.values;
         return true;
     }
 
-    void put(const ih::Sha256::Digest &key, std::vector<float> values) {
+    void put(const ih::Sha256::Digest &key, std::vector<float> values,
+             std::string scope = {}, std::string id = {}) {
         if (entries_.size() >= kMaxEmbeddingEntries && entries_.count(key) == 0)
             entries_.erase(entries_.begin());
-        entries_.insert_or_assign(key, std::move(values));
+        entries_.insert_or_assign(
+            key, Entry{std::move(values), std::move(scope), std::move(id)});
         dirty_ = true;
+    }
+
+    int64_t prune(const std::string &scope, const std::vector<std::string> &ids) {
+        if (scope.empty() || ids.empty()) return 0;
+        std::set<std::string> keep(ids.begin(), ids.end());
+        int64_t removed = 0;
+        for (auto entry = entries_.begin(); entry != entries_.end();) {
+            if (entry->second.scope == scope &&
+                keep.count(entry->second.id) == 0) {
+                entry = entries_.erase(entry);
+                ++removed;
+            } else {
+                ++entry;
+            }
+        }
+        if (removed > 0) dirty_ = true;
+        return removed;
     }
 
     bool flush() {
@@ -147,12 +190,22 @@ public:
         out.write(modelKey_.data(), static_cast<std::streamsize>(modelKey_.size()));
         out.write(reinterpret_cast<const char *>(&count), sizeof(count));
         for (const auto &entry : entries_) {
-            const uint32_t dim = static_cast<uint32_t>(entry.second.size());
+            const uint32_t dim = static_cast<uint32_t>(entry.second.values.size());
+            const uint32_t scopeSize =
+                static_cast<uint32_t>(entry.second.scope.size());
+            const uint32_t idSize = static_cast<uint32_t>(entry.second.id.size());
             out.write(reinterpret_cast<const char *>(entry.first.data()),
                       entry.first.size());
             out.write(reinterpret_cast<const char *>(&dim), sizeof(dim));
-            out.write(reinterpret_cast<const char *>(entry.second.data()),
-                      static_cast<std::streamsize>(entry.second.size() * sizeof(float)));
+            out.write(reinterpret_cast<const char *>(&scopeSize), sizeof(scopeSize));
+            out.write(reinterpret_cast<const char *>(&idSize), sizeof(idSize));
+            out.write(reinterpret_cast<const char *>(entry.second.values.data()),
+                      static_cast<std::streamsize>(entry.second.values.size() *
+                                                   sizeof(float)));
+            out.write(entry.second.scope.data(),
+                      static_cast<std::streamsize>(entry.second.scope.size()));
+            out.write(entry.second.id.data(),
+                      static_cast<std::streamsize>(entry.second.id.size()));
             if (!out) return false;
         }
         out.close();
@@ -169,7 +222,7 @@ public:
 private:
     std::string path_;
     std::string modelKey_;
-    std::map<Key, std::vector<float>> entries_;
+    std::map<Key, Entry> entries_;
     bool dirty_ = false;
 };
 
@@ -674,7 +727,8 @@ struct Session::Impl {
     }
 
     bool embedCached(const std::string &text, std::vector<float> *embedding,
-                     RankStats *stats) {
+                     RankStats *stats, const std::string &scope = {},
+                     const std::string &id = {}) {
         if (text.empty()) {
             embedding->clear();
             return true;
@@ -687,7 +741,7 @@ struct Session::Impl {
         }
         if (!embed(text, embedding)) return false;
         if (!embedding->empty() && embeddingCache)
-            embeddingCache->put(key, *embedding);
+            embeddingCache->put(key, *embedding, scope, id);
         if (stats) ++stats->computed;
         return true;
     }
@@ -1178,10 +1232,18 @@ bool Session::generateChat(const std::string &text,
 
 bool Session::rank(const std::string &query,
                    const std::vector<std::string> &documents,
-                   std::vector<float> *scores, RankStats *stats) {
+                   std::vector<float> *scores, RankStats *stats,
+                   const RankOptions &options) {
     if (stats) *stats = RankStats();
     scores->assign(documents.size(), 0.0f);
     if (query.empty() || documents.empty()) return true;
+    impl_->ensureEmbeddingCache();
+    if (options.prune && !options.scope.empty() && !options.ids.empty() &&
+        impl_->embeddingCache) {
+        const auto pruned =
+            impl_->embeddingCache->prune(options.scope, options.ids);
+        if (stats) stats->pruned += pruned;
+    }
     const size_t limit = std::min<size_t>(documents.size(), 64);
     std::vector<std::vector<float>> documentEmbeddings;
     documentEmbeddings.reserve(limit);
@@ -1189,10 +1251,13 @@ bool Session::rank(const std::string &query,
     if (!impl_->embedCached(query, &queryEmbedding, stats) ||
         queryEmbedding.empty())
         return false;
+    const bool named = options.ids.size() >= documents.size();
     for (size_t index = 0; index < limit; ++index) {
         std::vector<float> documentEmbedding;
         const auto text = documents[index].substr(0, 4000);
-        if (!impl_->embedCached(text, &documentEmbedding, stats)) return false;
+        const std::string id = named ? options.ids[index] : std::string();
+        if (!impl_->embedCached(text, &documentEmbedding, stats, options.scope, id))
+            return false;
         if (documentEmbedding.size() != queryEmbedding.size()) {
             documentEmbeddings.push_back({});
             continue;
