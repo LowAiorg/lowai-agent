@@ -556,9 +556,11 @@ contiene vectores normalizados, nunca el texto. Cada vector guarda además el
 memoria, el motor poda los vectores de ese ámbito cuyas conversaciones ya no
 existen. Una segunda búsqueda reutiliza los cinco vectores y baja de 0,56 s a
 0,0001 s; tras podar dos conversaciones, la siguiente consulta a una de ellas
-vuelve a calcular exactamente un vector. Queda un modelo de embeddings dedicado;
-hoy se usa el modelo de chat cargado y se limita cada consulta a 64
-conversaciones. La prueba de aceptación —recuperar un hecho después de superar la
+vuelve a calcular exactamente un vector. `JULIA_EMBEDDING_MODEL` permite cargar un
+GGUF dedicado solo para embeddings; si no se define, se usa el modelo de chat. El
+modelo dedicado corre en CPU, se reinicia por texto y nunca toca la caché del
+chat, y el índice incluye su identidad para no mezclar vectores de modelos
+distintos. La prueba de aceptación —recuperar un hecho después de superar la
 ventana de contexto y dejar de recuperarlo tras borrarlo— se ejecuta en la
 sección 9.
 
@@ -955,6 +957,7 @@ en otra GPU. Evidencia:
 | DSpark con objetivo OpenCL | Mismo texto y menos brecha | Verificado: texto idéntico; 48 tokens 15,96 s frente a 8,68 s |
 | Embebido semántico MV2 | La consulta elige la conversación correcta | Verificado: gato 0,320 frente a −0,167; caché de 97 tokens intacta |
 | Índice de embeddings MV2 | Reutilizar vectores entre procesos y podar conversaciones | Verificado: 5 aciertos, 0 recálculos, 0,56 s → 0,0001 s; 2 vectores podados y 1 recalculado |
+| Modelo de embeddings dedicado | Independiente del modelo de chat | Verificado: Qwen 0.5B de chat + LFM2 230M de embeddings; `ready` lo declara y la caché del chat queda intacta |
 | Fallback de atención | KV cuantizada y GPU sin SG32 conservan la ruta anterior | Sin cambios de texto |
 | LFM2 rewind | Misma salida que sesión limpia en greedy | Verificado: 5/5 CPU y 3/3 OpenCL con respuesta idéntica; 101 tokens restaurados; prefill mediano 0,26 s frente a 1,60 s en CPU y 0,33 s frente a 1,06 s en OpenCL |
 | Cambio de conversación | A recupera su punto tras dos turnos de B | Verificado: 3/3 CPU y 2/2 OpenCL; 97 tokens restaurados |
@@ -1005,8 +1008,8 @@ Prioridades:
 2. Instantánea del estado LFM2: completada para reintentos del último turno,
    cambio de conversación, cancelación y contexto lleno.
 3. Índice de memoria por hilo, olvido, fusión entre conversaciones, búsqueda
-   MV2 semántica, índice persistente y poda por conversación: completado;
-   siguiente paso, modelo de embeddings dedicado.
+   MV2 semántica, índice persistente, poda por conversación y modelo de
+   embeddings dedicado: completado.
 4. OpenCL de la UHD 620: completado con perfilado desactivado, decode `sg`,
    prefill MoE agrupado y atención flash por subgrupos. `auto` mantiene los
    modelos densos en CPU y usa OpenCL para LFM2/MoE. Falta repetir en otras
@@ -1060,6 +1063,7 @@ Prioridades:
 - [Forward DSpark 2026-12-13](evidencias/dspark-forward-2026-12-13.json)
 - [Ranking semántico MV2 2026-12-13](evidencias/mv2-rank-2026-12-13.json)
 - [Índice persistente de embeddings MV2 2026-12-13](evidencias/mv2-embedding-cache-2026-12-13.json)
+- [Modelo de embeddings dedicado 2026-12-13](evidencias/mv2-dedicated-embedding-2026-12-13.json)
 - [Resumen de latencia 2026-12-09](evidencias/latencia-2026-12-09-resumen.json)
 - [Hilos y afinidad 2/4/8 2026-12-12](evidencias/cpu-hilos-2-8-2026-12-12.json)
 - [Carga controlada CPU 2026-12-12](evidencias/cpu-carga-10-2026-12-12.json)
@@ -1313,6 +1317,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [dspark-forward-2026-12-13.json](evidencias/dspark-forward-2026-12-13.json)
 - [mv2-rank-2026-12-13.json](evidencias/mv2-rank-2026-12-13.json)
 - [mv2-embedding-cache-2026-12-13.json](evidencias/mv2-embedding-cache-2026-12-13.json)
+- [mv2-dedicated-embedding-2026-12-13.json](evidencias/mv2-dedicated-embedding-2026-12-13.json)
 - [gpu-speculative-2026-12-12.json](evidencias/gpu-speculative-2026-12-12.json)
 - [gpu-moe-2026-12-12.json](evidencias/gpu-moe-2026-12-12.json)
 - [gpu-moe-agrupado-2026-12-12.json](evidencias/gpu-moe-agrupado-2026-12-12.json)

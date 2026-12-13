@@ -277,6 +277,7 @@ int main() {
 
     julia_ih::SessionOptions options;
     options.modelPath = toUtf8(settings.modelPath);
+    options.embeddingModelPath = toUtf8(qEnvironmentVariable("JULIA_EMBEDDING_MODEL"));
     options.systemPrompt = toUtf8(settings.systemPrompt);
     options.context = settings.context;
     options.maxTokens = settings.maxTokens;
@@ -313,6 +314,7 @@ int main() {
     }
 
     const bool opencl = speculative ? speculative->opencl() : session->opencl();
+    if (session) session->prepareEmbeddings();
     const auto backendName = speculative ? speculative->backend() : session->backend();
     const auto familyName = speculative ? speculative->family() : session->family();
     const auto templateName =
@@ -335,6 +337,8 @@ int main() {
                       {"chat_template", fromUtf8(templateName)}};
     if (!deviceName.empty()) ready.insert("device", fromUtf8(deviceName));
     if (session) ready.insert("threads", session->threads());
+    if (session && !session->embeddingModel().empty())
+        ready.insert("embedding_model", fromUtf8(session->embeddingModel()));
     if (speculative) {
         ready.insert("speculative", true);
         ready.insert("draft_model", fromUtf8(speculative->draftModel()));

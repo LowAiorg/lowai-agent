@@ -12,6 +12,8 @@ namespace julia_ih {
 
 struct SessionOptions {
     std::string modelPath;
+    // Optional dedicated embedding GGUF. Empty keeps using the chat model.
+    std::string embeddingModelPath;
     std::string backend;  // vacío = automático; cpu | opencl_gen9 | auto
     std::string device;
     std::string systemPrompt;
@@ -113,6 +115,9 @@ public:
 
     const std::string &backend() const;
     const std::string &device() const;
+    // Loads the optional dedicated embedding GGUF before the first rank call.
+    void prepareEmbeddings();
+    std::string embeddingModel() const;
     const std::string &family() const;
     const std::string &chatTemplate() const;
     int64_t context() const;

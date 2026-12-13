@@ -1,0 +1,34 @@
+{
+  "kind": "mv2_dedicated_embedding_model",
+  "created_at": "2026-12-13",
+  "engine": ".build/qt-sdd/engine/julia-inference-engine",
+  "chat_model": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+  "embedding_model": "LFM2.5-230M-Q4_K_M.gguf",
+  "configuration": {
+    "env": "JULIA_EMBEDDING_MODEL=/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+    "embedding_backend": "cpu",
+    "embedding_context": 512
+  },
+  "command": "JULIA_EMBEDDING_MODEL=LFM2.5-230M python3 qt/tests/mv2_rank.py .build/qt-sdd/engine/julia-inference-engine qwen2.5-0.5b.gguf --backend cpu",
+  "ready": {
+    "embedding_model_reported": true,
+    "chat_backend": "cpu"
+  },
+  "query": "¿Cómo se llama mi mascota que maúlla?",
+  "scores": [0.3202255964279175, -0.1670476347208023, -0.12876027822494507, 0.028510190546512604],
+  "first_rank_seconds": 0.4447,
+  "cached_rank_seconds": 0.000125,
+  "persistent_hits": 5,
+  "chat_cache_after_rank": 80,
+  "checks": {
+    "chat_and_embedding_models_are_independent": true,
+    "embedding_model_reported_in_ready": true,
+    "cache_keyed_by_embedding_model": true,
+    "chat_cache_preserved": true
+  },
+  "notes": [
+    "The dedicated model is optional; without JULIA_EMBEDDING_MODEL the chat model is used.",
+    "The embedding model runs on the CPU reference path and is reset per text, so it never touches the chat KV cache.",
+    "A failed dedicated model falls back to the chat model and uses the chat model identity for the cache."
+  ]
+}

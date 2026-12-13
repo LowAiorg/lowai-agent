@@ -129,6 +129,8 @@ def verify(engine, model, backend):
         if repeated.get("cache_hits", 0) != len(DOCUMENTS) + 1:
             raise RuntimeError(
                 f"El índice persistente solo reutilizó {repeated.get('cache_hits', 0)} vectores")
+        if os.environ.get("JULIA_EMBEDDING_MODEL") and not warm.ready.get("embedding_model"):
+            raise RuntimeError("El modelo de embeddings dedicado no se cargó")
         if repeated.get("rank_seconds", 0.0) >= first_rank_seconds:
             raise RuntimeError(
                 f"El índice persistente no fue más rápido: {repeated.get('rank_seconds')} >= {first_rank_seconds}")
@@ -147,6 +149,7 @@ def verify(engine, model, backend):
 
     print(json.dumps(dict(
         status="ok", backend=backend, model=Path(model).name,
+        embedding_model=warm.ready.get("embedding_model"),
         scores=scores, cached_after_rank=second["cached_tokens"],
         persistent_hits=repeated["cache_hits"],
         pruned=pruned["cache_pruned"],

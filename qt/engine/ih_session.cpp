@@ -677,6 +677,13 @@ struct Session::Impl {
     bool opencl = false;
     std::unique_ptr<EmbeddingCache> embeddingCache;
     bool embeddingCacheDisabled = false;
+    std::unique_ptr<ih::GgufModel> embeddingGguf;
+    ih::ArchitectureSpec embeddingSpec;
+    ih::GgufTokenizer embeddingTokenizer;
+    ih::LlamaWeights embeddingWeights;
+    std::unique_ptr<ih::LlamaCpu> embeddingCpu;
+    bool embeddingModelTried = false;
+    int64_t embeddingContext = 0;
 
     explicit Impl(SessionOptions value) : options(std::move(value)) {}
 
@@ -704,16 +711,47 @@ struct Session::Impl {
         else if (gpu) gpu->import_session_state(state);
     }
 
+    void ensureEmbeddingModel() {
+        if (embeddingModelTried) return;
+        embeddingModelTried = true;
+        if (options.embeddingModelPath.empty() ||
+            options.embeddingModelPath == options.modelPath)
+            return;
+        try {
+            embeddingGguf = std::make_unique<ih::GgufModel>(
+                options.embeddingModelPath, std::nullopt, false);
+            embeddingGguf->open();
+            embeddingSpec = ih::resolve_architecture(*embeddingGguf);
+            const auto validation = ih::validate_model(*embeddingGguf);
+            if (!validation.ok()) throw std::runtime_error("invalid embedding model");
+            embeddingTokenizer =
+                ih::GgufTokenizer::from_gguf(embeddingGguf->metadata());
+            embeddingWeights =
+                ih::load_llama_weights(*embeddingGguf, embeddingSpec, true);
+            embeddingContext = std::max<int64_t>(
+                64, std::min<int64_t>(512, embeddingSpec.context_length));
+            embeddingCpu = std::make_unique<ih::LlamaCpu>(embeddingWeights,
+                                                          embeddingContext);
+        } catch (...) {
+            embeddingGguf.reset();
+            embeddingWeights = ih::LlamaWeights();
+            embeddingCpu.reset();
+        }
+    }
+
     void ensureEmbeddingCache() {
         if (embeddingCache || embeddingCacheDisabled) return;
+        ensureEmbeddingModel();
         const char * home = std::getenv("JULIA_HOME");
         if (home == nullptr || *home == '\0') {
             embeddingCacheDisabled = true;
             return;
         }
+        const std::string &modelPath =
+            embeddingCpu ? options.embeddingModelPath : options.modelPath;
         std::error_code error;
-        const std::filesystem::path model(options.modelPath);
-        std::string identity = options.modelPath;
+        const std::filesystem::path model(modelPath);
+        std::string identity = modelPath;
         const auto size = std::filesystem::file_size(model, error);
         if (!error) identity += ":" + std::to_string(size);
         error.clear();
@@ -724,6 +762,29 @@ struct Session::Impl {
         embeddingCache = std::make_unique<EmbeddingCache>(
             path.string(), ih::Sha256::hex(identity));
         embeddingCache->load();
+    }
+
+    bool poolHidden(const std::vector<float> &hidden, int64_t dim,
+                    std::vector<float> *embedding) {
+        if (dim <= 0 || hidden.size() % static_cast<size_t>(dim) != 0)
+            return false;
+        const int64_t count = int64_t(hidden.size()) / dim;
+        if (count <= 0) return false;
+        std::vector<float> sum(static_cast<size_t>(dim), 0.0f);
+        for (int64_t row = 0; row < count; ++row)
+            for (int64_t col = 0; col < dim; ++col)
+                sum[static_cast<size_t>(col)] +=
+                    hidden[static_cast<size_t>(row) * dim + col];
+        double norm = 0.0;
+        for (auto &value : sum) {
+            value /= float(count);
+            norm += double(value) * value;
+        }
+        norm = std::sqrt(norm);
+        if (norm > 0.0)
+            for (auto &value : sum) value = float(value / norm);
+        *embedding = std::move(sum);
+        return true;
     }
 
     bool embedCached(const std::string &text, std::vector<float> *embedding,
@@ -749,6 +810,24 @@ struct Session::Impl {
     bool embed(const std::string &text, std::vector<float> *embedding) {
         embedding->clear();
         if (text.empty()) return true;
+        ensureEmbeddingModel();
+        if (embeddingCpu) {
+            try {
+                auto ids = embeddingTokenizer.encode(text, false, true);
+                const int64_t limit = std::max<int64_t>(8, embeddingContext / 2);
+                if (int64_t(ids.size()) > limit)
+                    ids.resize(static_cast<size_t>(limit));
+                if (ids.empty()) return true;
+                embeddingCpu->reset();
+                const auto hidden = embeddingCpu->forward_embedding_hidden(ids);
+                embeddingCpu->reset();
+                return poolHidden(hidden, embeddingSpec.embedding_length,
+                                  embedding);
+            } catch (...) {
+                embeddingCpu->reset();
+                return false;
+            }
+        }
         std::vector<uint8_t> savedState;
         std::vector<int32_t> savedCached;
         bool interrupted = false;
@@ -767,23 +846,7 @@ struct Session::Impl {
             if (!savedState.empty()) restoreState(savedState);
             else resetState();
             interrupted = false;
-            const int64_t dim = spec.embedding_length;
-            if (dim <= 0 || hidden.size() % static_cast<size_t>(dim) != 0) return false;
-            const int64_t count = int64_t(hidden.size()) / dim;
-            std::vector<float> sum(static_cast<size_t>(dim), 0.0f);
-            for (int64_t row = 0; row < count; ++row)
-                for (int64_t col = 0; col < dim; ++col)
-                    sum[static_cast<size_t>(col)] += hidden[static_cast<size_t>(row) * dim + col];
-            double norm = 0.0;
-            for (auto &value : sum) {
-                value /= float(count);
-                norm += double(value) * value;
-            }
-            norm = std::sqrt(norm);
-            if (norm > 0.0)
-                for (auto &value : sum) value = float(value / norm);
-            *embedding = std::move(sum);
-            return true;
+            return poolHidden(hidden, spec.embedding_length, embedding);
         } catch (...) {
             if (interrupted) {
                 cached = savedCached;
@@ -1360,6 +1423,11 @@ bool Session::generateTitle(const std::string &text, GenerationOutput *output) {
 
 const std::string &Session::backend() const { return impl_->backend; }
 const std::string &Session::device() const { return impl_->device; }
+std::string Session::embeddingModel() const {
+    return impl_->embeddingCpu ? impl_->options.embeddingModelPath
+                               : std::string();
+}
+void Session::prepareEmbeddings() { impl_->ensureEmbeddingModel(); }
 const std::string &Session::family() const { return impl_->family; }
 const std::string &Session::chatTemplate() const { return impl_->templateName; }
 int64_t Session::context() const { return impl_->context; }
