@@ -186,6 +186,35 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
     return true;
 }
 
+bool runPrime(julia_ih::Session *session, const QJsonObject &request,
+              QJsonObject *out, QString *error) {
+    std::vector<julia_ih::HistoryEntry> history;
+    const auto entries = request.value("history").toArray();
+    for (const auto &value : entries) {
+        const auto item = value.toObject();
+        auto role = item.value("role").toString();
+        if (role == "tool") role = "assistant";
+        if ((role != "user" && role != "assistant") ||
+            !item.value("text").isString())
+            continue;
+        history.push_back({toUtf8(role), toUtf8(item.value("text").toString()),
+                           toUtf8(item.value("timestamp").toString())});
+    }
+    const auto memory = parseMemory(request.value("memory").toObject());
+    const auto forgotten = parseMemory(request.value("memory_forget").toObject(), true);
+    const auto shared = parseMemory(request.value("memory_global").toObject());
+    julia_ih::GenerationOutput output;
+    if (!session->prime(history, memory, forgotten, shared,
+                        toUtf8(request.value("conversation").toString()), &output)) {
+        *error = fromUtf8(output.error);
+        return false;
+    }
+    *out = QJsonObject{{"type", "primed"},
+                       {"cached_tokens", qint64(output.cachedTokens)},
+                       {"prefill_seconds", output.prefillSeconds}};
+    return true;
+}
+
 bool runRanking(julia_ih::Session *session, const QJsonObject &request,
                 QJsonObject *out, QString *error) {
     if (!request.value("query").isString() ||
@@ -376,6 +405,19 @@ int main() {
             const auto models = ModelCatalog::entries(&catalogError);
             if (!catalogError.isEmpty()) event({{"type", "error"}, {"text", catalogError}});
             else event({{"type", "catalog"}, {"models", models}});
+            continue;
+        }
+        if (action == "prime") {
+            QJsonObject response;
+            if (speculative) {
+                event({{"type", "error"}, {"text", "La precarga no está disponible en modo especulativo."}});
+                continue;
+            }
+            if (!runPrime(session.get(), request, &response, &error)) {
+                event({{"type", "error"}, {"text", error}});
+                continue;
+            }
+            event(response);
             continue;
         }
         if (action == "rank") {

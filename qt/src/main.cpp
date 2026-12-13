@@ -375,6 +375,8 @@ public:
                 return;
             }
             refreshConversations(); render();
+            primePending_ = true;
+            primeActiveConversation();
         });
         connect(renameConversation_, &QAction::triggered, this, [this] {
             if (!store_) return;
@@ -411,7 +413,11 @@ public:
                                  .arg(summary.imported).arg(summary.skipped).arg(summary.invalid));
         });
         connect(conversations_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {
-            if (store_ && index >= 0 && store_->select(conversations_->itemData(index).toString())) render();
+            if (store_ && index >= 0 && store_->select(conversations_->itemData(index).toString())) {
+                render();
+                primePending_ = true;
+                primeActiveConversation();
+            }
         });
         connect(&backend_, &Backend::statusChanged, status_, &QLabel::setText);
         connect(&backend_, &Backend::stateChanged, this, [this] { updateSend(); });
@@ -465,10 +471,14 @@ public:
             }
             appendAnswer(text);
         });
+        connect(&backend_, &Backend::stateChanged, this, [this] {
+            primeActiveConversation();
+        });
         connect(&backend_, &Backend::requestFailed, this, [this](const QString &text) {
 #ifdef JULIA_UI_MV2
             pendingMv2Conversations_.clear();
 #endif
+            primePending_ = false;
             append("error", text);
             finishAgent();
         });
@@ -585,6 +595,8 @@ private:
         }
         refreshConversations();
         render();
+        primePending_ = true;
+        primeActiveConversation();
     }
 #ifdef JULIA_UI_MV2
     bool importMv2Conversation(const Mv2Conversation &conversation) {
@@ -599,6 +611,8 @@ private:
         }
         refreshConversations();
         render();
+        primePending_ = true;
+        primeActiveConversation();
         return true;
     }
 
@@ -865,8 +879,30 @@ private:
         updateSend();
     }
 
+    void primeActiveConversation() {
+        if (!primePending_ || !store_ || !backend_.ready() || backend_.busy())
+            return;
+        const auto active = store_->active();
+        const auto id = active.value("id").toString();
+        if (id.isEmpty() || primedConversations_.contains(id)) {
+            primePending_ = false;
+            return;
+        }
+        const auto history = active.value("messages").toArray();
+        const auto memory = active.value("memory").toObject();
+        const auto forgotten = active.value("memory_forget").toObject();
+        const auto shared = shareMemory_ && shareMemory_->isChecked()
+                                ? store_->fusedMemory()
+                                : QJsonObject{};
+        if (backend_.prime(history, memory, forgotten, id, shared)) {
+            primedConversations_.insert(id);
+            primePending_ = false;
+        }
+    }
+
     void submitText(const QString &text, bool clearInput) {
         if (text.isEmpty() || !store_ || backend_.busy() || dictation_.state() != QProcess::NotRunning) return;
+        primePending_ = false;
         if (agentButton_->isChecked()) {
             if (!backend_.ready()) { status_->setText("Espera a que el motor esté listo para usar herramientas."); return; }
             if (!ensureProject()) return;
@@ -1074,6 +1110,8 @@ private:
     QAction *speechAction_ = nullptr;
     QProcess speech_;
     bool agentActive_ = false;
+    bool primePending_ = false;
+    QSet<QString> primedConversations_;
     bool agentFast_ = false;
     QString agentTask_;
     QJsonArray agentSteps_;

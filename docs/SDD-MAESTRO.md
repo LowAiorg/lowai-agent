@@ -281,9 +281,12 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
 ### 5.4 Cuellos de botella y siguiente iteración
 
 1. **Prefill de prompts largos.** Es el coste dominante en el primer turno. La
-   reutilización de prefijos al volver a una conversación ya está implementada;
-   queda precargar la tarjeta de memoria y medir cómo evoluciona el coste de
-   capturar puntos en conversaciones largas.
+   reutilización de prefijos al volver a una conversación y la precarga del
+   sistema con la tarjeta de memoria ya están implementadas: la acción `prime`
+   guarda el prefijo estable al seleccionar una conversación y el primer turno lo
+   restaura. En LFM2 CPU el prefill del primer turno baja de 0,637 s a 0,131 s
+   (OpenCL: 0,336 s → 0,086 s); en Qwen2.5-0.5B CPU, de 2,422 s a 0,508 s. Queda
+   medir cómo evoluciona el coste de capturar puntos en conversaciones largas.
 2. **Estado recurrente de LFM2.** Implementado: se conservan hasta cuatro
    fronteras de turno etiquetadas por conversación (KV y estado shortconv) y, si
    la petición diverge, se restaura la más reciente de ese hilo que sigue siendo
@@ -894,6 +897,7 @@ en otra GPU. Evidencia:
 | Primer token del perfil rápido | < 1 s en CPU de referencia | CPU: mediana 1,03 s, a 32 ms del objetivo. OpenCL: 0,37 s. |
 | Segundo turno generativo | Primer token < 0,8 s y caché > 0 | Cumplido: CPU 0,24 s; OpenCL 0,11 s; caché > 0. |
 | Tercer turno con caché | Primer token < 0,8 s | Cumplido: CPU 0,25 s; OpenCL 0,12 s. |
+| Precarga de memoria | El primer turno reutiliza sistema + tarjeta | Verificado: LFM2 CPU 0,637 s → 0,131 s; OpenCL 0,336 s → 0,086 s; Qwen 2,422 s → 0,508 s |
 | Carga del modelo | < 0,5 s | Medido: 0,08 s |
 | Memoria de dos turnos | Recupera el nombre del gato | Medido con LFM2 y Qwen |
 | Recuerdo explícito | Responde sin generar tokens | Medido: 0 tokens, respuesta directa |
@@ -1336,6 +1340,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [paquete-sdd-2026-12-06.json](evidencias/paquete-sdd-2026-12-06.json)
 - [cambio-conversacion-lfm2-2026-12-12.json](evidencias/cambio-conversacion-lfm2-2026-12-12.json)
 - [lfm2-20-2026-12-13.json](evidencias/lfm2-20-2026-12-13.json)
+- [memory-prime-2026-12-13.json](evidencias/memory-prime-2026-12-13.json)
 - [cancelacion-lfm2-2026-12-12.json](evidencias/cancelacion-lfm2-2026-12-12.json)
 - [contexto-lleno-lfm2-2026-12-12.json](evidencias/contexto-lleno-lfm2-2026-12-12.json)
 - [memoria-compartida-2026-12-12.json](evidencias/memoria-compartida-2026-12-12.json)

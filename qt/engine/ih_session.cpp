@@ -1045,6 +1045,56 @@ struct Session::Impl {
 
     void setError(const std::string &message) { error = message; }
 
+    bool prime(const std::vector<int32_t> &ids, const std::string &conversation,
+               GenerationOutput *output) {
+        output->ok = false;
+        if (ids.empty()) {
+            output->ok = true;
+            return true;
+        }
+        if (int64_t(ids.size()) >= context) {
+            output->error = "La memoria inicial no cabe en el contexto configurado.";
+            return false;
+        }
+        try {
+            resetState();
+            cachePoints.clear();
+            cachePointBytes = 0;
+            const auto started = std::chrono::steady_clock::now();
+            const int64_t chunkSize =
+                gpu ? std::min<int64_t>(64, gpu->max_batch()) : 64;
+            for (int64_t offset = 0; offset < int64_t(ids.size());
+                 offset += chunkSize) {
+                const int64_t count =
+                    std::min<int64_t>(chunkSize, int64_t(ids.size()) - offset);
+                std::vector<int32_t> chunk(
+                    ids.begin() + static_cast<std::ptrdiff_t>(offset),
+                    ids.begin() + static_cast<std::ptrdiff_t>(offset + count));
+                if (cpu)
+                    cpu->forward(chunk, offset, ih::LogitRows::none);
+                else
+                    gpu->forward(chunk, offset,
+                                 ih::OpenCLModel::LogitRows::none, nullptr);
+            }
+            cached = ids;
+            captureCachePoint(cached, conversation);
+            const auto finished = std::chrono::steady_clock::now();
+            output->ok = true;
+            output->cachedTokens = int64_t(ids.size());
+            output->promptTokens = int64_t(ids.size());
+            output->prefillSeconds =
+                std::chrono::duration<double>(finished - started).count();
+            output->totalSeconds = output->prefillSeconds;
+            output->finishReason = "primed";
+            return true;
+        } catch (const std::exception &failure) {
+            reset();
+            output->error = std::string("Falló la precarga de memoria: ") +
+                            failure.what();
+            return false;
+        }
+    }
+
     bool generate(const std::vector<ih::ChatMessage> &messages, bool cacheable,
                   double temperature, int64_t maxTokens, GenerationOutput *output,
                   const LogitsFilter &filter = {}, const StopCondition &stop = {},
@@ -1291,6 +1341,34 @@ bool Session::generateChat(const std::string &text,
     messages.push_back(std::move(user));
     return impl_->generate(messages, true, impl_->options.temperature,
                            impl_->options.maxTokens, output, {}, {}, delta, conversation);
+}
+
+bool Session::prime(const std::vector<HistoryEntry> &history,
+                    const MemoryFacts &storedMemory,
+                    const MemoryFacts &forgottenMemory,
+                    const MemoryFacts &sharedMemory,
+                    const std::string &conversation, GenerationOutput *output) {
+    output->ok = false;
+    try {
+        ih::ChatMessage system;
+        system.role = "system";
+        system.content = impl_->options.systemPrompt;
+        MemoryFacts localFacts = storedMemory;
+        applyForget(localFacts, forgottenMemory);
+        mergeFacts(localFacts, factsFromHistory(history, forgottenMemory));
+        MemoryFacts facts = localFacts;
+        mergeMissing(facts, sharedMemory);
+        const auto remembered = memoryCard(facts);
+        if (!remembered.empty())
+            system.content += "\nMemoria de esta conversación: " + remembered;
+        const auto rendered = impl_->chatTemplate.render({system}, false);
+        const auto ids = impl_->tokenizer.encode(rendered, true, true);
+        return impl_->prime(ids, conversation, output);
+    } catch (const std::exception &failure) {
+        output->error = std::string("Falló la precarga de memoria: ") +
+                        failure.what();
+        return false;
+    }
 }
 
 bool Session::rank(const std::string &query,

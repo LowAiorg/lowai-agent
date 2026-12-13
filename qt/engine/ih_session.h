@@ -104,6 +104,13 @@ public:
                       const MemoryFacts &sharedMemory = {});
     bool generatePlan(const std::string &system, const std::string &text,
                       GenerationOutput *output);
+    // Prefills the stable system + memory prefix of a conversation so the first
+    // turn can restore it instead of processing it again.
+    bool prime(const std::vector<HistoryEntry> &history,
+               const MemoryFacts &storedMemory,
+               const MemoryFacts &forgottenMemory,
+               const MemoryFacts &sharedMemory,
+               const std::string &conversation, GenerationOutput *output);
     // Mean-pooled hidden-state embeddings and cosine ranking. The chat cache is
     // restored after the embedding pass. Embeddings are cached by text hash and
     // model identity under JULIA_HOME.

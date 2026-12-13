@@ -1,0 +1,50 @@
+{
+  "kind": "memory_prime",
+  "created_at": "2026-12-13",
+  "engine": ".build/qt-sdd/engine/julia-inference-engine",
+  "command": "python3 qt/tests/memory_prime.py .build/qt-sdd/engine/julia-inference-engine MODEL --backend BACKEND",
+  "scenario": {
+    "memory": {"cat": {"value": "Nube", "updated": "2026-12-12T10:00:00Z"}},
+    "question": "Escribe una frase breve sobre el mar.",
+    "conversation": "prime-test"
+  },
+  "results": [
+    {
+      "model": "LFM2.5-230M-Q4_K_M.gguf",
+      "backend": "cpu",
+      "primed_tokens": 74,
+      "prime_seconds": 0.523,
+      "chat_cached_tokens": 74,
+      "chat_prefill_seconds": 0.131,
+      "clean_prefill_seconds": 0.637,
+      "same_text": true
+    },
+    {
+      "model": "LFM2.5-230M-Q4_K_M.gguf",
+      "backend": "opencl_gen9",
+      "primed_tokens": 74,
+      "prime_seconds": 0.298,
+      "chat_cached_tokens": 74,
+      "chat_prefill_seconds": 0.086,
+      "clean_prefill_seconds": 0.336,
+      "same_text": true
+    },
+    {
+      "model": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "backend": "cpu",
+      "primed_tokens": 73,
+      "prime_seconds": 1.81,
+      "chat_cached_tokens": 72,
+      "chat_prefill_seconds": 0.508,
+      "clean_prefill_seconds": 2.422,
+      "same_text": true
+    }
+  ],
+  "conclusion": "Priming the system message with the memory card removes most of the first-turn prefill while producing the same greedy text. The UI primes once per conversation when the engine becomes ready and does not re-prime after ordinary turns, so the warm conversation cache is preserved.",
+  "checks": {
+    "prefix_reused": true,
+    "same_text_as_clean_session": true,
+    "cpu_and_opencl": true,
+    "dense_qwen": true
+  }
+}

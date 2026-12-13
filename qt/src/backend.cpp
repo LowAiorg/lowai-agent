@@ -204,6 +204,24 @@ bool Backend::rank(const QString &query, const QJsonArray &documents,
     return true;
 }
 
+bool Backend::prime(const QJsonArray &history, const QJsonObject &memory,
+                    const QJsonObject &forgotten, const QString &conversation,
+                    const QJsonObject &shared) {
+    if (!canSend() || speculative_) return false;
+    QJsonObject request{{"action", "prime"}, {"history", history},
+                        {"memory", memory}, {"memory_forget", forgotten},
+                        {"conversation", conversation}};
+    if (!shared.isEmpty()) request.insert("memory_global", shared);
+    busy_ = true;
+    if (!writeRequest(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n')) {
+        busy_ = false;
+        return false;
+    }
+    emit stateChanged();
+    emit statusChanged(tr("Preparando memoria local…"));
+    return true;
+}
+
 bool Backend::writeRequest(const QByteArray &data) {
     if (process_.write(data) != data.size()) {
         fail(tr("No se pudo enviar el mensaje al motor."));
@@ -260,6 +278,7 @@ void Backend::handleLine(const QByteArray &line) {
         readyStatus_ = text.isEmpty() ? tr("Lista") : text;
         starting_ = false;
         cppEngine_ = event.value("engine").toString() == "julia-cpp";
+        speculative_ = event.value("speculative").toBool();
         if (cppEngine_) gpuLayers_ = event.value("gpu_layers_requested").toInt();
         if (!pending_.isEmpty()) {
             const auto request = pending_;
@@ -281,6 +300,12 @@ void Backend::handleLine(const QByteArray &line) {
             emit planReceived(text);
         }
         emit stateChanged();
+    } else if (type == "primed" && busy_) {
+        busy_ = false;
+        emit primedReceived(event.value("cached_tokens").toInteger(),
+                            event.value("prefill_seconds").toDouble());
+        emit stateChanged();
+        emit statusChanged(readyStatus_);
     } else if (type == "rank" && busy_ && planId_.isEmpty() && !indexPending_) {
         busy_ = false;
         emit rankingReceived(event.value("scores").toArray());

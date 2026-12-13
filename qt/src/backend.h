@@ -22,6 +22,9 @@ public:
     bool rank(const QString &query, const QJsonArray &documents,
               const QJsonArray &ids = {}, const QString &scope = {},
               bool prune = false);
+    bool prime(const QJsonArray &history, const QJsonObject &memory,
+               const QJsonObject &forgotten, const QString &conversation,
+               const QJsonObject &shared = {});
     bool sendPlan(const QString &system, const QString &text, const QString &id);
     bool indexProject(const QString &path);
     void setIndexDirectory(const QString &path) { indexDirectory_ = path; }
@@ -46,6 +49,7 @@ signals:
     void answerReceived(const QString &text);
     void generationCancelled();
     void rankingReceived(const QJsonArray &scores);
+    void primedReceived(qint64 cachedTokens, double seconds);
     void memoryUpdated(const QJsonObject &memory);
     void planReceived(const QString &text);
     void indexCompleted(const QString &text);
@@ -74,6 +78,7 @@ private:
     bool preserveConfig_ = false;
     bool ready_ = false;
     bool busy_ = false;
+    bool speculative_ = false;
     bool starting_ = false;
     bool cancelRequested_ = false;
     bool switching_ = false;
