@@ -301,8 +301,11 @@ defecto; no sustituye la mediana de veinte sesiones que exige la sección 9.
 5. **OpenCL.** Validado y optimizado en Intel UHD 620 con LFM2.5-230M. El
    perfilado queda desactivado por defecto, el decode usa subgrupos y el estado
    recurrente se reinicia en la primera petición. La ruta fusionada de shortconv
-   sigue opt-in. Falta repetir en otras GPU y controladores antes de generalizar
-   el resultado.
+   sigue opt-in. Las series de veinte sesiones muestran que Qwen2.5 denso es más
+   rápido en CPU (0,5B: 10,4 s de primer token en OpenCL frente a 3,4 s en CPU;
+   1,5B pierde la ventaja de caché tras el primer turno). Por eso `auto` deja los
+   modelos densos en CPU, elige OpenCL para LFM2/MoE y respeta una elección
+   explícita de OpenCL. Falta repetir en otras GPU y controladores.
 6. **Generación especulativa.** Implementada como modo experimental con
    `JULIA_SPECULATIVE_MODEL`. Verifica bloques de draft y restaura la instantánea
    del objetivo si hay rechazo. El par 230M → 1.2B produce el mismo texto pero no
@@ -903,7 +906,10 @@ en otra GPU. Evidencia:
 | Enrutador rápido | Lista, lee y crea con rutas seguras | Prueba CTest |
 | Cambio de motor | Relanza y conserva conversación | Prueba de protocolo |
 | Estado vacío | Ilustración y texto accesible | Render Qt |
-| Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M CPU/OpenCL, Qwen2.5-1.5B CPU y Qwen2.5-0.5B CPU; faltan otras GPU. |
+| Veinte sesiones | Mediana y p95 publicadas | LFM2.5-230M CPU/OpenCL, Qwen2.5-1.5B CPU/OpenCL y Qwen2.5-0.5B CPU/OpenCL; faltan otras GPU. |
+| Qwen2.5-0.5B OpenCL | Competir con CPU | No: primer token 10,36 s frente a 3,44 s en CPU |
+| Qwen2.5-1.5B OpenCL | Competir con CPU y conservar caché | No: 6,14/7,70/9,85 s frente a 8,16/2,22/2,88 s en CPU |
+| Backend `auto` | Denso en CPU, LFM2/MoE en OpenCL | Verificado: denso `cpu`, LFM2 `opencl_gen9`; override explícito respetado |
 | Afinidad de CPU | No usar más hilos que núcleos disponibles | Verificado con `sched_getaffinity` |
 | Carga controlada | Medir con CPU 0-3 saturadas | Turno 1: 2,21 s frente a 1,03 s en reposo |
 | Orden alterno | LFM2 y Qwen sin sesgo de orden | 10 pares; medianas estables |
@@ -996,7 +1002,8 @@ Prioridades:
    MV2 semántica e índice persistente de embeddings: completado; siguiente paso,
    modelo de embeddings dedicado y poda por conversación.
 4. OpenCL de la UHD 620: completado con perfilado desactivado, decode `sg`,
-   prefill MoE agrupado y atención flash por subgrupos. Falta repetir en otras
+   prefill MoE agrupado y atención flash por subgrupos. `auto` mantiene los
+   modelos densos en CPU y usa OpenCL para LFM2/MoE. Falta repetir en otras
    GPU/controladores; conservar UHD 620 como referencia.
 5. Generación especulativa: implementada y correcta; DSpark ejecuta su forward y
    reproduce el texto greedy del objetivo con objetivo CPU u OpenCL. No acelera
@@ -1055,6 +1062,8 @@ Prioridades:
 - [Serie Qwen2.5-0.5B CPU 2026-12-12](evidencias/cpu-qwen05-20-2026-12-12.json)
 - [Ciclo de vida del paquete Debian 2026-12-12](evidencias/paquete-lifecycle-2026-12-12.json)
 - [Serie Qwen2.5-1.5B CPU 2026-12-12](evidencias/cpu-qwen15-20-2026-12-12.json)
+- [Serie Qwen2.5-0.5B/1.5B OpenCL 2026-12-13](evidencias/gpu-qwen-20-2026-12-13.json)
+- [Política de backend automático 2026-12-13](evidencias/backend-auto-2026-12-13.json)
 - [Prueba de ciclo de vida](../scripts/ci/check-qt-deb-lifecycle.sh)
 - [Evidencias históricas](evidencias/)
 
@@ -1266,6 +1275,8 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [cpu-order-10-2026-12-12.json](evidencias/cpu-order-10-2026-12-12.json)
 - [cpu-qwen05-20-2026-12-12.json](evidencias/cpu-qwen05-20-2026-12-12.json)
 - [cpu-qwen15-20-2026-12-12.json](evidencias/cpu-qwen15-20-2026-12-12.json)
+- [gpu-qwen-20-2026-12-13.json](evidencias/gpu-qwen-20-2026-12-13.json)
+- [backend-auto-2026-12-13.json](evidencias/backend-auto-2026-12-13.json)
 - [continuacion-gemma3-cpu-turbo3.json](evidencias/continuacion-gemma3-cpu-turbo3.json)
 - [diff-check.log](evidencias/continuacion-sdd/diff-check.log)
 - [julia-fmt.log](evidencias/continuacion-sdd/julia-fmt.log)

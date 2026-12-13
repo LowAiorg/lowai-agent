@@ -54,6 +54,14 @@ constexpr size_t kMaxCachePoints = 4;
 constexpr size_t kMaxCachePointBytes = 192u * 1024u * 1024u;
 constexpr size_t kMaxEmbeddingEntries = 8192;
 
+// Auto keeps dense chat models on the CPU: the 20-session runs show that the
+// OpenCL path loses to the CPU on Qwen2.5, while LFM2 and the grouped/expert
+// paths are the ones the GPU kernels were tuned for.
+bool prefersOpenCL(const ih::ArchitectureSpec &spec) {
+    return spec.architecture == "lfm2" || spec.architecture == "lfm2moe" ||
+           spec.expert_count > 0;
+}
+
 // Content-addressed embedding cache. The file is keyed by a model identity
 // (path, size and mtime) so changing the GGUF invalidates every vector. Only
 // float vectors are stored; the conversation text never leaves the process.
@@ -847,10 +855,14 @@ struct Session::Impl {
             std::optional<std::string> deviceFilter;
             if (!options.device.empty()) deviceFilter = options.device;
             if (backend == "auto") {
-                try {
-                    ih::select_opencl_device(deviceFilter);
-                    backend = "opencl_gen9";
-                } catch (...) {
+                if (prefersOpenCL(spec)) {
+                    try {
+                        ih::select_opencl_device(deviceFilter);
+                        backend = "opencl_gen9";
+                    } catch (...) {
+                        backend = "cpu";
+                    }
+                } else {
                     backend = "cpu";
                 }
             }
