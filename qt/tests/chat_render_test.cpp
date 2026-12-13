@@ -12,6 +12,7 @@
 class ChatRenderTest : public QObject {
     Q_OBJECT
 private slots:
+    void initTestCase();
     void selectsBundledEngineByDefault();
     void rendersPersistedImageAndCode();
     void togglesPersistedThinking();
@@ -26,6 +27,10 @@ private slots:
     void sharesMemoryAcrossConversations();
     void indexesSelectedProjectFromChat();
 };
+
+void ChatRenderTest::initTestCase() {
+    qputenv("JULIA_AUTO_MODEL", "0");
+}
 
 void ChatRenderTest::selectsBundledEngineByDefault() {
     QTemporaryDir directory;

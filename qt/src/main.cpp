@@ -32,6 +32,9 @@
 #include <QLocale>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QProgressDialog>
+#include <QProcess>
+#include <QRegularExpression>
 #include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -502,11 +505,17 @@ public:
         const auto savedModel = saved.value("engine/model").toString();
         if (environmentModel.isEmpty() && !savedModel.isEmpty() && QFileInfo::exists(savedModel))
             backend_.setInitialModel(savedModel);
+        else if (environmentModel.isEmpty())
+            prepareFirstModel(saved, environmentModel, savedModel);
         backend_.setIndexDirectory(previewDirectory() + "/index");
         backend_.start(backendPath());
     }
 
     ~ChatWindow() override {
+        // Stop late engine output before store_ and the widgets are destroyed.
+        disconnect(&backend_, nullptr, this, nullptr);
+        disconnect(&speech_, nullptr, this, nullptr);
+        disconnect(&dictation_, nullptr, this, nullptr);
         if (dictation_.state() == QProcess::NotRunning) return;
         dictation_.disconnect(this);
         dictation_.closeWriteChannel();
@@ -556,12 +565,104 @@ private:
             if (QFileInfo(candidate).isExecutable()) return candidate;
         return QStringLiteral("julia-model-download");
     }
+    static QString defaultModelDirectory() {
+        auto base = qEnvironmentVariable("JULIA_HOME");
+        if (base.isEmpty()) base = QDir::homePath() + "/.local/share/julia";
+        auto directory = qEnvironmentVariable("JULIA_MODEL_DIR");
+        if (directory.isEmpty()) directory = QDir(base).filePath("models");
+        return directory;
+    }
+
+    // First run: if no model was chosen, fetch the recommended compact model
+    // once so the application is usable right after installing the package.
+    bool prepareFirstModel(QSettings &saved, const QString &environmentModel,
+                           const QString &savedModel) {
+        if (!environmentModel.isEmpty()) return false;
+        if (!savedModel.isEmpty() && QFileInfo::exists(savedModel)) return false;
+        if (qEnvironmentVariable("JULIA_AUTO_MODEL") == "0") return false;
+        const auto directory = defaultModelDirectory();
+        const auto path = QDir(directory).filePath("lfm2.5-230m.gguf");
+        if (!QFileInfo::exists(path)) {
+            if (!QDir().mkpath(directory)) return false;
+            QProgressDialog progress("Descargando el modelo recomendado…",
+                                     "Cancelar", 0, 100, this);
+            progress.setWindowTitle("Primera ejecución");
+            progress.setWindowModality(Qt::ApplicationModal);
+            progress.setMinimumDuration(0);
+            progress.setAutoClose(false);
+            progress.setAutoReset(false);
+            QProcess download;
+            QByteArray errors;
+            connect(&download, &QProcess::readyReadStandardError, this,
+                    [&] {
+                        errors.append(download.readAllStandardError());
+                        if (errors.size() > 8192) errors = errors.right(8192);
+                        const auto matches = QRegularExpression("(\\d{1,3})%")
+                                                 .globalMatch(QString::fromUtf8(errors));
+                        auto it = matches;
+                        int percent = -1;
+                        while (it.hasNext()) percent = it.next().captured(1).toInt();
+                        if (percent >= 0) progress.setValue(qBound(0, percent, 100));
+                    });
+            connect(&progress, &QProgressDialog::canceled, this,
+                    [&] { download.terminate(); });
+            connect(&download, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+                    &progress, [&] {
+                        progress.setValue(100);
+                        progress.accept();
+                    });
+            download.start(modelDownloaderPath(),
+                           {"--id", "lfm2.5-230m", "--directory", directory});
+            if (!download.waitForStarted(10000)) {
+                progress.close();
+                return false;
+            }
+            progress.exec();
+            if (progress.wasCanceled()) {
+                download.kill();
+                download.waitForFinished(3000);
+                return false;
+            }
+            download.waitForFinished(-1);
+            if (download.exitStatus() != QProcess::NormalExit ||
+                download.exitCode() != 0 || !QFileInfo::exists(path)) {
+                progress.close();
+                QMessageBox::warning(
+                    this, "Modelo recomendado",
+                    QString("No se pudo descargar el modelo recomendado. Abre "
+                            "«Modelos» para elegir otro o revisar la conexión.\n\n") +
+                        QString::fromUtf8(errors).right(800));
+                return false;
+            }
+            progress.setValue(100);
+        }
+        saved.setValue("engine/model", path);
+        saved.sync();
+        backend_.setInitialModel(path);
+        return true;
+    }
+
     static QString previewDirectory() {
         auto dir = qEnvironmentVariable("JULIA_QT_HOME");
-        if (dir.isEmpty()) dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/julia-qt-preview";
-        QDir().mkpath(dir);
-        QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
-        return dir;
+        if (!dir.isEmpty()) {
+            QDir().mkpath(dir);
+            QFile::setPermissions(dir, QFileDevice::ReadOwner |
+                                          QFileDevice::WriteOwner |
+                                          QFileDevice::ExeOwner);
+            return dir;
+        }
+        static QString cached;
+        if (cached.isEmpty()) {
+            const auto base = QDir::homePath() + "/.local/share/julia/qt";
+            const auto old = QDir::homePath() + "/.local/share/julia-qt-preview";
+            if (!QDir(base).exists() && QDir(old).exists()) QDir().rename(old, base);
+            cached = base;
+        }
+        QDir().mkpath(cached);
+        QFile::setPermissions(cached, QFileDevice::ReadOwner |
+                                          QFileDevice::WriteOwner |
+                                          QFileDevice::ExeOwner);
+        return cached;
     }
     static QString mvpConversationsDirectory() {
         auto base = qEnvironmentVariable("JULIA_HOME");

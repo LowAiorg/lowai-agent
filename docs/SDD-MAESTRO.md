@@ -651,6 +651,15 @@ El catálogo fija URL, revisión, tamaño y SHA-256. La descarga se hace en un
 archivo temporal y se publica solo después de verificar el hash. Los pesos no se
 incluyen en el repositorio ni en el paquete.
 
+En la primera ejecución, si no hay modelo configurado, Julia descarga el perfil
+recomendado `lfm2.5-230m`, verifica su SHA-256 y arranca el motor con él. La
+operación muestra progreso y se puede cancelar. `JULIA_AUTO_MODEL=0` desactiva la
+descarga automática; `JULIA_MODEL_DIR` cambia la carpeta de modelos.
+
+Los datos de la interfaz viven en `~/.local/share/julia/qt`; si existe la carpeta
+histórica `~/.local/share/julia-qt-preview`, se migra la primera vez. Los modelos
+comparten `~/.local/share/julia/models`.
+
 ```bash
 JULIA_ENGINE=inference-engine \
 JULIA_CPP_MODEL="$HOME/.local/share/julia/models/LFM2.5-230M-Q4_K_M.gguf" \
@@ -666,11 +675,13 @@ cpack --config .build/qt-package/CPackConfig.cmake -B dist/qt-deb
 scripts/ci/check-qt-deb.sh dist/qt-deb/julia_*.deb
 ```
 
-El paquete incluye la interfaz, inference-engine, el descargador, el inspector
-MV2 y este SDD. No incluye pesos. `julia-inference-engine` queda enlazado con
-`libOpenCL` y el paquete declara la dependencia del ICD; el binario empaquetado se
-probó con `JULIA_INFERENCE_BACKEND=auto` en la UHD 620 y respondió «Hola! ¿Cómo
-estás?» desde la GPU.
+El paquete se llama **`julia`**, instala `/usr/bin/julia` y registra
+`julia.desktop` con `Exec=julia`. Incluye la interfaz, inference-engine, el
+descargador, el inspector MV2 y este SDD. No incluye pesos. Declara las
+dependencias de Qt, sus plugins de plataforma, OpenCL y TLS; en la primera
+ejecución descarga el modelo recomendado. `julia-inference-engine` queda enlazado
+con `libOpenCL` y el binario empaquetado se probó con
+`JULIA_INFERENCE_BACKEND=auto` en la UHD 620.
 
 La actualización y desinstalación se prueban con dos paquetes consecutivos:
 

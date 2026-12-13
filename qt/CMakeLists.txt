@@ -59,7 +59,7 @@ if(BUILD_TESTING)
     target_link_libraries(chat-render-test PRIVATE julia_qt_core julia_qt_widgets Qt6::Widgets Qt6::Test)
     add_dependencies(chat-render-test julia-inference-engine julia-engine-cpp)
     add_test(NAME chat-render COMMAND chat-render-test)
-    set_tests_properties(chat-render PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    set_tests_properties(chat-render PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;JULIA_AUTO_MODEL=0")
     add_executable(model-dialog-test tests/model_dialog_test.cpp)
     target_link_libraries(model-dialog-test PRIVATE julia_qt_widgets Qt6::Test)
     add_test(NAME model-dialog COMMAND model-dialog-test)
@@ -109,6 +109,9 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/dspark.py"
             $<TARGET_FILE:julia-inference-engine> --backend opencl_gen9
             --draft-backend opencl --max-tokens 16)
+        add_test(NAME auto-model COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/auto_model.py" $<TARGET_FILE:julia-qt>)
+        set_tests_properties(auto-model PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
         add_test(NAME inference-engine-backend-auto COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/backend_auto.py"
             $<TARGET_FILE:julia-inference-engine>)
@@ -159,7 +162,7 @@ if(JULIA_ENABLE_DEB)
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
     # El descargador usa el almacén TLS del sistema y requiere un backend TLS de Qt.
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS "ca-certificates, openssl")
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "ca-certificates, openssl, qt6-qpa-plugins, qt6-wayland")
     set(CPACK_DEBIAN_PACKAGE_SUGGESTS "speech-dispatcher, pulseaudio-utils, intel-opencl-icd, mesa-opencl-icd")
     set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/LowAiorg/julia")
     set(CPACK_PACKAGE_CHECKSUM SHA256)
