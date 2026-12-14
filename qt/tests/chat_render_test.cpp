@@ -22,6 +22,7 @@ private slots:
     void rejectedModelProposalDoesNotWrite();
     void composerHandlesEnterAndShiftEnter();
     void displaysRecallMetrics();
+    void distinguishesReasoningFromVisibleAnswer();
     void persistsMemoryFromAnswer();
     void forgetsConversationMemory();
     void sharesMemoryAcrossConversations();
@@ -261,8 +262,43 @@ done
     QTRY_VERIFY(send->isEnabled());
     send->click();
     QTRY_VERIFY(metrics->text().contains("0 tokens generados"));
+    QVERIFY(metrics->text().startsWith("Total "));
     QVERIFY(metrics->text().contains("primera respuesta"));
     QVERIFY(window.findChild<QTextBrowser *>()->toPlainText().contains("Luna"));
+}
+
+void ChatRenderTest::distinguishesReasoningFromVisibleAnswer() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QFile script(directory.filePath("engine"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+echo '{"type":"ready"}'
+while read -r line; do
+    case "$line" in
+      *'"action":"chat"'*)
+        echo '{"type":"delta","text":"<think>razonando"}'
+        echo '{"type":"answer","text":"<think>razonando","generated_tokens":2,"generation_seconds":0.5,"finish_reason":"length"}'
+        ;;
+      *quit*) break ;;
+    esac
+done
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    qputenv("JULIA_QT_HOME", directory.filePath("data").toUtf8());
+    qputenv("JULIA_BACKEND", script.fileName().toUtf8());
+    ChatWindow window;
+    auto *input = window.findChild<QPlainTextEdit *>();
+    auto *send = window.findChild<QPushButton *>("send");
+    auto *metrics = window.findChild<QLabel *>("metrics");
+    QVERIFY(input && send && metrics);
+    input->setPlainText("Hola");
+    QTRY_VERIFY(send->isEnabled());
+    send->click();
+    QTRY_VERIFY(metrics->text().contains("sin respuesta visible"));
+    QVERIFY(!metrics->text().contains("primera respuesta"));
+    QVERIFY(metrics->text().contains("límite de tokens alcanzado"));
 }
 
 void ChatRenderTest::persistsMemoryFromAnswer() {

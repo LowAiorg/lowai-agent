@@ -392,5 +392,4 @@ recurrente.
 - `llama.cpp` `src/llama-arch.cpp`: nombres de metadata y tensores.
 - `llama.cpp` `src/llama-vocab.cpp`: tokenizers `gemma4` y `qwen35`.
 - Estado interno: [`MODEL_COMPATIBILITY.md`](MODEL_COMPATIBILITY.md),
-  [`PLAN_EXTENSIONES.md`](PLAN_EXTENSIONES.md),
-  [`SDD_OPTIMIZACION_DECODE_GEN9.md`](SDD_OPTIMIZACION_DECODE_GEN9.md).
+  [`PLAN_EXTENSIONES.md`](PLAN_EXTENSIONES.md).

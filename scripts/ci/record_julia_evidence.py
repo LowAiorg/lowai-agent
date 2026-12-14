@@ -131,6 +131,7 @@ def load_module(name, path):
 
 DOC_SOURCES = [
     "docs/SDD-MAESTRO.md",
+    "docs/REGISTRO-HISTORICO.md",
     "scripts/ci/check_docs.py",
     "scripts/ci/check_sdd.py",
     "scripts/ci/check_deb_sdd.py",

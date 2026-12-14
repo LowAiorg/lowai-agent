@@ -264,7 +264,8 @@ void Backend::reportMetrics(const QJsonObject &event) {
     if (!std::isfinite(rate)) return;
     emit generationMeasured(tokens, rate, event.value("cached_tokens").toInteger(),
                             event.value("prompt_tokens").toInteger(),
-                            event.value("prefill_seconds").toDouble());
+                            event.value("prefill_seconds").toDouble(),
+                            event.value("finish_reason").toString());
 }
 
 void Backend::handleLine(const QByteArray &line) {

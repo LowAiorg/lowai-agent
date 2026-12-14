@@ -106,6 +106,7 @@ QJsonObject describeOutput(const julia_ih::GenerationOutput &output,
         event.insert("prompt_tokens", qint64(output.promptTokens));
         event.insert("cached_tokens", qint64(output.cachedTokens));
         event.insert("generated_tokens", qint64(output.generatedTokens));
+        event.insert("finish_reason", fromUtf8(output.finishReason));
         event.insert("generation_seconds", output.totalSeconds - output.prefillSeconds);
         if (output.draftProposed > 0) {
             event.insert("draft_proposed", qint64(output.draftProposed));
@@ -145,6 +146,7 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
     const auto text = toUtf8(request.value("text").toString());
 
     julia_ih::GenerationOutput output;
+    qint64 knowledgeBytes = 0;
     bool ok = false;
     if (action == "chat") {
         std::vector<julia_ih::HistoryEntry> history;
@@ -165,6 +167,7 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
         QString knowledgeError;
         const auto knowledge = knowledgeFor(settings, request.value("text").toString(),
                                             &knowledgeError);
+        knowledgeBytes = qint64(knowledge.size());
         if (!knowledgeError.isEmpty()) {
             *error = knowledgeError;
             return false;
@@ -196,6 +199,7 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
         *out = describeOutput(output, "title", request.value("id").toString());
     else
         *out = describeOutput(output, "answer");
+    if (action == "chat") out->insert("knowledge_bytes", knowledgeBytes);
     return true;
 }
 

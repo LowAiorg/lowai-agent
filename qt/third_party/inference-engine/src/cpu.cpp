@@ -176,8 +176,10 @@ LlamaCpu::LlamaCpu(const LlamaWeights & weights, int64_t context_length, TraceSi
     }
 }
 
-bool LlamaCpu::rewind_qwen2(int64_t length) {
-    if (spec_.architecture != "qwen2" || !kv_.truncate_dense(length)) return false;
+bool LlamaCpu::rewind_dense(int64_t length) {
+    if (spec_.architecture != "qwen2" && spec_.architecture != "smollm3") return false;
+    if (spec_.shortconv_l_cache || !mamba_state_.empty() || !kv_.truncate_dense(length))
+        return false;
     position_ = length;
     return true;
 }
@@ -709,44 +711,39 @@ std::vector<float> LlamaCpu::forward(const std::vector<int32_t> & tokens,
         const int64_t group = n_heads / n_kv;
         const bool paged_layer = kv_.spec().layer_paged(layer);
         const bool evict_layer = paged_layer && kv_.spec().recent > 0;
-        auto compute_token = [&](int64_t token, int64_t absolute,
-                                 const std::vector<float> & keys,
-                                 const std::vector<float> & values, int64_t window_first) {
-            const int64_t first_position =
-                swa_layer && spec_.sliding_window > 0
-                    ? std::max<int64_t>(0, absolute - spec_.sliding_window + 1)
-                    : 0;
-            for (int64_t head = 0; head < n_heads; ++head) {
-                const int64_t kv_head = head / group;
-                const float * query = q.data() + (token * n_heads + head) * head_dim;
-                scores.assign(static_cast<size_t>(absolute + 1), kNegInf);
-                for (int64_t position = first_position; position <= absolute; ++position) {
-                    const float * key =
-                        keys.data() + ((position - window_first) * n_kv + kv_head) * head_dim;
-                    float dot = 0.0f;
-                    for (int64_t dim = 0; dim < head_dim; ++dim) {
-                        dot += query[dim] * key[dim];
-                    }
-                    scores[static_cast<size_t>(position)] = dot * scale;
+        auto compute_head = [&](int64_t token, int64_t head, const std::vector<float> & keys,
+                                const std::vector<float> & values, int64_t first_position,
+                                std::vector<float> & scores) {
+            const int64_t absolute = start + token;
+            const int64_t kv_head = head / group;
+            const float * query = q.data() + (token * n_heads + head) * head_dim;
+            scores.assign(static_cast<size_t>(absolute + 1), kNegInf);
+            for (int64_t position = first_position; position <= absolute; ++position) {
+                const float * key =
+                    keys.data() + ((position - first_position) * n_kv + kv_head) * head_dim;
+                float dot = 0.0f;
+                for (int64_t dim = 0; dim < head_dim; ++dim) {
+                    dot += query[dim] * key[dim];
                 }
-                float maximum = kNegInf;
-                for (float score : scores) {
-                    maximum = std::max(maximum, score);
-                }
-                float total = 0.0f;
-                for (float & score : scores) {
-                    score = std::exp(score - maximum);
-                    total += score;
-                }
-                const float inverse = 1.0f / total;
-                float * output = attention.data() + (token * n_heads + head) * head_dim;
-                for (int64_t position = first_position; position <= absolute; ++position) {
-                    const float probability = scores[static_cast<size_t>(position)] * inverse;
-                    const float * value =
-                        values.data() + ((position - window_first) * n_kv + kv_head) * head_dim;
-                    for (int64_t dim = 0; dim < head_dim; ++dim) {
-                        output[dim] += probability * value[dim];
-                    }
+                scores[static_cast<size_t>(position)] = dot * scale;
+            }
+            float maximum = kNegInf;
+            for (float score : scores) {
+                maximum = std::max(maximum, score);
+            }
+            float total = 0.0f;
+            for (float & score : scores) {
+                score = std::exp(score - maximum);
+                total += score;
+            }
+            const float inverse = 1.0f / total;
+            float * output = attention.data() + (token * n_heads + head) * head_dim;
+            for (int64_t position = first_position; position <= absolute; ++position) {
+                const float probability = scores[static_cast<size_t>(position)] * inverse;
+                const float * value =
+                    values.data() + ((position - first_position) * n_kv + kv_head) * head_dim;
+                for (int64_t dim = 0; dim < head_dim; ++dim) {
+                    output[dim] += probability * value[dim];
                 }
             }
         };
@@ -811,7 +808,8 @@ std::vector<float> LlamaCpu::forward(const std::vector<int32_t> & tokens,
                 kv_.write(layer, absolute, key_row, value_row);
                 const int64_t first = std::max<int64_t>(0, absolute - window + 1);
                 kv_.read_window(layer, first, absolute, window_keys, window_values);
-                compute_token(token, absolute, window_keys, window_values, first);
+                for (int64_t head = 0; head < n_heads; ++head)
+                    compute_head(token, head, window_keys, window_values, first, scores);
             }
         } else if (paged_layer) {
             const int64_t block_size = kv_.spec().block_size;
@@ -905,8 +903,15 @@ std::vector<float> LlamaCpu::forward(const std::vector<int32_t> & tokens,
                 keys_ptr = &compact_keys;
                 values_ptr = &compact_values;
             }
-            for (int64_t token = 0; token < count; ++token) {
-                compute_token(token, start + token, *keys_ptr, *values_ptr, 0);
+            // K/V are immutable here. Parallelize independent heads without
+            // changing the reduction order within a head or sharing scratch.
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(cpu_threads()) schedule(static) private(scores) \
+    if(count * n_heads * end >= 4096)
+#endif
+            for (int64_t head = 0; head < n_heads; ++head) {
+                for (int64_t token = 0; token < count; ++token)
+                    compute_head(token, head, *keys_ptr, *values_ptr, 0, scores);
             }
         }
 

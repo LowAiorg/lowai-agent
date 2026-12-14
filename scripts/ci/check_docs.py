@@ -26,7 +26,10 @@ except ImportError:  # pragma: no cover - reported as a lighter structural check
 
 REQUIRED = [
     "docs/SDD-MAESTRO.md",
-    "docs/SDD-OPENCL-MOE-7B.md",
+    "docs/REGISTRO-HISTORICO.md",
+    "qt/tests/multiturn_latency.py",
+    "qt/tests/cpu_latency.py",
+    "qt/tests/profile_smollm3.cpp",
     "LICENSE",
     "Cargo.toml",
     "Cargo.lock",
@@ -53,7 +56,7 @@ REQUIRED = [
     "scripts/export-context.sh",
 ]
 
-DOC_FILES = ["docs/SDD-MAESTRO.md", "docs/SDD-OPENCL-MOE-7B.md"]
+DOC_FILES = ["docs/SDD-MAESTRO.md", "docs/REGISTRO-HISTORICO.md"]
 
 WORKFLOWS = {
     ".github/workflows/ci.yml": [

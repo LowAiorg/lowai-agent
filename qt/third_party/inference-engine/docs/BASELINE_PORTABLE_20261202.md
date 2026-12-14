@@ -1,8 +1,6 @@
-# Primera entrega del SDD de rendimiento portable (2026-12-02)
+# Rendimiento de CPU del 2 de diciembre de 2026
 
-Implementación de la Fase 1 del
-[SDD_RENDIMIENTO_PORTABLE.md](../SDD_RENDIMIENTO_PORTABLE.md): línea base
-reproducible y barrido de hilos **antes** de tocar kernels.
+Mediciones iniciales y pruebas de hilos previas a los cambios en los kernels.
 
 Estado: recogida de datos completada; ver sección de resultados.
 

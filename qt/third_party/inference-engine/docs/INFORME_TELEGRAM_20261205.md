@@ -285,7 +285,6 @@ El estado de diciembre es sólido en modelos pequeños y medianos: **Gemma 3 (27
 - `inference engine/docs/MODEL_COMPATIBILITY.md`
 - `inference engine/docs/ANALISIS_Y_EMPAQUETADO_20261203.md`
 - `inference engine/docs/PLAN_MOTOR3_PEQUENOS.md`
-- `inference engine/docs/SDD_OPTIMIZACION_DECODE_GEN9.md`
 - `workspace/diagnoses/` (evidencias por campaña)
 
 **Comandos:**

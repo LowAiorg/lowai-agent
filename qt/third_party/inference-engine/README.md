@@ -3,9 +3,7 @@
 Motor de inferencia propio para la Intel UHD Graphics 620 (Gen9.5), escrito en
 **C++17**. Implementa los hitos **M0–M6**, la ruta **Motor 3** (E3-2–E3-6), el
 núcleo de **generación completa G3.0–G3.5**, el **batching G2.1–G2.4** y un
-**servidor local OpenAI-compatible** (`ihengine serve`) con cliente MCP, del
-[`intelHD_IA_SDD_Motor_Propio_Gen9_v0.2.md`](intelHD_IA_SDD_Motor_Propio_Gen9_v0.2.md)
-y [`../docs/sdd/SDD-GENERACION-COMPLETA.md`](../docs/sdd/SDD-GENERACION-COMPLETA.md):
+**servidor local OpenAI-compatible** (`ihengine serve`) con cliente MCP. Incluye
 contratos y manifiesto, referencia CPU, operadores OpenCL, modelo completo,
 timeline/bench, candidato Q6_K tiled y una única sesión de generación para
 CPU/OpenCL/híbrido, sin Python en el camino crítico.
@@ -50,16 +48,8 @@ IH_OPENCL_HALF_STORAGE=1 ihengine run --model /ruta/modelo.gguf \
 Para reconstruir el paquete: `tools/build_deb.sh` (Docker Ubuntu 20.04). El
 análisis completo y la matriz de dependencias están en
 [`docs/ANALISIS_Y_EMPAQUETADO_20261203.md`](docs/ANALISIS_Y_EMPAQUETADO_20261203.md).
-El estado global y el mapa de documentación están en
-[`../docs/ESTADO_ACTUAL.md`](../docs/ESTADO_ACTUAL.md) y
-[`../docs/INDICE_DOCUMENTACION.md`](../docs/INDICE_DOCUMENTACION.md). La ruta
-para pasar de CLI local a motor completo con servidor, scheduler, muestreo y
-operación está en
-[`../docs/sdd/SDD-GLOBAL-OPENCL.md`](../docs/sdd/SDD-GLOBAL-OPENCL.md); el
-detalle de generación está en
-[`../docs/sdd/SDD-GENERACION-COMPLETA.md`](../docs/sdd/SDD-GENERACION-COMPLETA.md)
-y la paridad con `llama.cpp` en
-[`../docs/sdd/ROADMAP_PARIDAD_LLAMACPP.md`](../docs/sdd/ROADMAP_PARIDAD_LLAMACPP.md).
+El [diseño de inferencia de Julia](../../../docs/SDD-MAESTRO.md) describe la
+integración en Qt y las mediciones de latencia por turno.
 
 > **Nota sobre `workspace/`:** los enlaces a `../workspace/...` de este README
 > solo resuelven en la máquina original; `workspace/` está en `.gitignore` y no
@@ -248,8 +238,6 @@ revisión de **offload de capas** están en
 global y el empaquetado `.deb` están en
 [`docs/ANALISIS_Y_EMPAQUETADO_20261203.md`](docs/ANALISIS_Y_EMPAQUETADO_20261203.md).
 
-El [SDD de optimización de decode en Gen9](docs/SDD_OPTIMIZACION_DECODE_GEN9.md) detalla la campaña de tokens/s, los controles y los criterios de adopción.
-
 ## Migración desde el prototipo Python
 
 El prototipo anterior (`intelhd_engine`, numpy/ctypes) se usó para fijar el
@@ -257,8 +245,8 @@ modelo, validar el tokenizer y los kernels OpenCL escalares, y localizar la
 primera divergencia. Sus evidencias históricas se conservan **sin modificar** en
 `workspace/diagnoses/engine-m0/`, `engine-m1/`, `engine-m2/` y `engine-m3/`.
 
-El código Python se ha retirado porque el SDD exige que ningún token, operador,
-planificador ni transferencia CPU/GPU dependa de Python. Se conservaron:
+El motor nativo procesa los tokens, ejecuta los operadores y planifica las
+transferencias CPU/GPU sin depender de Python. La migración conservó los siguientes componentes.
 
 - la lógica de referencia, reimplementada en `src/` y contrastada contra una
   fixture generada con el prototipo antes de retirarlo (`tests/fixtures/`);
@@ -273,7 +261,7 @@ lanzador JSON independiente para scripts, ya no es la vía de campañas.
 
 ## Qué implementa
 
-| Contrato (SDD §4) | Implementación |
+| Contrato | Implementación |
 |---|---|
 | `ModelReader` | GGUF v2/v3 con metadatos, descriptores, alineación, shards, rangos, solapes y SHA-256 (`src/gguf.*`) |
 | `Tokenizer` | BPE byte-level GPT-2/Llama-3 leído del GGUF; pre-tokenizadores gpt2/llama3/smollm con categorías Unicode reales (ICU) (`src/tokenizer.*`) |
@@ -652,8 +640,7 @@ y [`engine-native-e3-fusion-20261129/`](../workspace/diagnoses/engine-native-e3-
 
 ### Optimización de decode (H1–H3, experimental)
 
-El SDD [`docs/SDD_OPTIMIZACION_DECODE_GEN9.md`](docs/SDD_OPTIMIZACION_DECODE_GEN9.md)
-define tres rutas y su protocolo. Estado actual con la baseline de hoy:
+La campaña de Gen9 probó tres rutas de cálculo.
 
 - **H1 `--fuse-kv`**: fusiona las escrituras K/V; calidad bit a bit, pero
   re-medido solo **+0,8 % decode** y prefill −1,4 %. Desactivado.
@@ -729,7 +716,7 @@ define tres rutas y su protocolo. Estado actual con la baseline de hoy:
   valida y `compare-tokenizer` da **10/10** contra `llama-tokenize`; cubierto
   por `test_spm_tokenizer` en CTest.
 
-El SDD está revisado en su sección 8; H1/H3 no se sostienen con la baseline
+H1/H3 no se sostienen con la baseline
 actual (cola asíncrona, Q6_K vectorizado, t8 solo en prefill).
 
 **Plan 2026-11-30 (D72–D77):** `ROOF-01`, **H4c**, **H4d** y el **tokenizer
@@ -741,7 +728,7 @@ en decode, así que la vía de kernels continúa antes de MoE; el siguiente
 candidato es reutilizar x en memoria local para prefill y probar anchos de
 subgrupo/vector en decode. MoE **Granite-3.1-3B-A800M** sigue condicionado;
 después OLMoE. Gemma 4, Qwen3.5, más cuantización y Q5_K quedan aparcados.
-Detalle en el SDD §9 y en
+Detalle en
 [`docs/MODEL_COMPATIBILITY.md`](docs/MODEL_COMPATIBILITY.md).
 
 ### Rendimiento comparado (CPU / OpenCL / ihengine)
@@ -808,8 +795,6 @@ El sampler aplica en orden: `logit_bias` → penalizaciones → temperatura →
 `temperature=0` es `argmax` puro. Las penalizaciones usan la ventana
 `repeat_last_n` del historial prompt+generado.
 
-El detalle de fases, aceptación y riesgos está en
-[`../docs/sdd/SDD-GENERACION-COMPLETA.md`](../docs/sdd/SDD-GENERACION-COMPLETA.md).
 Evidencia:
 [`../docs/evidence/g3-generation-core-20261207.md`](../docs/evidence/g3-generation-core-20261207.md)
 y [`../docs/evidence/g3-sampler-stops-20261207.md`](../docs/evidence/g3-sampler-stops-20261207.md).
@@ -1186,5 +1171,4 @@ Pendiente inmediato:
 4. **Cobertura:** Gemma 4, Qwen3.5, Qwen3-Next/DeepSeek, Phi/Falcon y GPT-OSS
    (este último requiere MXFP4 y tokenizer `gpt-4o`). Orden en
    [`docs/PLAN_ARQUITECTURAS_PENDIENTES.md`](docs/PLAN_ARQUITECTURAS_PENDIENTES.md).
-5. **Operación:** backpressure, métricas, límites globales y CI de servicio;
-   ver [`../docs/sdd/SDD-GLOBAL-OPENCL.md`](../docs/sdd/SDD-GLOBAL-OPENCL.md).
+5. **Operación:** backpressure, métricas, límites globales y CI de servicio.

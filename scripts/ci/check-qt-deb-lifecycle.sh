@@ -24,20 +24,32 @@ new_version="$(dpkg-deb -f "$new" Version)"
 
 file_list "$old" >"$work/old.list"
 file_list "$new" >"$work/new.list"
-if ! diff -u "$work/old.list" "$work/new.list" >/dev/null; then
-    echo "El paquete nuevo añade o elimina archivos; revisa la actualización." >&2
-    diff -u "$work/old.list" "$work/new.list" >&2 || true
-    exit 1
-fi
+comm -23 "$work/old.list" "$work/new.list" >"$work/removed"
+comm -13 "$work/old.list" "$work/new.list" >"$work/added"
+while IFS= read -r file; do
+    [[ "$file" == usr/share/doc/julia/SDD-OPENCL-MOE-7B.md ]] ||
+        { echo "Eliminación inesperada en el paquete: $file" >&2; exit 1; }
+done <"$work/removed"
+while IFS= read -r file; do
+    case "$file" in
+        usr/share/doc/julia/REGISTRO-HISTORICO.md) ;;
+        usr/share/doc/julia/evidencias/latencia-2026-12-14/*.jsonl|usr/share/doc/julia/evidencias/latencia-2026-12-14/huellas.json) ;;
+        *) echo "Archivo nuevo inesperado en el paquete: $file" >&2; exit 1 ;;
+    esac
+done <"$work/added"
 
 dpkg-deb -x "$old" "$root"
 dpkg-deb -x "$new" "$root"
+# Extraction alone leaves files that dpkg removes during an upgrade.
+while IFS= read -r file; do
+    rm -- "$root/$file"
+done <"$work/removed"
 [[ "$(dpkg-deb -f "$new" Version)" == "$new_version" ]]
 test -x "$root/usr/bin/julia"
 test -x "$root/usr/bin/julia-inference-engine"
 test -s "$root/usr/share/doc/julia/SDD-MAESTRO.md"
-test -s "$root/usr/share/doc/julia/SDD-OPENCL-MOE-7B.md"
-grep -q '0.1.5\|0.1.4' "$root/usr/share/doc/julia/SDD-MAESTRO.md" || true
+test -s "$root/usr/share/doc/julia/REGISTRO-HISTORICO.md"
+test ! -e "$root/usr/share/doc/julia/SDD-OPENCL-MOE-7B.md"
 
 # Uninstall: remove every file owned by the new package and leave no files.
 while IFS= read -r file; do

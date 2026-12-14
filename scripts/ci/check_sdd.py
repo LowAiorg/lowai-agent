@@ -14,6 +14,8 @@ import tempfile
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 REVISION_RE = re.compile(r"/resolve/([0-9a-f]{40})/")
 ID_RE = re.compile(r"[a-z0-9][a-z0-9.-]*")
+ARCHIVE = Path("docs/REGISTRO-HISTORICO.md")
+LATENCY = Path("latencia-2026-12-14")
 
 
 def validate_catalog(catalog, plan):
@@ -150,7 +152,7 @@ def validate_local_evidence(catalog, evidence_path):
 def validate_license_doc(root, catalog, evidence_path):
     data = json.loads(evidence_path.read_text())
     licenses = {entry["id"]: entry.get("license") for entry in data["entries"]}
-    text = (root / "docs/SDD-MAESTRO.md").read_text().split("## Inventario histórico de licencias de los pesos", 1)[1]
+    text = (root / ARCHIVE).read_text().split("## Inventario histórico de licencias de los pesos", 1)[1]
     rows = {}
     for line in text.splitlines():
         parts = line.split("|")
@@ -272,6 +274,68 @@ def validate_manifest(manifest, evidence):
     return checks
 
 
+def validate_latency(evidence, catalog):
+    """Audit the published run without requiring access to the private chat."""
+    directory = evidence / LATENCY
+    hashes = json.loads((directory / "huellas.json").read_text())["evidence_sha256"]
+    expected = {"chat-base.jsonl", "chat-optimizado.jsonl", "control-cpu.jsonl",
+                "control-indice.jsonl", "proyecciones.jsonl"}
+    if set(hashes) != expected:
+        raise ValueError("Serie de latencia incompleta")
+    series = {}
+    for name in sorted(expected):
+        data = (directory / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != hashes[name]:
+            raise ValueError(f"Registro de latencia modificado: {name}")
+        series[name] = [json.loads(line) for line in data.splitlines()]
+
+    model = next((entry["sha256"] for entry in catalog if entry["id"] == "smollm3-3b"), None)
+    for name in ("chat-base.jsonl", "chat-optimizado.jsonl"):
+        rows = series[name]
+        if len(rows) != 5 or not model or rows[0]["model_sha256"] != model:
+            raise ValueError(f"Modelo o número de turnos incorrecto: {name}")
+        meta = rows[0]
+        if not (meta["indexed"] and meta["fixed_history"] and meta["max_tokens"] == 256
+                and meta["ready"]["backend"] == "cpu" and meta["ready"]["threads"] == 4
+                and meta["ready"]["n_ctx"] == 2048 and meta["batch"] == 256):
+            raise ValueError(f"Perfil de chat incorrecto: {name}")
+        for i, row in enumerate(rows[1:], 1):
+            if not (row["turn"] == i and row["generated_visible"] is True
+                    and 0 < row["generated_tokens"] <= 256
+                    and 0 <= row["cached_tokens"] < row["prompt_tokens"]
+                    and 0 < row["first_visible_s"] <= row["wall_s"]
+                    and row["prefill_seconds"] > 0 and row["generation_seconds"] > 0
+                    and row["prefill_seconds"] + row["generation_seconds"] <= row["wall_s"]):
+                raise ValueError(f"Turno inválido: {name} #{i}")
+
+    control = series["control-indice.jsonl"]
+    if (len(control) != 10 or control[0]["indexed"] or not control[5]["indexed"]
+            or any(control[i]["model_sha256"] != model for i in (0, 5))):
+        raise ValueError("Control documental incompleto")
+    for base, candidate in zip(control[1:5], control[6:]):
+        if not (candidate["same_output_without_index"] is True and candidate["knowledge_bytes"] == 0
+                and base["prompt_tokens"] == candidate["prompt_tokens"]
+                and base["generated_tokens"] == candidate["generated_tokens"]):
+            raise ValueError("El control documental difiere de lo publicado")
+    profile = series["proyecciones.jsonl"]
+    batches = [r["prompt_tokens"] - r["cached_tokens"] for r in control[6:]]
+    if (any(r["calls"] != 253 for r in profile)
+            or [r["batch"] for r in profile if r["batch"] > 1] != batches):
+        raise ValueError("El perfil de proyecciones no corresponde al chat")
+
+    runs = series["control-cpu.jsonl"]
+    expected_order = [(i, label) for i in range(1, 6)
+                      for label in (("base", "opt") if i % 2 else ("opt", "base"))]
+    if [(r["pair"], r["binary"]) for r in runs] != expected_order:
+        raise ValueError("Pares de CPU incompletos o desordenados")
+    for row in runs:
+        if not (row["model_sha256"] == model and row["threads"] == 4 and row["kv_dtype"] == "f32"
+                and row["pp_tokens"] == 32 and row["tg_tokens"] == len(row["generated_tokens"]) == 12
+                and row["pp_token_sha256"] == runs[0]["pp_token_sha256"]
+                and row["generated_tokens"] == runs[0]["generated_tokens"]):
+            raise ValueError("Cambió la carga de trabajo del control de CPU")
+
+
 def validate_references(evidence, manifest, docs):
     logs = {check["log"] for check in manifest["checks"]}
     manifest_names = {
@@ -332,12 +396,13 @@ def validate(root, strict_sources=False):
         (root / "memvid-agent-core/src/models_catalog.json").read_text()
     )
     sdd = (root / "docs/SDD-MAESTRO.md").read_text()
-    requirements, plan = sdd.split("## Matriz histórica de pruebas", 1)
+    archive = (root / ARCHIVE).read_text()
+    requirements, plan = archive.split("## Matriz histórica de pruebas", 1)
     plan = plan.split("## Inventario histórico de licencias de los pesos", 1)[0]
     models = validate_catalog(catalog, plan)
     for number in range(1, 12):
         if f"RF-{number:02}" not in requirements:
-            raise ValueError(f"Falta RF-{number:02} en el SDD")
+            raise ValueError(f"Falta RF-{number:02} en el registro histórico")
     licenses = validate_hf_evidence(
         catalog, plan, evidence / "catalogo-hf-verificacion.json"
     )
@@ -351,7 +416,8 @@ def validate(root, strict_sources=False):
         evidence / "almacenamiento-fallos-2026-12-06.json"
     )
     t3_models = validate_t3_evidence(catalog, evidence)
-    evidence_files = validate_references(evidence, manifest, sdd)
+    validate_latency(evidence, catalog)
+    evidence_files = validate_references(evidence, manifest, sdd + "\n" + archive)
     return {
         "logs": len(checks),
         "models": models,
@@ -392,9 +458,10 @@ def self_test(root):
         (tmp / "memvid-agent-core/src").mkdir(parents=True)
         (tmp / "docs").mkdir(parents=True, exist_ok=True)
         catalog_path = tmp / "memvid-agent-core/src/models_catalog.json"
-        plan_path = tmp / "docs/SDD-MAESTRO.md"
+        plan_path = tmp / ARCHIVE
         shutil.copyfile(root / "memvid-agent-core/src/models_catalog.json", catalog_path)
-        shutil.copyfile(root / "docs/SDD-MAESTRO.md", plan_path)
+        shutil.copyfile(root / ARCHIVE, plan_path)
+        shutil.copyfile(root / "docs/SDD-MAESTRO.md", tmp / "docs/SDD-MAESTRO.md")
         catalog_text = catalog_path.read_text()
         plan_text = plan_path.read_text()
         cases = [
@@ -419,6 +486,18 @@ def self_test(root):
                 "Log modificado: diff-check",
                 tamper_log,
                 lambda: log_path.write_bytes(log_bytes),
+            )
+        )
+
+        cpu_path = evidence / LATENCY / "control-cpu.jsonl"
+        cpu_bytes = cpu_path.read_bytes()
+        cases.append(
+            _expect_failure(
+                tmp,
+                "muestra de latencia retirada",
+                "Registro de latencia modificado: control-cpu.jsonl",
+                lambda: cpu_path.write_bytes(cpu_bytes.split(b"\n", 1)[1]),
+                lambda: cpu_path.write_bytes(cpu_bytes),
             )
         )
 

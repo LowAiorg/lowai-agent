@@ -13,7 +13,30 @@ private slots:
     void retrievesWithoutModifyingAndHonorsDeletions();
     void failsClosedForInvalidTombstones();
     void searchesBothWithoutDuplicates();
+    void ignoresUnrelatedChatAndFindsWholeTerms();
 };
+
+void EngineKnowledgeTest::ignoresUnrelatedChatAndFindsWholeTerms() {
+    QTemporaryDir directory;
+    QFile index(directory.filePath("knowledge_index.jsonl"));
+    QVERIFY(index.open(QIODevice::WriteOnly));
+    const QString content = "La creación de proyectos en Qt. Un osito. predispuesto. "
+                            "color_azul. " + QString(2000, 'x') + " Clave_unica en C++.";
+    index.write(QJsonDocument(QJsonObject{{"source", "manual"}, {"content", content}})
+                    .toJson(QJsonDocument::Compact) + '\n');
+    index.close();
+    for (const auto &query : {"¿Qué es un oso?", "¿Qué color tiene la luna?", "de la", "puesto"}) {
+        const auto result = retrieveKnowledge(directory.path(), query);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY2(result.context.isEmpty(), query);
+    }
+    for (const auto &query : {"¿Qué es CLAVE_UNICA?", "C++"}) {
+        const auto result = retrieveKnowledge(directory.path(), query);
+        QVERIFY2(result.context.contains("Clave_unica"), query);
+    }
+    QVERIFY(retrieveKnowledge(directory.path(), "¿Qt?").context.contains("proyectos"));
+    QVERIFY(retrieveKnowledge(directory.path(), "¡CREACIÓN!").context.contains("proyectos"));
+}
 
 void EngineKnowledgeTest::retrievesWithoutModifyingAndHonorsDeletions() {
     QTemporaryDir directory;

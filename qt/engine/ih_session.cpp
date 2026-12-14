@@ -1168,8 +1168,9 @@ struct Session::Impl {
                 common = 0;
             } else if (cached.empty() || common < int64_t(cached.size())) {
                 // LFM2 restores the newest turn boundary of this conversation
-                // that is still a prefix of the edited prompt. Qwen2 keeps its
-                // cheaper dense rewind.
+                // that is still a prefix of the edited prompt. Dense models
+                // can also keep an exact partial prefix, e.g. when Qt omitted
+                // a <think> block from the stored assistant message.
                 CachePoint *point = findCachePoint(ids, conversation);
                 bool restored = false;
                 if (point) {
@@ -1182,7 +1183,7 @@ struct Session::Impl {
                     }
                 }
                 if (!restored &&
-                    (common <= 0 || !cpu || !cpu->rewind_qwen2(common))) {
+                    (common <= 0 || !cpu || !cpu->rewind_dense(common))) {
                     // The first request must also zero recurrent state. OpenCL
                     // buffers are created empty, so skipping this leaks garbage
                     // shortconv state into LFM2 and produces pad tokens.

@@ -291,6 +291,30 @@ void test_cpu_matrix_quantized() {
         const auto expected =
             read_bytes(fixture_path(std::string("dequant_") + fixture.tag + "_expected.bin"));
         check_cpu_matrix(fixture.type, fixture.matrix_type, block, 256, &expected);
+        if (cpu_has_avx2() && cpu_q4k_q8k_enabled()) {
+            // Cover multiple rows, blocks, full tiles and all tail lengths.
+            CpuMatrix matrix;
+            matrix.type = fixture.matrix_type;
+            matrix.rows = 3;
+            matrix.cols = 3 * 256;
+            matrix.row_bytes = 3 * block.size();
+            for (int i = 0; i < 9; ++i) {
+                auto varied = block;
+                varied[36 + i] ^= 0x7f;
+                matrix.bytes.insert(matrix.bytes.end(), varied.begin(), varied.end());
+            }
+            std::vector<float> input(11 * matrix.cols);
+            for (size_t i = 0; i < input.size(); ++i)
+                input[i] = std::sin(i * 0.017) * (1 + i % 11);
+            std::vector<float> single(11 * matrix.rows);
+            for (int t = 0; t < 11; ++t)
+                matrix.matmul(input.data() + t * matrix.cols, 1, single.data() + t * matrix.rows);
+            for (int count : {4, 5, 6, 11}) {
+                std::vector<float> tiled(count * matrix.rows);
+                matrix.matmul(input.data(), count, tiled.data());
+                CHECK(std::equal(tiled.begin(), tiled.end(), single.begin()));
+            }
+        }
     }
 
     // Synthetic blocks cover every quantized type in CpuMatrix, including the
@@ -706,6 +730,54 @@ void test_kv_paged() {
     plain.read_window(0, 0, 31, keys, values);
     CHECK(keys[0] == 0.0f);
     CHECK(keys[31 * 32] == 31.0f);
+}
+
+void test_smollm3_rewind() {
+    // A small dense decoder exercises the actual attention and KV path even
+    // in CI without a GGUF. The edited suffix must reproduce clean logits.
+    LlamaWeights weights;
+    auto & spec = weights.architecture;
+    spec.architecture = "smollm3";
+    spec.context_length = 96;
+    spec.vocab_size = 32;
+    spec.block_count = 2;
+    spec.head_count = {4, 4};
+    spec.head_count_kv = {2, 2};
+    spec.key_length = spec.value_length = spec.rope_dimension_count = 4;
+    spec.embedding_length = spec.feed_forward_length = 16;
+    auto matrix = [](int rows) {
+        CpuMatrix m;
+        m.rows = rows;
+        m.cols = 16;
+        for (int i = 0; i < rows * 16; ++i) m.f32.push_back(0.1f * std::sin(i * 0.7f));
+        return m;
+    };
+    weights.token_embd = matrix(32);
+    weights.output_norm.assign(16, 1.0f);
+    LayerWeights layer;
+    layer.attn_norm = layer.ffn_norm = weights.output_norm;
+    layer.wq = layer.wo = layer.w_gate = layer.w_up = layer.w_down = matrix(16);
+    layer.wk = layer.wv = matrix(8);
+    weights.layers.assign(2, layer);
+
+    LlamaCpu warm(weights, 96), clean(weights, 96);
+    std::vector<int32_t> prefix(40, 2);
+    warm.forward(prefix, 0, LogitRows::none);
+    warm.forward({7, 8, 9}, 40, LogitRows::none);
+    CHECK(!warm.rewind_dense(44));
+    CHECK(warm.position() == 43);
+    CHECK(warm.rewind_dense(40));
+    CHECK(warm.position() == 40);
+    prefix.insert(prefix.end(), {3, 5});
+    const auto edited = warm.forward({3, 5}, std::nullopt, LogitRows::last);
+    CHECK(edited == clean.forward(prefix, 0, LogitRows::last));
+
+    LlamaCpu paged(weights, 96, nullptr, 8, "f32", true, true, 8);
+    CHECK(!paged.rewind_dense(0));
+    spec.architecture = "lfm2";
+    spec.shortconv_l_cache = 3;
+    LlamaCpu recurrent(weights, 96);
+    CHECK(!recurrent.rewind_dense(0));
 }
 
 void test_cpu_paged_kv() {
@@ -3961,6 +4033,7 @@ int main() {
     test_json();
     test_half_and_dequant();
     test_cpu_matrix_quantized();
+    test_smollm3_rewind();
     test_kv_cache();
     test_kv_cache_f16();
     test_kv_cache_snapshot();

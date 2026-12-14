@@ -1,10 +1,8 @@
 # Servidor OpenAI-compatible local (2026-12-08)
 
-Estado: **servidor funcional con scheduler batched**. `ihengine serve` expone
-una API compatible con OpenAI sobre sockets POSIX, sin dependencias HTTP
-externas. Cubre C1 y el primer corte de C2 del
-[`SDD-GLOBAL-OPENCL.md`](../../docs/sdd/SDD-GLOBAL-OPENCL.md); el estado
-vivo está en [`ESTADO_ACTUAL.md`](../../docs/ESTADO_ACTUAL.md).
+El servidor `ihengine serve` procesa lotes y expone una API compatible con
+OpenAI sobre sockets POSIX, sin dependencias HTTP externas. El [SDD de
+Julia](../../../../docs/SDD-MAESTRO.md) mide la ruta de chat de escritorio.
 
 ## Arranque
 

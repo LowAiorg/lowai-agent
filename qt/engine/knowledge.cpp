@@ -7,12 +7,40 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSet>
 #include <algorithm>
 #include <vector>
 
 namespace {
 constexpr qint64 maxFile = 16 * 1024 * 1024;
 constexpr qint64 maxLine = 512 * 1024;
+
+// A match goes into the system message, so a false positive also invalidates
+// the chat prefix. Match complete words/identifiers, including short names
+// such as Qt and C++, and count each search term only once.
+QStringList searchTerms(const QString &query) {
+    static const auto ignored = QSet<QString>{
+        "a", "al", "algo", "algún", "alguna", "algunas", "alguno", "algunos",
+        "ante", "así", "cada", "como", "cómo", "con", "cual", "cuál", "cuáles",
+        "cuando", "cuándo", "de", "del", "desde", "donde", "dónde", "el", "ella",
+        "ellas", "ellos", "en", "entre", "era", "eres", "es", "esa", "ese", "eso",
+        "esta", "está", "estas", "este", "esto", "estos", "ha", "han", "hasta",
+        "hay", "he", "la", "las", "le", "les", "lo", "los", "me", "mi", "mis",
+        "nos", "o", "para", "pero", "por", "porque", "que", "qué", "quien", "quién",
+        "se", "si", "sí", "sin", "sobre", "son", "su", "sus", "te", "ti", "tiene",
+        "tú", "tu", "tus", "un", "una", "unas", "uno", "unos", "y", "ya", "yo"
+    };
+    static const QRegularExpression word(R"([\p{L}\p{M}\p{N}_]+(?:\+\+|#)?)");
+    QStringList terms;
+    auto matches = word.globalMatch(query.toCaseFolded());
+    while (matches.hasNext() && terms.size() < 32) {
+        const auto term = matches.next().captured();
+        if (term.size() <= 200 && !ignored.contains(term) && !terms.contains(term))
+            terms.append(term);
+    }
+    return terms;
+}
+
 bool readBoundedLine(QFile &file, QByteArray *line, QString *error) {
     *line = file.readLine(maxLine + 1);
     if (line->size() > maxLine || (!line->endsWith('\n') && !file.atEnd())) {
@@ -44,8 +72,12 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
     QFile index(dir.filePath("knowledge_index.jsonl"));
     if (!index.exists()) return {true, {}, {}};
     if (!index.open(QIODevice::ReadOnly) || index.size() > maxFile) return {false, {}, "No se puede leer el índice de conocimiento o es demasiado grande."};
-    auto words = query.toLower().split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
-    if (words.size() > 32) words = words.mid(0, 32);
+    const auto words = searchTerms(query);
+    QStringList patterns;
+    for (const auto &word : words) patterns.append(QRegularExpression::escape(word));
+    const QRegularExpression matcher(
+        QStringLiteral(R"((?<!\w)(?:%1)(?!\w))").arg(patterns.join('|')),
+        QRegularExpression::UseUnicodePropertiesOption | QRegularExpression::CaseInsensitiveOption);
     struct Hit { int score; int order; QString source; QString content; };
     std::vector<Hit> hits;
     int order = 0;
@@ -62,12 +94,22 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
         const auto source = entry.value("source").toString();
         bool removed = false;
         for (const auto &prefix : tombstones) if (source.startsWith(prefix)) { removed = true; break; }
-        if (removed) continue;
+        if (removed || words.isEmpty()) continue;
         const auto content = entry.value("content").toString();
-        const auto folded = content.toLower();
-        int score = 0;
-        for (const auto &word : words) if (word.size() <= 200 && folded.contains(word)) ++score;
-        if (score > 0) hits.push_back({score, order, source, content});
+        auto matches = matcher.globalMatch(content);
+        QSet<QString> found;
+        qsizetype first = -1;
+        while (matches.hasNext() && found.size() < words.size()) {
+            const auto match = matches.next();
+            if (first < 0) first = match.capturedStart();
+            found.insert(match.captured().toCaseFolded());
+        }
+        if (first >= 0) {
+            // Return the passage that matched, even in a long source file.
+            const auto start = std::clamp<qsizetype>(first - 400, 0,
+                                                     std::max<qsizetype>(0, content.size() - 1200));
+            hits.push_back({int(found.size()), order, source, content.mid(start, 1200)});
+        }
         ++order;
     }
     std::stable_sort(hits.begin(), hits.end(), [](const Hit &a, const Hit &b) {
@@ -75,7 +117,7 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
     });
     QString context;
     for (size_t i = 0; i < std::min<size_t>(3, hits.size()); ++i) {
-        const auto part = QString("Fuente: %1\n%2\n").arg(hits[i].source.left(300), hits[i].content.left(1200));
+        const auto part = QString("Fuente: %1\n%2\n").arg(hits[i].source.left(300), hits[i].content);
         context += part;
     }
     return {true, context, {}};

@@ -44,7 +44,8 @@ public:
 signals:
     void statusChanged(const QString &text);
     void memoryRecalled();
-    void generationMeasured(qint64 generatedTokens, double tokensPerSecond, qint64 cachedTokens, qint64 promptTokens, double prefillSeconds);
+    void generationMeasured(qint64 generatedTokens, double tokensPerSecond, qint64 cachedTokens,
+                            qint64 promptTokens, double prefillSeconds, const QString &finishReason);
     void answerDelta(const QString &text);
     void answerReceived(const QString &text);
     void generationCancelled();

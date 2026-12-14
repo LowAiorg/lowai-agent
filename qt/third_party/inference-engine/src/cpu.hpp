@@ -68,7 +68,9 @@ public:
     };
 
     void reset();
-    bool rewind_qwen2(int64_t length);
+    // Keep an exact prefix of a dense KV cache. Returns false if the model
+    // needs recurrent state or the cache cannot retain all earlier positions.
+    bool rewind_dense(int64_t length);
     std::vector<float> forward(const std::vector<int32_t> & tokens,
                                std::optional<int64_t> start_pos = std::nullopt,
                                LogitRows rows = LogitRows::all);

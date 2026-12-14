@@ -1,4 +1,4 @@
-"""Check that an LFM2 rewind matches a clean session with the same history.
+"""Check that a rewind matches a clean session with the same history.
 
 The warm process answers one turn, receives a second turn, and then resends an
 edited version of that second user message. The edit diverges inside the cached
@@ -66,8 +66,10 @@ def verify(engine, model, backend):
 
     warm = Engine(engine, model, backend)
     try:
-        if not str(warm.ready.get("model_family", "")).startswith("lfm2"):
-            print("rewind: se omite, el modelo no es LFM2")
+        family = warm.ready.get("model_family", "")
+        if not (family.startswith("lfm2") or
+                (family in {"smollm3", "qwen2"} and backend == "cpu")):
+            print("rewind: se omite, el motor no admite este tipo de restauración")
             return
         initial = warm.chat(first, history)
         history = [dict(role="user", text=first),
@@ -91,7 +93,7 @@ def verify(engine, model, backend):
             f"{rewound['text']!r} != {expected['text']!r}")
     if rewound["cached_tokens"] <= 0:
         raise RuntimeError(
-            "LFM2 reinició la sesión en vez de restaurar un punto de turno")
+            "El motor reinició la sesión en vez de reutilizar el prefijo")
     if expected["cached_tokens"] != 0:
         raise RuntimeError("La sesión limpia reutilizó caché inesperadamente")
     print(json.dumps(dict(

@@ -51,18 +51,24 @@ class Engine:
 def verify(engine, model, backend):
     warm = Engine(engine, model, backend)
     try:
-        if not str(warm.ready.get("model_family", "")).startswith("lfm2"):
-            print("contexto lleno: se omite, el modelo no es LFM2")
+        family = warm.ready.get("model_family", "")
+        dense = family in {"smollm3", "qwen2"} and backend == "cpu"
+        if not (family.startswith("lfm2") or dense):
+            print("contexto lleno: se omite, restauración no compatible")
             return
         history = []
         last_question = ""
+        lengths = []
         for turn in range(12):
             last_question = (
                 f"Turno {turn}. Escribe una frase breve sobre el mar, "
                 "los barcos, el viento y las olas del puerto.")
             answer = warm.chat(last_question, history)
+            lengths.append(answer["prompt_tokens"])
             history.extend([dict(role="user", text=last_question),
                             dict(role="assistant", text=answer["text"])])
+        if dense and not any(b < a for a, b in zip(lengths, lengths[1:])):
+            raise RuntimeError("La conversación no llegó a desplazar el historial")
         edited = last_question.rsplit(" ", 1)[0] + " montaña."
         previous = history[:-2]
         rewound = warm.chat(edited, previous)
@@ -83,11 +89,14 @@ def verify(engine, model, backend):
 
     if not rewound["text"].strip() or not expected["text"].strip():
         raise RuntimeError("Una de las respuestas salió vacía con el contexto lleno")
+    if dense and (warm_cached <= 0 or expected["cached_tokens"] != 0):
+        raise RuntimeError("No se comparó la caché densa con una sesión limpia")
     if rewound["text"] != expected["text"]:
         raise RuntimeError(
             f"La respuesta con contexto lleno difiere: {rewound['text']!r} != {expected['text']!r}")
     print(json.dumps(dict(
         status="ok", backend=backend, model=Path(model).name,
+        prompt_lengths=lengths,
         warm_cached_tokens=warm_cached, warm_prompt_tokens=warm_prompt,
         clean_prompt_tokens=expected["prompt_tokens"],
         warm_peak_rss_kib=warm_peak, clean_peak_rss_kib=clean_peak,

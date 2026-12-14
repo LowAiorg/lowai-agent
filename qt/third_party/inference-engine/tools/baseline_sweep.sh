@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproducible CPU baseline + thread sweep for SDD_RENDIMIENTO_PORTABLE.md.
+# Reproducible CPU baseline + thread sweep for the standalone engine.
 #
 # Runs ihengine (CPU quantized) and, optionally, the pinned llama.cpp
 # llama-bench build with the same model, pp/tg lengths and thread counts.

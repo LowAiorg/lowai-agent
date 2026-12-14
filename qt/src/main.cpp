@@ -451,11 +451,13 @@ public:
         });
 #endif
         connect(&backend_, &Backend::generationMeasured, this, [this](
-            qint64 tokens, double rate, qint64 cached, qint64 prompt, double prefill) {
-            metrics_->setText(QString("Última generación · %1 tokens/s · %2 tokens · %3 de %4 en caché · prefill %5 s")
-                                  .arg(QLocale().toString(rate, 'f', 1), QLocale().toString(tokens),
-                                       QLocale().toString(cached), QLocale().toString(prompt),
-                                       QLocale().toString(prefill, 'f', 2)));
+            qint64 tokens, double rate, qint64 cached, qint64 prompt, double prefill, const QString &reason) {
+            auto detail = QString("Entrada %1 s · %2 de %3 en caché · generación %4 tokens/s · %5 tokens")
+                .arg(QLocale().toString(prefill, 'f', 2), QLocale().toString(cached),
+                     QLocale().toString(prompt), QLocale().toString(rate, 'f', 1),
+                     QLocale().toString(tokens));
+            if (reason == "length") detail += " · límite de tokens alcanzado";
+            metrics_->setText(detail);
         });
         connect(&backend_, &Backend::generationCancelled, this, [this] {
             hideDraft();
@@ -466,10 +468,13 @@ public:
         connect(&backend_, &Backend::answerReceived, this, [this](const QString &text) {
             if (turnTimer_.isValid()) {
                 const auto elapsed = turnTimer_.elapsed();
+                const bool visible = !MessageContent::splitModelReply(text).answer.trimmed().isEmpty();
                 const auto first = firstVisibleMs_ >= 0 ? firstVisibleMs_ : elapsed;
-                metrics_->setText(metrics_->text() + QString(" · primera respuesta %1 s · total %2 s")
-                    .arg(QLocale().toString(first / 1000.0, 'f', 2),
-                         QLocale().toString(elapsed / 1000.0, 'f', 2)));
+                const auto firstLabel = visible
+                    ? QString("primera respuesta %1 s").arg(QLocale().toString(first / 1000.0, 'f', 2))
+                    : QString("sin respuesta visible");
+                metrics_->setText(QString("Total %1 s · %2 · %3")
+                    .arg(QLocale().toString(elapsed / 1000.0, 'f', 2), firstLabel, metrics_->text()));
                 turnTimer_.invalidate();
             }
             appendAnswer(text);

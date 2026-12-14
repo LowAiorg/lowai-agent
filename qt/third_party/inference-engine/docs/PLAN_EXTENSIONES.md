@@ -1,8 +1,7 @@
 # Plan de extensiones del motor propio (M5.5–M8)
 
-Este documento integra cuatro líneas propuestas para el motor propio. No
-sustituye el SDD `intelHD_IA_SDD_Motor_Propio_Gen9_v0.2.md`; lo extiende con
-experimentos, gates y dependencias explícitas. La regla sigue siendo la del
+Este documento reúne cuatro propuestas de experimentos para el motor propio.
+La regla sigue siendo la del
 laboratorio: una variable por campaña, calidad antes que velocidad, nada se
 promociona con 5 pares exploratorios.
 
@@ -210,9 +209,6 @@ Prioridad nueva, integrada desde la revisión del 2026-11-30:
 | P2 | MoE Granite-3.1-3B-A800M: router, top-k, expertos, suma ponderada, layout 3D | **forward GPU + batch + prefill agrupado:** gate 126/126, PP32 22,7 tok/s; perfil MoE provisional pasa (top1 1,00, KL 0,036, PPL +8,31 %); gate denso no |
 | P3 | MoE OLMoE (64 expertos, QK-norm) | **hecho:** 64 expertos/top-8, QK-norm completa, RoPE NeoX; gate 174/174 y compare-logits pass; PPL +4,50 %, PP32 18,1 tok/s |
 | Aparcado | Gemma 4, Qwen3.5, más campañas de cuantización, Q5_K | fuera del objetivo actual; diseño en [`PLAN_ARQUITECTURAS_PENDIENTES.md`](PLAN_ARQUITECTURAS_PENDIENTES.md) |
-
-El detalle del roofline y del plan MoE está en
-[`SDD_OPTIMIZACION_DECODE_GEN9.md`](SDD_OPTIMIZACION_DECODE_GEN9.md) §9.
 
 ## M6 preflight y ejecución del 8B
 

@@ -1,0 +1,31 @@
+{
+  "base_commit": "34cf93b471d5f305c0a482f20f7c93a4662bf902",
+  "date": "2026-12-14",
+  "compiler": "GCC 15.2.0",
+  "build_type": "Release",
+  "cpu": "Intel Core i5-8265U",
+  "platform": "Linux x86_64",
+  "source_sha256": {
+    "qt/engine/ih_session.cpp": "6b58a097cbf672e7aec3b99c4592ab5db501a986f25ca7ba28d48fc584a70660",
+    "qt/engine/main_ih.cpp": "5cb914e30a238c24a4230608d89c6be2dcb35a3a6a494c92fcc321b533087558",
+    "qt/engine/knowledge.cpp": "cb541b1d7c8620dda1915e4f9991737e2a8f3bfd4ad307b9a69e0c39ebba3c7d",
+    "qt/third_party/inference-engine/src/cpu.cpp": "62efb1584c9a0d97ffa34d6d4a8648cf360f425a4dd5dfa38a08b7e8961bbd94",
+    "qt/third_party/inference-engine/src/cpu.hpp": "d2bd4a063cec053522ab46861db0c48fb9d1daff19e953112ffcb65f193ed9cc",
+    "qt/third_party/inference-engine/src/weights.cpp": "53210b68a417f893d92ecf5fd4f43b77b3e76268b16bd9b94c8d6b17c4b9b624",
+    "qt/tests/cpu_latency.py": "bfdfddf365b75b98b5780045097b29b3813d881efca2f8ce7aa7b819fafb9334",
+    "qt/tests/multiturn_latency.py": "f8877e39e0474fe5d79a706aca20b08cdb4a443fcc424302467fd4736d7edd37",
+    "qt/tests/profile_smollm3.cpp": "b5cc4c1daf5dfd105ec85106271aa20f1c6eb455cf2b9fa6e6bd1c2ad9d72746"
+  },
+  "evidence_sha256": {
+    "chat-base.jsonl": "dd504ced3a1afb85d5ce908b53ace482c47e3e8cb93e647a43fedc65b192969c",
+    "chat-optimizado.jsonl": "e022e791cbd2b0ffe58eeb678f98c1816a7d939d15d9456c6d1af85d5db4a120",
+    "control-cpu.jsonl": "31b57d1001bc16bff41d754750fe5e702fb58c43278bd3a7becf62f917445a9a",
+    "control-indice.jsonl": "b43ab154c7978193f487109cb89529df6d9cc09b9377c5be11031e6329d4b492",
+    "proyecciones.jsonl": "e87793d4b5985d93b1bbce9c5d8fb65ae113a24aa3752cd8b408c070ee1309e6"
+  },
+  "engine_builds": {
+    "benchmark_sha256": "1660720ff5b0e3f722a8647cc2798f56b66f193238bd6dc36cee714df0188d70",
+    "release_sha256": "e468e18146278e7bb81ea45d6c2334f513d7cb373f34ebdfcedaeb7356368109",
+    "shared_elf_text_sha256": "b4d8a1fcdf9d5d48af507cec888cf0ad298fc60deffa233e2e750c24c179409c"
+  }
+}

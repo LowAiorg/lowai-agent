@@ -36,7 +36,7 @@ install(FILES ../memvid-agent-core/llama-cpp-turboquant/LICENSE
     DESTINATION share/doc/julia RENAME LICENSE-llama.cpp)
 install(TARGETS julia-qt julia-dictate RUNTIME DESTINATION bin)
 install(FILES assets/Julia1.jpg DESTINATION share/julia RENAME julia.jpg)
-install(FILES ../docs/SDD-MAESTRO.md ../docs/SDD-OPENCL-MOE-7B.md ../LICENSE DESTINATION share/doc/julia)
+install(FILES ../docs/SDD-MAESTRO.md ../docs/REGISTRO-HISTORICO.md ../LICENSE DESTINATION share/doc/julia)
 install(DIRECTORY ../docs/evidencias DESTINATION share/doc/julia)
 if(BUILD_TESTING)
     find_package(Qt6 6.4 REQUIRED COMPONENTS Test)

@@ -17,7 +17,7 @@ for file in julia julia-dictate julia-engine-cpp julia-inference-engine julia-mo
     test -x "$bin/$file"
 done
 test -s "$work/root/usr/share/doc/julia/SDD-MAESTRO.md"
-test -s "$work/root/usr/share/doc/julia/SDD-OPENCL-MOE-7B.md"
+test -s "$work/root/usr/share/doc/julia/REGISTRO-HISTORICO.md"
 test -s "$work/root/usr/share/doc/julia/inference-engine/LICENSE"
 test -s "$work/root/usr/share/doc/julia/inference-engine/ORIGIN"
 test -s "$work/root/usr/share/doc/julia/LICENSE-llama.cpp"
