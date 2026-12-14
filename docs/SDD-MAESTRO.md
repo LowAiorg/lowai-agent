@@ -194,6 +194,15 @@ visible y del límite alcanzado. El nuevo protocolo expone `finish_reason`
 y `knowledge_bytes`. La prueba de interfaz simula ese caso y queda fuera de
 los resultados de velocidad.
 
+El intérprete de plantillas Jinja del motor admite métodos como `replace`,
+`strip`, `lstrip`, `rstrip`, `startswith` y `endswith`, que usan plantillas
+recientes como la de SmolLM3. Las conversaciones de chat desactivan por
+defecto el razonamiento interno mediante el modo sin pensamiento de la propia
+plantilla (`/no_think` o `enable_thinking=false`), de modo que el presupuesto
+de salida se destina a la respuesta visible. Con `JULIA_ENABLE_THINKING=1` se
+activa el razonamiento, acotado por `JULIA_REASONING_TOKENS` y con reserva de
+tokens para contestar. Este ajuste es independiente del modelo y del backend.
+
 ### CPU con la misma carga de trabajo
 
 El [control](../qt/tests/cpu_latency.py) lanza cinco pares alternos de

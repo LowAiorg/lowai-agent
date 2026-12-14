@@ -20,7 +20,8 @@ public:
 
     std::string render(const std::vector<ChatMessage> & messages,
                        bool add_generation_prompt,
-                       const std::vector<Json> & tools = {}) const;
+                       const std::vector<Json> & tools = {},
+                       bool enable_thinking = true) const;
 
     bool known() const { return known_; }
     ChatFamily family() const { return family_; }

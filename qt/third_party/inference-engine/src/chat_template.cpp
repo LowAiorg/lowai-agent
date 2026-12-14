@@ -515,7 +515,12 @@ private:
                 }
                 const std::string name = current_.text;
                 advance();
-                value = attribute(value, name);
+                if (current_.type == ExprToken::Type::lparen) {
+                    const Arguments arguments = parse_arguments();
+                    value = call_method(value, name, arguments);
+                } else {
+                    value = attribute(value, name);
+                }
                 continue;
             }
             if (current_.type == ExprToken::Type::lbracket) {
@@ -666,7 +671,8 @@ private:
                         const Arguments arguments = parse_arguments();
                         return Json(invoke_macro(macro_name, arguments, *env_));
                     }
-                    throw UsageError("chat template: unsupported function '" + macro_name + "'");
+                    const Arguments arguments = parse_arguments();
+                    return call_method(base, attribute_name, arguments);
                 }
                 return attribute(base, attribute_name);
             }
@@ -708,6 +714,41 @@ private:
         Json out = Json::array();
         for (int64_t at = start; at < stop; ++at) out.push_back(items[static_cast<size_t>(at)]);
         return out;
+    }
+    Opt call_method(const Opt & value, const std::string & name,
+                    const Arguments & arguments) const {
+        if (name == "replace" || name == "lower" || name == "upper" ||
+            name == "trim" || name == "tojson")
+            return apply_filter(name, value, arguments);
+        if (name == "strip" || name == "lstrip" || name == "rstrip") {
+            std::string text = to_string(value);
+            const std::string chars =
+                arguments.positional.empty()
+                    ? std::string(" \t\r\n\f\v")
+                    : to_string(arguments.positional.front());
+            if (name == "strip" || name == "lstrip") {
+                const size_t start = text.find_first_not_of(chars);
+                text.erase(0, start == std::string::npos ? text.size() : start);
+            }
+            if (name == "strip" || name == "rstrip") {
+                const size_t end = text.find_last_not_of(chars);
+                if (end == std::string::npos) text.clear();
+                else text.erase(end + 1);
+            }
+            return Json(text);
+        }
+        if (name == "startswith" || name == "endswith") {
+            if (arguments.positional.empty()) return Json(false);
+            const std::string text = to_string(value);
+            const std::string needle = to_string(arguments.positional.front());
+            const bool result =
+                name == "startswith"
+                    ? text.rfind(needle, 0) == 0
+                    : (text.size() >= needle.size() &&
+                       text.compare(text.size() - needle.size(), needle.size(), needle) == 0);
+            return Json(result);
+        }
+        throw UsageError("chat template: unsupported method '" + name + "'");
     }
     Opt apply_filter(const std::string & name, const Opt & value,
                      const Arguments & arguments) const {
@@ -1201,7 +1242,8 @@ std::string invoke_macro(const std::string & name, const Arguments & arguments, 
 
 std::string render_jinja(const std::string & source, const std::vector<ChatMessage> & messages,
                          bool add_generation_prompt, const std::vector<Json> & tools,
-                         const std::string & bos_token, const std::string & template_dir) {
+                         const std::string & bos_token, const std::string & template_dir,
+                         bool enable_thinking) {
     const std::vector<Token> tokens = tokenize(source);
     Env env;
     env.template_dir = template_dir;
@@ -1210,6 +1252,7 @@ std::string render_jinja(const std::string & source, const std::vector<ChatMessa
     env.vars["messages"] = message_array;
     env.vars["add_generation_prompt"] = add_generation_prompt;
     env.vars["bos_token"] = bos_token;
+    env.vars["enable_thinking"] = enable_thinking;
     // Templates often guard with `if strftime_now is defined`. The function
     // itself is resolved by name in the parser, so a sentinel makes the guard
     // take the current-date branch.
@@ -1249,16 +1292,33 @@ ChatTemplate ChatTemplate::from_metadata(const Metadata & metadata,
 
 std::string ChatTemplate::render(const std::vector<ChatMessage> & messages,
                                  bool add_generation_prompt,
-                                 const std::vector<Json> & tools) const {
+                                 const std::vector<Json> & tools,
+                                 bool enable_thinking) const {
     // Templates that do not mention tools cannot render the tool protocol;
     // keep the validated hardcoded renderer for known families.
     if (!tools.empty() && known_ && !source_mentions_tools_) {
         return render_chat_prompt(family_, messages, add_generation_prompt, tools);
     }
     if (!source_.empty()) {
+        auto effective = messages;
+        if (!enable_thinking &&
+            source_.find("/no_think") != std::string::npos) {
+            auto system = std::find_if(
+                effective.begin(), effective.end(),
+                [](const ChatMessage & message) { return message.role == "system"; });
+            if (system == effective.end()) {
+                ChatMessage message;
+                message.role = "system";
+                message.content = "/no_think";
+                effective.insert(effective.begin(), std::move(message));
+            } else if (system->content.find("/no_think") == std::string::npos) {
+                if (!system->content.empty()) system->content += " ";
+                system->content += "/no_think";
+            }
+        }
         try {
-            return render_jinja(source_, messages, add_generation_prompt, tools, bos_token_,
-                                template_dir_);
+            return render_jinja(source_, effective, add_generation_prompt, tools, bos_token_,
+                                template_dir_, enable_thinking);
         } catch (const IncludeError &) {
             throw;
         } catch (const UsageError &) {

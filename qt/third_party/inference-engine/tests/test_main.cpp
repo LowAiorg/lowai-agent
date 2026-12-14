@@ -1247,6 +1247,31 @@ void test_chat_template_renderer() {
     CHECK(filtered.find("\"name\": \"x\"") != std::string::npos);
     CHECK(filtered.find("\n  ") != std::string::npos);
 
+    Metadata methods;
+    methods["tokenizer.chat_template"].type = MetaType::string;
+    methods["tokenizer.chat_template"].string_value =
+        "{% if messages[0]['role'] == 'system' %}"
+        "{% set clean = messages[0]['content'].replace('/no_think', '').rstrip() %}"
+        "{% endif %}{{ clean }}|{{ '\\nANSWER\\n'.lstrip('\\n').rstrip('\\n') }}";
+    const ChatTemplate methods_template = ChatTemplate::from_metadata(methods);
+    std::vector<ChatMessage> method_messages{{"system", "Hola /no_think   "}};
+    CHECK(methods_template.render(method_messages, false) == "Hola|ANSWER");
+
+    Metadata thinking_toggle;
+    thinking_toggle["tokenizer.chat_template"].type = MetaType::string;
+    thinking_toggle["tokenizer.chat_template"].string_value =
+        "{% if enable_thinking %}T{% else %}F{% endif %}|"
+        "{% if '/no_think' in messages[0]['content'] %}N{% else %}Y{% endif %}|"
+        "{{ messages[0]['content'].replace('/no_think', '').rstrip() }}";
+    const ChatTemplate toggle_template = ChatTemplate::from_metadata(thinking_toggle);
+    std::vector<ChatMessage> toggle_messages{{"system", "Eres Julia"}};
+    CHECK(toggle_template.render(toggle_messages, false, {}, false) ==
+          "F|N|Eres Julia");
+    CHECK(toggle_template.render(toggle_messages, false, {}, true) ==
+          "T|Y|Eres Julia");
+    std::vector<ChatMessage> user_only{{"user", "Hola"}};
+    CHECK(toggle_template.render(user_only, false, {}, false) == "F|N|");
+
     Metadata whitespace;
     whitespace["tokenizer.chat_template"].type = MetaType::string;
     whitespace["tokenizer.chat_template"].string_value =

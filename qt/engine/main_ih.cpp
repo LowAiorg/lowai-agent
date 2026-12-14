@@ -333,6 +333,13 @@ int main() {
     options.topK = settings.topK;
     options.topP = settings.topP;
     options.temperature = settings.temperature;
+    const auto thinking = qEnvironmentVariable("JULIA_ENABLE_THINKING").trimmed().toLower();
+    options.enableThinking = thinking == "1" || thinking == "true" || thinking == "yes";
+    if (qEnvironmentVariableIsSet("JULIA_REASONING_TOKENS")) {
+        bool valid = false;
+        const auto budget = qEnvironmentVariable("JULIA_REASONING_TOKENS").toLongLong(&valid);
+        if (valid && budget >= 0) options.reasoningBudget = budget;
+    }
     options.cancelled = [] { return g_cancelRequested != 0; };
     std::signal(SIGTERM, handleTerminate);
     const auto backend = qEnvironmentVariable("JULIA_INFERENCE_BACKEND", qEnvironmentVariable("JULIA_IH_BACKEND")).trimmed();

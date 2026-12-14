@@ -19,6 +19,12 @@ struct SessionOptions {
     std::string systemPrompt;
     int64_t context = 2048;
     int64_t maxTokens = 256;
+    // Chat answers directly by default using the model template's own
+    // no-thinking mode when available. Set JULIA_ENABLE_THINKING=1 to allow
+    // internal reasoning, optionally bounded by reasoningBudget.
+    // -1 derives a budget from maxTokens; 0 forces the closing tag.
+    bool enableThinking = false;
+    int64_t reasoningBudget = -1;
     int threads = 4;
     int64_t batch = 128;
     int gpuLayers = 0;

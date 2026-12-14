@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -667,6 +668,8 @@ struct Session::Impl {
     std::vector<std::string> plannerVocabulary;
     JsonGrammarFilter::MaskCache plannerMasks;
     std::vector<int32_t> stopIds;
+    int32_t thinkStartId = -1;
+    int32_t thinkEndId = -1;
     int64_t context = 0;
     std::string backend = "cpu";
     std::string device;
@@ -976,6 +979,16 @@ struct Session::Impl {
                 return false;
             }
             tokenizer = ih::GgufTokenizer::from_gguf(model->metadata());
+            auto singleToken = [this](const char * tag) -> int32_t {
+                try {
+                    const auto ids = tokenizer.encode(tag, false, true);
+                    return ids.size() == 1 ? ids.front() : -1;
+                } catch (const std::exception &) {
+                    return -1;
+                }
+            };
+            thinkStartId = singleToken("<think>");
+            thinkEndId = singleToken("</think>");
             chatTemplate = ih::ChatTemplate::from_metadata(model->metadata());
             family = spec.architecture;
             templateName = chatTemplate.name();
@@ -1133,7 +1146,8 @@ struct Session::Impl {
         output->ok = false;
         try {
             auto window = messages;
-            std::string rendered = chatTemplate.render(window, true);
+            std::string rendered =
+                chatTemplate.render(window, true, {}, options.enableThinking);
             if (int64_t(rendered.size()) > kPromptLimitBytes) {
                 output->error = "La petición supera el límite de texto.";
                 return false;
@@ -1146,7 +1160,7 @@ struct Session::Impl {
                 size_t next = 1 + (window.size() - 2 + 1) / 2;
                 while (next < window.size() - 1 && window[next].role != "user") ++next;
                 window.erase(window.begin() + 1, window.begin() + next);
-                rendered = chatTemplate.render(window, true);
+                rendered = chatTemplate.render(window, true, {}, options.enableThinking);
                 ids = tokenizer.encode(rendered, true, true);
             }
             if (int64_t(ids.size()) >= context) {
@@ -1230,6 +1244,58 @@ struct Session::Impl {
             const bool startsThinking = cacheable && promptEnd != std::string::npos && promptEnd >= 6 &&
                 rendered.compare(promptEnd - 6, 7, "<think>") == 0;
             if (delta && startsThinking) delta("<think>");
+            if (cacheable && thinkEndId >= 0) {
+                struct ReasoningState {
+                    size_t processed = 0;
+                    bool inside = false;
+                    int64_t tokens = 0;
+                };
+                auto state = std::make_shared<ReasoningState>();
+                state->inside = startsThinking;
+                int64_t budget = options.reasoningBudget;
+                if (!options.enableThinking) {
+                    budget = 0;
+                } else if (budget < 0) {
+                    // Reserve part of the output budget for the visible answer;
+                    // cap long chains of thought so chat turns finish promptly.
+                    const int64_t reserve =
+                        std::min<int64_t>(96, std::max<int64_t>(8, limit / 4));
+                    budget = std::min<int64_t>(256, std::max<int64_t>(0, limit - reserve));
+                } else {
+                    budget = std::min<int64_t>(budget, std::max<int64_t>(0, limit - 2));
+                }
+                const int32_t opening = thinkStartId;
+                const int32_t closing = thinkEndId;
+                const ih::GgufTokenizer *tokenizerPtr = &tokenizer;
+                auto baseFilter = request.logits_filter;
+                request.logits_filter =
+                    [baseFilter, state, budget, opening, closing, tokenizerPtr](
+                        std::vector<float> &logits,
+                        const std::vector<int32_t> &generated) {
+                        if (baseFilter) baseFilter(logits, generated);
+                        while (state->processed < generated.size()) {
+                            const int32_t token = generated[state->processed++];
+                            const std::string piece =
+                                tokenizerPtr->token_text(token, false);
+                            if (!state->inside) {
+                                if (token == opening ||
+                                    piece.find("<think>") != std::string::npos)
+                                    state->inside = true;
+                            } else if (token == closing ||
+                                       piece.find("</think>") != std::string::npos) {
+                                state->inside = false;
+                            } else {
+                                ++state->tokens;
+                            }
+                        }
+                        if (!state->inside || state->tokens < budget) return;
+                        std::fill(logits.begin(), logits.end(),
+                                  -std::numeric_limits<float>::infinity());
+                        if (closing >= 0 &&
+                            closing < static_cast<int32_t>(logits.size()))
+                            logits[static_cast<size_t>(closing)] = 0.0f;
+                    };
+            }
 
             std::vector<int32_t> advanced;
             request.hooks.decode_forward_end =
@@ -1396,7 +1462,8 @@ bool Session::prime(const std::vector<HistoryEntry> &history,
         const auto remembered = memoryCard(facts);
         if (!remembered.empty())
             system.content += "\nMemoria de esta conversación: " + remembered;
-        const auto rendered = impl_->chatTemplate.render({system}, false);
+        const auto rendered = impl_->chatTemplate.render(
+            {system}, false, {}, impl_->options.enableThinking);
         const auto ids = impl_->tokenizer.encode(rendered, true, true);
         return impl_->prime(ids, conversation, output);
     } catch (const std::exception &failure) {
