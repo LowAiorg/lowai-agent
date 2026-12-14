@@ -10,6 +10,7 @@
     <file alias="listening">Julia escuchando.png</file>
     <file alias="avatar">julia-avatar.png</file>
     <file alias="avatar-thinking">julia-avatar-thinking.png</file>
+    <file alias="states">julia-states.png</file>
     <file alias="welcome">julia-welcome.png</file>
     <file alias="memory">julia-memory.png</file>
   </qresource>

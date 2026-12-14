@@ -7,6 +7,8 @@
 #endif
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QHelpEvent>
+#include <QToolTip>
 #include <QtTest>
 
 class ChatRenderTest : public QObject {
@@ -15,6 +17,7 @@ private slots:
     void initTestCase();
     void selectsBundledEngineByDefault();
     void selectsInferenceDevice();
+    void menuHelp();
     void rendersPersistedImageAndCode();
     void togglesPersistedThinking();
 #ifdef JULIA_UI_MV2
@@ -47,7 +50,7 @@ void ChatRenderTest::selectsBundledEngineByDefault() {
         ChatWindow window;
         auto *menu = window.findChild<QMenu *>("inference-engine-menu");
         QVERIFY(menu);
-        QCOMPARE(menu->actions().size(), 3);
+        QCOMPARE(menu->actions().size(), 2);
         QStringList selected;
         for (auto *action : menu->actions())
             if (action->isChecked()) selected.append(action->data().toString());
@@ -86,6 +89,62 @@ void ChatRenderTest::selectsInferenceDevice() {
     QVERIFY(window.findChild<QAction *>("backend-opencl"));
     QVERIFY(window.findChild<QAction *>("backend-auto"));
     qunsetenv("JULIA_BACKEND");
+}
+
+void ChatRenderTest::menuHelp() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
+    qputenv("JULIA_BACKEND", "/bin/cat");
+    ChatWindow window;
+    qunsetenv("JULIA_BACKEND");
+    window.show();
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+    auto *bar = window.findChild<QMenuBar *>();
+    QVERIFY(bar);
+    for (auto *title : bar->actions()) {
+        const auto pos = bar->actionGeometry(title).center();
+        QHelpEvent tooltip(QEvent::ToolTip, pos, bar->mapToGlobal(pos));
+        QApplication::sendEvent(bar, &tooltip);
+        QCOMPARE(QToolTip::text(), title->toolTip());
+    }
+    QToolTip::hideText();
+    auto *devices = bar->findChild<QMenu *>("inference-device-menu");
+    auto *engines = bar->findChild<QMenu *>("inference-engine-menu");
+    QVERIFY(devices && engines);
+    QCOMPARE(devices->parentWidget(), engines->parentWidget());
+    for (auto *menu : bar->findChildren<QMenu *>()) {
+        QVERIFY(menu->toolTipsVisible());
+        for (auto *action : menu->actions()) {
+            if (action->isSeparator()) continue;
+            QVERIFY2(!action->toolTip().isEmpty() && action->toolTip() != action->text().remove('&'),
+                     qPrintable(action->text()));
+        }
+    }
+    auto *guide = bar->findChild<QAction *>("quick-help");
+    auto *about = bar->findChild<QAction *>("about-julia");
+    QVERIFY(guide && about);
+    auto *help = qobject_cast<QMenu *>(guide->parent());
+    QVERIFY(help);
+    help->popup(window.mapToGlobal(QPoint(20, 30)));
+    const auto point = help->actionGeometry(guide).center();
+    QTest::mouseMove(help, point);
+    QHelpEvent hover(QEvent::ToolTip, point, help->mapToGlobal(point));
+    QApplication::sendEvent(help, &hover);
+    QCOMPARE(QToolTip::text(), guide->toolTip());
+    QToolTip::hideText();
+    help->hide();
+    QTest::keyClick(&window, Qt::Key_F1);
+    QTRY_VERIFY(window.findChild<QMessageBox *>());
+    auto *dialog = window.findChild<QMessageBox *>();
+    QVERIFY(dialog->text().contains("Motor → Modelos"));
+    dialog->close();
+    QTRY_VERIFY(!window.findChild<QMessageBox *>());
+    about->trigger();
+    dialog = window.findChild<QMessageBox *>();
+    QVERIFY(dialog);
+    QVERIFY(dialog->text().contains(QString("Versión %1").arg(JULIA_VERSION)));
+    dialog->close();
 }
 
 void ChatRenderTest::rendersPersistedImageAndCode() {
@@ -302,7 +361,8 @@ while read -r line; do
     case "$line" in
       *'"action":"chat"'*)
         echo '{"type":"delta","text":"<think>razonando"}'
-        echo '{"type":"answer","text":"<think>razonando","generated_tokens":2,"generation_seconds":0.5,"finish_reason":"length"}'
+        sleep 2
+        echo '{"type":"answer","text":"<think>razonando","prompt_tokens":1024,"cached_tokens":900,"prefill_seconds":0.2,"generated_tokens":2,"generation_seconds":0.5,"finish_reason":"length"}'
         ;;
       *quit*) break ;;
     esac
@@ -317,10 +377,29 @@ done
     auto *send = window.findChild<QPushButton *>("send");
     auto *metrics = window.findChild<QLabel *>("metrics");
     QVERIFY(input && send && metrics);
+    auto *chat = window.findChild<QTextBrowser *>("history");
+    QVERIFY(chat);
+    window.resize(440, 640);
+    window.show();
     input->setPlainText("Hola");
     QTRY_VERIFY(send->isEnabled());
     send->click();
+    QTRY_VERIFY(chat->toPlainText().contains("razonando"));
+    QVERIFY(chat->toPlainText().contains("Ocultar razonamiento"));
+    for (int i = 0; i < 4; ++i)
+        QVERIFY(!chat->document()->resource(QTextDocument::ImageResource,
+            QUrl(QString("julia-state:%1").arg(i))).isNull());
+    QTRY_VERIFY(chat->toHtml().contains("julia-state:1"));
+    emit chat->anchorClicked(QUrl("julia-live:thinking"));
+    QVERIFY(!chat->toPlainText().contains("razonando"));
     QTRY_VERIFY(metrics->text().contains("sin respuesta visible"));
+    QVERIFY(!chat->toHtml().contains("julia-state:"));
+    QVERIFY(metrics->text().contains("2 tokens generados"));
+    for (int width : {440, 900, 520}) {
+        window.resize(width, 640);
+        QCoreApplication::processEvents();
+        QVERIFY(metrics->height() >= metrics->heightForWidth(metrics->width()));
+    }
     QVERIFY(!metrics->text().contains("primera respuesta"));
     QVERIFY(metrics->text().contains("límite de tokens alcanzado"));
 }

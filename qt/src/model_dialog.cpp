@@ -25,13 +25,14 @@ ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate
     const QPixmap illustration(":/julia/models");
     if (!illustration.isNull()) {
         auto *picture = new QLabel;
-        picture->setPixmap(illustration.scaled(76, 76, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        picture->setPixmap(illustration.scaled(114, 114, Qt::KeepAspectRatio, Qt::SmoothTransformation));
         intro->addWidget(picture);
     }
     intro->addWidget(new QLabel("Elige un modelo del catálogo o abre un GGUF local."), 1);
     root->addLayout(intro);
     modelsBox_ = new QComboBox;
     modelsBox_->setObjectName("models");
+    modelsBox_->setToolTip("Elige un modelo para consultar su descripción y tamaño.");
     modelsBox_->setAccessibleName("Modelo del catálogo");
     root->addWidget(modelsBox_);
     details_ = new QLabel;
@@ -54,6 +55,7 @@ ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate
     directoryLabel_ = new QLabel;
     directoryLabel_->setWordWrap(true);
     browse_ = new QPushButton("Cambiar carpeta…");
+    browse_->setToolTip("Selecciona dónde buscar y descargar los modelos.");
     folderRow->addWidget(directoryLabel_, 1); folderRow->addWidget(browse_);
     root->addLayout(folderRow);
     status_ = new QLabel("Cargando catálogo…"); status_->setWordWrap(true);
@@ -63,9 +65,11 @@ ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate
     root->addStretch();
     auto *actions = new QHBoxLayout;
     download_ = new QPushButton("Descargar");
+    download_->setToolTip("Descarga el modelo elegido en la carpeta indicada.");
     activate_ = new QPushButton("Verificar y usar");
     cancel_ = new QPushButton("Cerrar");
     auto *localModel = new QPushButton("Abrir GGUF…");
+    localModel->setToolTip("Abre un archivo de modelo que ya tengas en el equipo.");
     actions->addWidget(download_); actions->addWidget(activate_); actions->addWidget(localModel);
     actions->addStretch(); actions->addWidget(cancel_);
     localModel_ = localModel;
@@ -121,7 +125,7 @@ void ModelDialog::startList() {
 void ModelDialog::useCpuOnly() {
     backendBox_->clear();
     backendBox_->addItem("llama.cpp (según la configuración del motor)", "cpu");
-    backendBox_->setToolTip({});
+    backendBox_->setToolTip("El dispositivo depende de la configuración de llama.cpp.");
 }
 
 QString ModelDialog::selectedBackend() const {
@@ -205,6 +209,7 @@ void ModelDialog::updateUi() {
     download_->setEnabled(!running && selected && !exists);
     activate_->setEnabled(!running && selected && exists && canActivate_);
     activate_->setToolTip(canActivate_ ? "Comprobar el archivo y reiniciar el motor C++." : "Disponible cuando termine la tarea del motor.");
+    cancel_->setToolTip(running ? "Interrumpe la operación en curso." : "Vuelve a la conversación.");
     cancel_->setText(running ? "Cancelar" : "Cerrar");
 }
 
