@@ -18,6 +18,7 @@ private slots:
     void cancelsPendingRequest();
     void passesPreferredBackendAndInitialModel();
     void switchesVerifiedModelOnCppEngine();
+    void switchesBackendAndKeepsModel();
     void switchesEngineAndKeepsModel();
     void choosesFirstModelAfterStartupFailure();
     void indexesProjectAndWaitsForDone();
@@ -165,6 +166,32 @@ while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
     QTRY_COMPARE(backend.readyStatus(), QString("inference-engine|/tmp/test.gguf"));
     QVERIFY(backend.switchEngine(directory.filePath("llama")));
     QTRY_COMPARE(backend.readyStatus(), QString("llama|/tmp/test.gguf"));
+}
+
+void BackendTest::switchesBackendAndKeepsModel() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QFile script(directory.filePath("backend"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+printf '{"type":"ready","engine":"julia-cpp","text":"%s|%s"}\n' "${JULIA_INFERENCE_BACKEND:-none}" "$JULIA_CPP_MODEL"
+while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+
+    Backend backend;
+    backend.setPreferredBackend("cpu");
+    backend.setInitialModel("/tmp/backend.gguf");
+    backend.start(script.fileName());
+    QTRY_COMPARE(backend.readyStatus(), QString("cpu|/tmp/backend.gguf"));
+    QVERIFY(backend.switchBackend("opencl_gen9"));
+    QVERIFY(!backend.canSend());
+    QTRY_COMPARE(backend.readyStatus(), QString("opencl_gen9|/tmp/backend.gguf"));
+    QVERIFY(backend.switchBackend("auto"));
+    QTRY_COMPARE(backend.readyStatus(), QString("auto|/tmp/backend.gguf"));
+    QVERIFY(!backend.switchBackend("cuda"));
+    QCOMPARE(backend.preferredBackend(), QString("auto"));
 }
 
 void BackendTest::choosesFirstModelAfterStartupFailure() {

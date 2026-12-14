@@ -15,6 +15,7 @@ public:
     void start(const QString &program);
     void setPreferredBackend(const QString &backend) { preferredBackend_ = backend; }
     QString preferredBackend() const { return preferredBackend_; }
+    bool switchBackend(const QString &backend);
     void setInitialModel(const QString &modelPath) { modelOverride_ = modelPath; preserveConfig_ = false; }
     bool sendChat(const QString &text, const QJsonArray &history,
                   const QJsonObject &memory = {}, const QJsonObject &forgotten = {},

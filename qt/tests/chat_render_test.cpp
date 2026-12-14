@@ -14,6 +14,7 @@ class ChatRenderTest : public QObject {
 private slots:
     void initTestCase();
     void selectsBundledEngineByDefault();
+    void selectsInferenceDevice();
     void rendersPersistedImageAndCode();
     void togglesPersistedThinking();
 #ifdef JULIA_UI_MV2
@@ -46,7 +47,7 @@ void ChatRenderTest::selectsBundledEngineByDefault() {
         ChatWindow window;
         auto *menu = window.findChild<QMenu *>("inference-engine-menu");
         QVERIFY(menu);
-        QCOMPARE(menu->actions().size(), 2);
+        QCOMPARE(menu->actions().size(), 3);
         QStringList selected;
         for (auto *action : menu->actions())
             if (action->isChecked()) selected.append(action->data().toString());
@@ -62,6 +63,29 @@ void ChatRenderTest::selectsBundledEngineByDefault() {
     qputenv("JULIA_ENGINE", "inference-engine");
     checkEngine("inference-engine");
     qunsetenv("JULIA_ENGINE");
+}
+
+void ChatRenderTest::selectsInferenceDevice() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
+    qputenv("JULIA_BACKEND", "/bin/cat");
+    qunsetenv("JULIA_ENGINE");
+    QSettings saved(directory.filePath("settings.ini"), QSettings::IniFormat);
+    saved.setValue("engine/backend", "opencl_gen9");
+    saved.sync();
+    ChatWindow window;
+    auto *menu = window.findChild<QMenu *>("inference-device-menu");
+    QVERIFY(menu);
+    QCOMPARE(menu->actions().size(), 3);
+    QStringList selected;
+    for (auto *action : menu->actions())
+        if (action->isChecked()) selected.append(action->data().toString());
+    QCOMPARE(selected, QStringList{"opencl_gen9"});
+    QVERIFY(window.findChild<QAction *>("backend-cpu"));
+    QVERIFY(window.findChild<QAction *>("backend-opencl"));
+    QVERIFY(window.findChild<QAction *>("backend-auto"));
+    qunsetenv("JULIA_BACKEND");
 }
 
 void ChatRenderTest::rendersPersistedImageAndCode() {

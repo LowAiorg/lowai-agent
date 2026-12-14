@@ -95,6 +95,19 @@ bool Backend::switchEngine(const QString &program) {
     return true;
 }
 
+bool Backend::switchBackend(const QString &backend) {
+    if (backend != "cpu" && backend != "opencl_gen9" && backend != "auto") return false;
+    if (process_.state() == QProcess::NotRunning) {
+        preferredBackend_ = backend;
+        if (!program_.isEmpty()) start(program_);
+        return true;
+    }
+    if (!supportsModelSelection()) return false;
+    preferredBackend_ = backend;
+    restartRunning(tr("Cambiando de dispositivo…"));
+    return true;
+}
+
 bool Backend::switchModel(const QString &modelPath) {
     if (modelPath.isEmpty() || !canChooseModel()) return false;
     if (process_.state() == QProcess::NotRunning && !program_.isEmpty()) {

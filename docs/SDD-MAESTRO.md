@@ -13,8 +13,9 @@ en horas y minutos. El historial carece de datos de caché y del primer fragment
 El caso de referencia es el chat de Qt con `julia-inference-engine`,
 SmolLM3-3B Q4_K_M en CPU, cuatro hilos, contexto de 2048 tokens, lote de 256,
 temperatura cero y máximo de 256 tokens de salida. Son los ajustes efectivos
-al arrancar con el modelo guardado en Qt. La [selección de dispositivo](../qt/src/model_dialog.cpp)
-permite elegir CPU cuantizada y OpenCL. Toda la campaña usa CPU. El historial
+al arrancar con el modelo guardado en Qt. La [selección de dispositivo](../qt/src/main.cpp)
+del menú Motor y el [diálogo de modelos](../qt/src/model_dialog.cpp) permiten
+elegir CPU cuantizada, OpenCL o automático. Toda la campaña usa CPU. El historial
 por sí solo no permite confirmar los ajustes usados en una sesión pasada.
 
 **Metas propuestas** para ambos turnos por separado, con el mismo equipo,

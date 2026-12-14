@@ -55,6 +55,7 @@
 #include <QWidget>
 #include <memory>
 #include <functional>
+#include <tuple>
 
 class MessageEditor : public QPlainTextEdit {
 public:
@@ -140,6 +141,33 @@ public:
                 saved.setValue("engine/implementation", engineName_);
             }
             updateEngineMenu();
+        });
+        deviceMenu_ = engineMenu_->addMenu("&Dispositivo");
+        deviceMenu_->setObjectName("inference-device-menu");
+        auto *devices = new QActionGroup(this);
+        for (const auto &item : {std::tuple{"CPU cuantizada", "cpu", "backend-cpu"},
+                                 std::tuple{"OpenCL (GPU Intel)", "opencl_gen9", "backend-opencl"},
+                                 std::tuple{"Automático", "auto", "backend-auto"}}) {
+            auto *action = deviceMenu_->addAction(std::get<0>(item));
+            action->setObjectName(std::get<2>(item));
+            action->setCheckable(true);
+            action->setData(std::get<1>(item));
+            devices->addAction(action);
+        }
+        connect(devices, &QActionGroup::triggered, this, [this](QAction *action) {
+            const auto backend = action->data().toString();
+            if (engineName_ != "inference-engine" || backend == backend_.preferredBackend()) return;
+            const auto previous = backend_.preferredBackend();
+            if (!backend_.switchBackend(backend)) {
+                backend_.setPreferredBackend(previous);
+                status_->setText("No se pudo cambiar el dispositivo. Espera a que el motor esté listo y vuelve a intentarlo.");
+                updateDeviceMenu();
+                return;
+            }
+            QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
+            saved.setValue("engine/backend", backend);
+            saved.sync();
+            updateDeviceMenu();
         });
         modelsButton_ = addAction(engineMenu, "&Modelos…", QStyle::SP_DriveHDIcon);
         auto *retry = addAction(engineMenu, "&Reintentar inicio", QStyle::SP_BrowserReload);
@@ -325,6 +353,7 @@ public:
                 if (engineName_ == "inference-engine") saved.setValue("engine/backend", backend);
                 saved.setValue("engine/model", path);
                 saved.sync();
+                updateDeviceMenu();
                 if (!backend_.switchModel(path)) status_->setText("No se pudo cambiar de modelo. Espera a que termine el arranque y vuelve a intentarlo.");
             });
             showAvatar("models", "Julia señala los modelos disponibles");
@@ -506,6 +535,7 @@ public:
         backend_.setPreferredBackend(environmentBackend.isEmpty()
                                          ? saved.value("engine/backend", "cpu").toString()
                                          : environmentBackend);
+        updateDeviceMenu();
         const auto environmentModel = qEnvironmentVariable("JULIA_CPP_MODEL");
         const auto savedModel = saved.value("engine/model").toString();
         if (environmentModel.isEmpty() && !savedModel.isEmpty() && QFileInfo::exists(savedModel))
@@ -559,6 +589,15 @@ private:
         for (auto *action : engineMenu_->actions())
             action->setChecked(action->data().toString() == engineName_);
         engineMenu_->setEnabled(!engineMenu_->actions().isEmpty() &&
+                                qEnvironmentVariableIsEmpty("JULIA_BACKEND") &&
+                                !agentActive_ && backend_.canChooseModel());
+        updateDeviceMenu();
+    }
+    void updateDeviceMenu() {
+        if (!deviceMenu_) return;
+        for (auto *action : deviceMenu_->actions())
+            action->setChecked(action->data().toString() == backend_.preferredBackend());
+        deviceMenu_->setEnabled(engineName_ == "inference-engine" &&
                                 qEnvironmentVariableIsEmpty("JULIA_BACKEND") &&
                                 !agentActive_ && backend_.canChooseModel());
     }
@@ -1193,6 +1232,7 @@ private:
     }
     Backend backend_;
     QMenu *engineMenu_ = nullptr;
+    QMenu *deviceMenu_ = nullptr;
     QString engineName_ = "inference-engine";
     std::unique_ptr<Conversations> store_;
     QComboBox *conversations_ = nullptr;
