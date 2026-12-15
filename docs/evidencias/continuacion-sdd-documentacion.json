@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-15T02:11:18.737405+00:00",
+  "created_at": "2026-12-15T02:30:24.510253+00:00",
   "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
   "status": "passed",
   "checks": [
@@ -45,7 +45,7 @@
     "docs/REGISTRO-HISTORICO.md": "84537b328449c05ccea8e9152dbd700a7be08d65cb7e3f33f24b6961e93c1e63",
     "scripts/ci/check_docs.py": "946f0c65a8eb74a849e2140a7ab05ec4a7af7ae2e810749d60808810c5b598b4",
     "scripts/ci/check_sdd.py": "2e3402ba350da08750c39dbb0cf7755b3a5caaade122f47c5e18d0fc5ba75121",
-    "scripts/ci/check_deb_sdd.py": "08a792c42351e3ea798845952b762de81a53f148c0c135ced0807cb080a405ee",
+    "scripts/ci/check_deb_sdd.py": "50d669f60424077b5e771605ddfc5c54430b5cf8f449601bb4158d17e1e9f58e",
     "scripts/ci/check_catalog_hf.py": "06e16e58a67484b5e1ccf4749a04f74381481f1e4ca25e94fee451c598eb95a4",
     "scripts/ci/check_local_models.py": "9ef9af8f43e1fb67275d75740263c63f5bd5380d7f94def5b9e6a6a40364f3f8",
     "scripts/ci/storage_failures.py": "7ca230fcaf2d995f6161b0f472fd90916ae43e95a959009a883c32cda1b75245",

@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T02:11:18.018144+00:00",
+  "created_at": "2026-12-15T02:30:23.821289+00:00",
   "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
-  "base_commit": "ab66764a48e281c3559131d325ec31e91c53fa27",
+  "base_commit": "20cadad17bb4e548400380f8f29ebf5894db3243",
   "environment": {
     "LLAMA_LOCAL_LIBS": "/home/x/proyectos/genesys-da/.build/libs-avx2"
   },
@@ -17,9 +17,9 @@
         "--test-threads=1"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 115.733,
+      "elapsed_seconds": 128.898,
       "log": "continuacion-sdd/motor-tests.log",
-      "log_sha256": "ba909a33fe96ebaa0c2971afcdf4193efdf2095320a32ef0cd258298bf34d6bf",
+      "log_sha256": "776e3a358dac2ef16d44ed6ce8eb5ac6a494e10d22593d06c46294564c41ad7a",
       "test_results": [
         {
           "status": "ok",
@@ -88,9 +88,9 @@
         "--test-threads=1"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 1.61,
+      "elapsed_seconds": 5.665,
       "log": "continuacion-sdd/genesys-tests.log",
-      "log_sha256": "5cc8e7ea297a843284432b8d5a157d846fb3d43fc0f18dd171bb475789cee6ac",
+      "log_sha256": "e067e2243d8e520886b11d3e7043cf831e0dcbb26ac14dddf724ed7eba9f46d4",
       "test_results": [
         {
           "status": "ok",
@@ -113,9 +113,9 @@
         "-v"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 2.149,
+      "elapsed_seconds": 2.063,
       "log": "continuacion-sdd/python-tests.log",
-      "log_sha256": "263bd4a5e541dbc418e86453f9220134d851ad24153a9c180d331f50b0fca8ca",
+      "log_sha256": "c446a2f3a2e8e639c4b8c070ccda9d6646409c70013b462e5de4e718280a2c97",
       "tests_run": 129,
       "skipped": 2
     },
@@ -130,7 +130,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.207,
+      "elapsed_seconds": 0.194,
       "log": "continuacion-sdd/motor-fmt.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -146,7 +146,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.237,
+      "elapsed_seconds": 0.232,
       "log": "continuacion-sdd/genesys-fmt.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -161,9 +161,9 @@
         "--lib"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 35.881,
+      "elapsed_seconds": 2.299,
       "log": "continuacion-sdd/motor-clippy.log",
-      "log_sha256": "a4f545fc044ef4e0d13fcdb8af10a7972ef2cf4e5195fc68cc994bbaff5b9047",
+      "log_sha256": "7fa5e179abc4c7b5ba412d6476ebb55181ec9c5fcd4ac4d7141663e3e7eaf46a",
       "test_results": []
     },
     {
@@ -175,7 +175,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.044,
+      "elapsed_seconds": 0.01,
       "log": "continuacion-sdd/diff-check.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -204,7 +204,7 @@
     "rust-toolchain.toml": "225350bd2d520f72e572834fd2615b1237ffe6eaf7b0f1fe59097444ae91f1cc",
     "scripts/ci/check_sdd.py": "2e3402ba350da08750c39dbb0cf7755b3a5caaade122f47c5e18d0fc5ba75121",
     "scripts/ci/check_docs.py": "946f0c65a8eb74a849e2140a7ab05ec4a7af7ae2e810749d60808810c5b598b4",
-    "scripts/ci/check_deb_sdd.py": "08a792c42351e3ea798845952b762de81a53f148c0c135ced0807cb080a405ee",
+    "scripts/ci/check_deb_sdd.py": "50d669f60424077b5e771605ddfc5c54430b5cf8f449601bb4158d17e1e9f58e",
     "scripts/ci/check_catalog_hf.py": "06e16e58a67484b5e1ccf4749a04f74381481f1e4ca25e94fee451c598eb95a4",
     "scripts/ci/check_local_models.py": "9ef9af8f43e1fb67275d75740263c63f5bd5380d7f94def5b9e6a6a40364f3f8",
     "scripts/ci/storage_failures.py": "7ca230fcaf2d995f6161b0f472fd90916ae43e95a959009a883c32cda1b75245",
@@ -216,8 +216,8 @@
     ".gitea/workflows/ci.yml": "40a118744be7e1c8f160f68fbba3902caffe2bd3e1981431ad9b78abbd2e31cc",
     ".github/workflows/verify.yml": "fa415efea84a275e9b1e891c276e0792493ea5fa107c08551092e1cab89c8333",
     ".gitea/workflows/verify.yml": "6e957cc97a4e6ef9559374b2d8d302c17a48f0b8143ef26b455bb0846c81f449",
-    ".github/workflows/package.yml": "fe401aa53daa3b023d11211043de7c7db08dea7dbb8a40488accd3833a9aa3aa",
-    ".gitea/workflows/package.yml": "21858749e680f223347407d1d4aa73efffa72158bb938c0154b6211b4d0c5dd9"
+    ".github/workflows/package.yml": "5999421c3e00dc3f6df1338b3651f4bbd3b104bad5f365153e76df432134f911",
+    ".gitea/workflows/package.yml": "d12d6dd5f0f09fe2a037fa4f0a61c1d6d4273e54eb9fb12302dcfadaa7d94042"
   },
   "passed": true
 }

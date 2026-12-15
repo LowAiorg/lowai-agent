@@ -20,7 +20,7 @@ def default_deb():
     candidates = sorted((ROOT / "dist").glob("genesys-da-voz_*_amd64.deb"))
     if candidates:
         return candidates[-1]
-    return ROOT / "dist/sdd-modelos-final/genesys-da-voz_0.1.4_amd64.deb"
+    return ROOT / "dist/genesys-da-voz_0.1.4_amd64.deb"
 
 
 DEFAULT_DEB = default_deb()
@@ -147,7 +147,7 @@ def verify(base, label):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("deb", nargs="?", type=Path, default=DEFAULT_DEB,
-                        help="ruta del .deb (por defecto dist/sdd-modelos-final)")
+                        help="ruta del .deb (por defecto en dist/)")
     parser.add_argument("--installed", action="store_true",
                         help="comprueba /usr en lugar de extraer un .deb")
     args = parser.parse_args()

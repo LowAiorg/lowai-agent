@@ -29,14 +29,17 @@ jobs:
 
       - name: Construir y comprobar el paquete
         run: |
-          cpack --config .build/qt-package/CPackConfig.cmake -B dist/qt-deb
-          scripts/ci/check-qt-deb.sh dist/qt-deb/genesys-da_*.deb
+          rm -rf .build/qt-package/dist
+          cpack --config .build/qt-package/CPackConfig.cmake -B .build/qt-package/dist
+          mkdir -p dist
+          mv -f .build/qt-package/dist/genesys-da_*.deb .build/qt-package/dist/genesys-da_*.deb.sha256 dist/
+          scripts/ci/check-qt-deb.sh dist/genesys-da_*.deb
 
       - name: Subir artefacto
         uses: actions/upload-artifact@v4
         with:
           name: genesys-da-deb
           path: |
-            dist/qt-deb/genesys-da_*.deb
-            dist/qt-deb/genesys-da_*.deb.sha256
+            dist/genesys-da_*.deb
+            dist/genesys-da_*.deb.sha256
           if-no-files-found: error
