@@ -1374,6 +1374,7 @@ Json run_operator_checks(const std::string & model_path,
                                compare(read_float_buffer(runtime, paired, rows), reference),
                                1e-5, sg_wall, sg_device);
 
+
                     // Offset the up projection by one row so swapping gate and up fails.
                     const size_t stride = slice.bytes.size() / rows;
                     void * up = runtime.create_buffer(slice.bytes.data() + stride,
@@ -1387,6 +1388,14 @@ Json run_operator_checks(const std::string & model_path,
                                    {buf(weights), buf(up), buf(x), buf(paired), cols},
                                    sg_wall, sg_device);
                     runner.add("swiglu_q4k_pair_sg8", tensor_name,
+                               compare(read_float_buffer(runtime, paired, rows - 1), activated),
+                               1e-4, sg_wall, sg_device);
+                    runner.measure(runtime.kernel("swiglu_q4k_quad_sg8"),
+                                   {((rows - 1 + 1) / 2) * 8}, {8},
+                                   {buf(weights), buf(up), buf(x), buf(paired), cols,
+                                    KernelArg::int_arg(static_cast<int32_t>(rows - 1))},
+                                   sg_wall, sg_device);
+                    runner.add("swiglu_q4k_quad_sg8", tensor_name,
                                compare(read_float_buffer(runtime, paired, rows - 1), activated),
                                1e-4, sg_wall, sg_device);
                     if (rows % 8 == 0) {
@@ -1409,6 +1418,18 @@ Json run_operator_checks(const std::string & model_path,
                         }
                         runner.add("qkv_q4k_pair_sg8", tensor_name, compare(qkv, reference),
                                    1e-5, sg_wall, sg_device);
+                        runner.measure(runtime.kernel("qk_q4k_pair_sg8"),
+                                       {static_cast<size_t>(3 * kv / 2 * 8)}, {8},
+                                       {buf(weights), buf(wk), buf(x), buf(paired), buf(k),
+                                        cols, KernelArg::int_arg(2 * kv),
+                                        KernelArg::int_arg(kv)}, sg_wall, sg_device);
+                        auto qk = read_float_buffer(runtime, paired, 2 * kv);
+                        const auto k_data = read_float_buffer(runtime, k, kv);
+                        qk.insert(qk.end(), k_data.begin(), k_data.end());
+                        std::vector<float> qk_reference(reference.begin(),
+                                                       reference.begin() + 3 * kv);
+                        runner.add("qk_q4k_pair_sg8", tensor_name,
+                                   compare(qk, qk_reference), 1e-5, sg_wall, sg_device);
                     }
                 }
             }

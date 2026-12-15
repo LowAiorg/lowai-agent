@@ -2694,15 +2694,104 @@ __kernel void qkv_q4k_pair_sg8(__global const uint * wq, __global const uint * w
                    cols, (row - offset) / 2);
 }
 
+// Q and K share the paired Q4_K path while V keeps its Q6_K block kernel.
+// Splitting the projections is one extra dispatch, but avoids the generic SG8
+// Q6_K path for the eighteen SmolLM3 layers whose V tensor is Q6_K.
+SG8
+__kernel void qk_q4k_pair_sg8(__global const uint * wq, __global const uint * wk,
+                               __global const float * x, __global float * q,
+                               __global float * k, const int cols, const int q_rows,
+                               const int kv_rows) {
+    const int row = get_group_id(0) * 2;
+    const int is_q = row < q_rows;
+    const int offset = is_q ? 0 : q_rows;
+    q4k_write_pair(is_q ? wq : wk, x, is_q ? q : k, cols, (row - offset) / 2);
+}
+
 SG8
 __kernel void swiglu_q4k_pair_sg8(__global const uint * gate, __global const uint * up,
                                   __global const float * x, __global float * out,
                                   const int cols) {
-    const size_t row = get_group_id(0);
+    const size_t row = get_global_id(0) >> 3;
     const int blocks = cols >> 8;
     const size_t offset = row * blocks * 36;
     const float2 gu = q4k_pair_sg8(gate + offset, up + offset, x, blocks);
     if (get_sub_group_local_id() == 0) out[row] = (gu.x / (1.0f + exp(-gu.x))) * gu.y;
+}
+
+// Four Q4_K rows per SG8 subgroup: two gate rows and the matching up rows.
+// The activation blocks are decoded once for all four rows. Useful while the
+// FFN hidden dimension is large enough to keep many subgroups resident.
+static float4 q4k_quad_sg8(__global const uint * row0, __global const uint * row1,
+                           __global const uint * row2, __global const uint * row3,
+                           __global const float * x, const int blocks) {
+    const int lane = get_sub_group_local_id();
+    float sum[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (int b = 0; b < blocks; ++b) {
+        uint4 qs[4];
+        float2 dm[4];
+        uint sc0[4], mn0[4], sc1[4], mn1[4];
+        #pragma unroll
+        for (int r = 0; r < 4; ++r) {
+            const __global uint * block =
+                (r == 0 ? row0 : (r == 1 ? row1 : (r == 2 ? row2 : row3))) + b * 36;
+            qs[r] = intel_sub_group_block_read4(block + 4);
+            const uint header = intel_sub_group_block_read(block);
+            dm[r] = convert_float2(as_half2(sub_group_broadcast(header, 0)));
+            const uint sc = sub_group_broadcast(header, 1);
+            const uint mn = sub_group_broadcast(header, 2);
+            const uint hi = sub_group_broadcast(header, 3);
+            sc0[r] = sc & 0x3f3f3f3fu;
+            mn0[r] = mn & 0x3f3f3f3fu;
+            sc1[r] = (hi & 0x0f0f0f0fu) | ((sc >> 2) & 0x30303030u);
+            mn1[r] = ((hi >> 4) & 0x0f0f0f0fu) | ((mn >> 2) & 0x30303030u);
+        }
+        #pragma unroll
+        for (int pair = 0; pair < 4; ++pair) {
+            const int offset = b * 256 + pair * 64;
+            const float4 x0 = vload4(lane, x + offset);
+            const float4 x1 = vload4(lane, x + offset + 32);
+            const float sum0 = x0.x + x0.y + x0.z + x0.w;
+            const float sum1 = x1.x + x1.y + x1.z + x1.w;
+            #pragma unroll
+            for (int r = 0; r < 4; ++r) {
+                const uint packed = qs[r][pair];
+                const float4 q0 = convert_float4(as_uchar4(packed & 0x0f0f0f0fu));
+                const float4 q1 = convert_float4(as_uchar4((packed >> 4) & 0x0f0f0f0fu));
+                const int shift = (pair & 1) * 16;
+                const uint scales = (pair < 2 ? sc0[r] : sc1[r]) >> shift;
+                const uint minima = (pair < 2 ? mn0[r] : mn1[r]) >> shift;
+                const float scale0 = dm[r].x * (float) (scales & 255u);
+                const float scale1 = dm[r].x * (float) ((scales >> 8) & 255u);
+                const float min0 = dm[r].y * (float) (minima & 255u);
+                const float min1 = dm[r].y * (float) ((minima >> 8) & 255u);
+                sum[r] += scale0 * dot(q0, x0) - min0 * sum0;
+                sum[r] += scale1 * dot(q1, x1) - min1 * sum1;
+            }
+        }
+    }
+    return (float4)(sub_group_reduce_add(sum[0]), sub_group_reduce_add(sum[1]),
+                    sub_group_reduce_add(sum[2]), sub_group_reduce_add(sum[3]));
+}
+
+SG8
+__kernel void swiglu_q4k_quad_sg8(__global const uint * gate, __global const uint * up,
+                                  __global const float * x, __global float * out,
+                                  const int cols, const int rows) {
+    const int row = (int) (get_global_id(0) >> 3) * 2;
+    if (row >= rows) return;
+    const bool has1 = row + 1 < rows;
+    const int blocks = cols >> 8;
+    const size_t stride = (size_t) blocks * 36;
+    const __global uint * g0 = gate + (size_t) row * stride;
+    const __global uint * g1 = has1 ? g0 + stride : g0;
+    const __global uint * u0 = up + (size_t) row * stride;
+    const __global uint * u1 = has1 ? u0 + stride : u0;
+    const float4 gu = q4k_quad_sg8(g0, g1, u0, u1, x, blocks);
+    if (get_sub_group_local_id() == 0) {
+        out[row] = (gu.x / (1.0f + exp(-gu.x))) * gu.z;
+        if (has1) out[row + 1] = (gu.y / (1.0f + exp(-gu.y))) * gu.w;
+    }
 }
 #endif
 

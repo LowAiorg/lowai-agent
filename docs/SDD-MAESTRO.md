@@ -16,8 +16,9 @@ temperatura cero y máximo de 256 tokens de salida. Son los ajustes efectivos
 al arrancar con el modelo guardado en Qt. La [selección de dispositivo](../qt/src/main.cpp)
 del menú Motor y el [diálogo de modelos](../qt/src/model_dialog.cpp) permiten
 elegir CPU cuantizada, OpenCL o automático. La campaña del 14 de diciembre usa CPU.
-El [registro de SmolLM3 en OpenCL](SMOLLM3-OPENCL.md) y su
+El [registro de SmolLM3 en OpenCL](SMOLLM3-OPENCL.md), su
 [evidencia de operadores, reinicio y comparación](evidencias/smollm3-opencl-2026-12-15.json)
+y los [pares de experimentos de kernels](evidencias/smollm3-opencl-2026-12-15-experimentos.jsonl)
 documentan la campaña del 15 de diciembre, los resultados y las comprobaciones
 pendientes. El historial por sí solo no permite confirmar los ajustes usados en
 una sesión pasada.

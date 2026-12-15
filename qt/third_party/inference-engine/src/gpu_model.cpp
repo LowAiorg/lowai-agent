@@ -1543,10 +1543,21 @@ bool OpenCLModel::run_swiglu(const Tensor & gate, const Tensor & up, void * inpu
                              void * output, int64_t tokens) {
     if (smollm3_fast_ && fuse_ops_ && tokens == 1 && gate.type == "Q4_K" &&
         up.type == gate.type && gate.cols == up.cols && gate.rows == up.rows) {
-        run("swiglu_q4k_pair_sg8", {static_cast<size_t>(gate.rows) * 8}, {8},
-            {KernelArg::buffer_arg(gate.buffer), KernelArg::buffer_arg(up.buffer),
-             KernelArg::buffer_arg(input), KernelArg::buffer_arg(output),
-             KernelArg::int_arg(static_cast<int32_t>(gate.cols))});
+        const char * quad_env = std::getenv("IH_OPENCL_SWIGLU_QUAD");
+        const bool quad = gate.rows >= 2 &&
+                          !(quad_env != nullptr && quad_env[0] == '0');
+        if (quad) {
+            run("swiglu_q4k_quad_sg8", {static_cast<size_t>((gate.rows + 1) / 2) * 8}, {8},
+                {KernelArg::buffer_arg(gate.buffer), KernelArg::buffer_arg(up.buffer),
+                 KernelArg::buffer_arg(input), KernelArg::buffer_arg(output),
+                 KernelArg::int_arg(static_cast<int32_t>(gate.cols)),
+                 KernelArg::int_arg(static_cast<int32_t>(gate.rows))});
+        } else {
+            run("swiglu_q4k_pair_sg8", {static_cast<size_t>(gate.rows) * 8}, {8},
+                {KernelArg::buffer_arg(gate.buffer), KernelArg::buffer_arg(up.buffer),
+                 KernelArg::buffer_arg(input), KernelArg::buffer_arg(output),
+                 KernelArg::int_arg(static_cast<int32_t>(gate.cols))});
+        }
         ++fused_swiglu_dispatches_;
         return true;
     }
@@ -2559,17 +2570,36 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
         if (qkv_fused) {
             const bool paired = smollm3_fast_ && layer.wv.type == "Q4_K" &&
                                 layer.q_dim % 2 == 0 && layer.kv_dim % 2 == 0;
-            std::vector<KernelArg> args = {
-                KernelArg::buffer_arg(layer.wq.buffer), KernelArg::buffer_arg(layer.wk.buffer),
-                KernelArg::buffer_arg(layer.wv.buffer), KernelArg::buffer_arg(norm_.buffer),
-                KernelArg::buffer_arg(q_.buffer), KernelArg::buffer_arg(k_.buffer),
-                KernelArg::buffer_arg(v_.buffer), KernelArg::int_arg(static_cast<int32_t>(n_embd)),
-                KernelArg::int_arg(static_cast<int32_t>(layer.q_dim)),
-                KernelArg::int_arg(static_cast<int32_t>(layer.kv_dim))};
-            if (!paired) args.push_back(KernelArg::int_arg(layer.wv.type == "Q6_K" ? 1 : 0));
-            const size_t rows = static_cast<size_t>(layer.q_dim + 2 * layer.kv_dim);
-            run(paired ? "qkv_q4k_pair_sg8" : "matvec_qkv_q4k_q6k_decode_sg8",
-                {rows * (paired ? 4 : 8)}, {8}, args);
+            const char * split_env = std::getenv("IH_OPENCL_QKV_SPLIT");
+            const bool split = smollm3_fast_ && layer.wv.type == "Q6_K" &&
+                               layer.q_dim % 2 == 0 && layer.kv_dim % 2 == 0 &&
+                               !(split_env != nullptr && split_env[0] == '0');
+            if (split) {
+                const size_t rows =
+                    static_cast<size_t>(layer.q_dim + layer.kv_dim);
+                run("qk_q4k_pair_sg8", {rows * 4}, {8},
+                    {KernelArg::buffer_arg(layer.wq.buffer),
+                     KernelArg::buffer_arg(layer.wk.buffer),
+                     KernelArg::buffer_arg(norm_.buffer),
+                     KernelArg::buffer_arg(q_.buffer),
+                     KernelArg::buffer_arg(k_.buffer),
+                     KernelArg::int_arg(static_cast<int32_t>(n_embd)),
+                     KernelArg::int_arg(static_cast<int32_t>(layer.q_dim)),
+                     KernelArg::int_arg(static_cast<int32_t>(layer.kv_dim))});
+                run_matmul(layer.wv, norm_.buffer, v_.buffer, count);
+            } else {
+                std::vector<KernelArg> args = {
+                    KernelArg::buffer_arg(layer.wq.buffer), KernelArg::buffer_arg(layer.wk.buffer),
+                    KernelArg::buffer_arg(layer.wv.buffer), KernelArg::buffer_arg(norm_.buffer),
+                    KernelArg::buffer_arg(q_.buffer), KernelArg::buffer_arg(k_.buffer),
+                    KernelArg::buffer_arg(v_.buffer), KernelArg::int_arg(static_cast<int32_t>(n_embd)),
+                    KernelArg::int_arg(static_cast<int32_t>(layer.q_dim)),
+                    KernelArg::int_arg(static_cast<int32_t>(layer.kv_dim))};
+                if (!paired) args.push_back(KernelArg::int_arg(layer.wv.type == "Q6_K" ? 1 : 0));
+                const size_t rows = static_cast<size_t>(layer.q_dim + 2 * layer.kv_dim);
+                run(paired ? "qkv_q4k_pair_sg8" : "matvec_qkv_q4k_q6k_decode_sg8",
+                    {rows * (paired ? 4 : 8)}, {8}, args);
+            }
             ++fused_qkv_dispatches_;
             qkv_done = true;
         }

@@ -29,7 +29,8 @@ GGUF. Este SmolLM3 carece de cabeza de predicción múltiple de tokens.
 
 | Cambio | Trabajo que ahorra | Límite de aplicación |
 |---|---|---|
-| Dos filas Q4_K por subgrupo de ocho hilos | Se comparten la entrada y sus sumas. `gate`, `up` y SwiGLU se calculan juntos, y Q, K y V cuando las tres matrices son Q4_K. | Proyecciones compatibles y filas completas. |
+| Dos filas Q4_K por subgrupo de ocho hilos | Se comparten la entrada y sus sumas. `gate`, `up` y SwiGLU se calculan juntos; Q, K y V cuando las tres son Q4_K, o Q y K cuando V es Q6_K. | Proyecciones compatibles, filas pares y columnas múltiplo de 256. |
+| SwiGLU Q4_K de cuatro filas | Dos filas de salida (dos `gate` y dos `up`) reutilizan la misma activación decodificada. | Proyección Q4_K con al menos dos filas; las filas impares usan la ruta de dos filas. |
 | Lecturas Q6_K en bloques | Se reúnen en registros las partes de cada peso. Los bloques de 210 bytes alternan la alineación cada dos posiciones. | Subgrupos de 16. Las lecturas de enteros respetan la [alineación de OpenCL](https://registry.khronos.org/OpenCL/extensions/intel/cl_intel_subgroups.html). |
 | Preparación por bloques de ocho tokens | Una llamada bidimensional agrupa los bloques completos. La última fracción se procesa aparte. | Proyecciones Q4_K y Q6_K con subgrupos. |
 | Atención especializada | Se conserva el orden del cálculo causal. En la entrada cada subgrupo atiende un par (token, cabeza); en la salida cuatro subgrupos calculan ocho posiciones por barrera. | Cabezas de dimensión 128, subgrupos de 32, caché lineal FP32 y secuencia mayor de 128. |
@@ -93,6 +94,30 @@ longitud de entrada y excluyen las esperas del proceso anfitrión.
   uso de la GPU por otros procesos durante SQL. La repetición con la ventana
   minimizada registra el uso externo con los contadores de renderizado
   de DRM. Se conservan únicamente los agregados.
+- Se probó leer dos filas Q6_K por subgrupo SG16. La comprobación numérica fue
+  exacta (0 de diferencia), pero en cinco pares alternos con 8 tokens de
+  entrada y 20 de salida la mediana bajó de 7,446 a 7,265 tokens/s (−2,4 %);
+  las cinco parejas empeoraron. Se descartó.
+- Se probó agrupar cuatro filas Q4_K en `run_matmul` para `wo` y `down`. Las
+  salidas fueron exactas, pero la mediana de cinco pares con 40 tokens de
+  salida cayó de 6,932 a 6,341 tokens/s (−8,5 %), con empeoramiento en las
+  cinco parejas. Se descartó.
+- Se mantuvo el SwiGLU Q4_K de cuatro filas: con 40 tokens de salida, cinco
+  pares alternos dieron 6,774 → 6,958 tokens/s (+2,7 %), con mejora en todas
+  las parejas y diferencia máxima 2,38 × 10⁻⁷ frente a la referencia.
+- En las 18 capas con V en Q6_K se separaron Q/K por pares Q4_K y V por el
+  kernel de bloques Q6_K. La pared mejoró +1,2 % en la mediana de cinco pares
+  (cuatro mejoraron), mientras que el perfilado de un token atribuyó a esas
+  18 capas 7,05 ms de GPU en la ruta anterior frente a 5,21 ms en la nueva
+  (3,88 ms de Q/K por pares más 1,33 ms del bloque Q6_K para V). El control
+  combinado de los dos cambios conservados dio +3,83 % en cinco pares (todas
+  mejoraron). El perfilado sirve para atribuir el coste; la velocidad se mide
+  con los pares sin perfilado.
+- Todas las muestras de los experimentos aceptados y descartados, con sus
+  huellas, están en
+  [experimentos de kernels](evidencias/smollm3-opencl-2026-12-15-experimentos.jsonl).
+  Los controles de las dos rutas finales son `IH_OPENCL_QKV_SPLIT=0` y
+  `IH_OPENCL_SWIGLU_QUAD=0` en el mismo ejecutable.
 
 ## Resultados de la campaña
 
@@ -111,11 +136,11 @@ informó `ready.smollm3_fast=true`.
 | Casos válidos | 5/5 | 5/5 | igual |
 | Tokens generados en total | 2 088 | 2 088 | igual |
 | Tokens reutilizados por pregunta | 0 | 104 | — |
-| Preparación de la entrada (s) | 18,047 | 11,732 | −35,0 % |
-| Primer texto visible (s) | 18,052 | 11,738 | −35,0 % |
-| Generación (s) | 117,913 | 87,124 | −26,1 % |
-| Decodificación (tokens/s) | 4,20 | 5,87 | +39,8 % |
-| Tiempo total (s) | 135,815 | 97,781 | −28,0 % |
+| Preparación de la entrada (s) | 18,047 | 11,673 | −35,3 % |
+| Primer texto visible (s) | 18,052 | 11,678 | −35,3 % |
+| Generación (s) | 117,913 | 83,473 | −29,2 % |
+| Decodificación (tokens/s) | 4,20 | 6,13 | +46,0 % |
+| Tiempo total (s) | 135,815 | 93,842 | −30,9 % |
 
 Las cinco respuestas visibles tuvieron la misma huella SHA-256 en las dos
 series y las cinco pasaron la calificación con la misma puntuación. El motor
@@ -135,24 +160,25 @@ identificadores.
 
 | Medida mediana | Kernels anteriores | Kernels optimizados | Cambio |
 |---|---:|---:|---:|
-| Tokens/s (20 entre la mediana de decodificación) | 5,128 | 6,996 | +36,4 % |
-| Pasos/s (19 pasos posteriores al primero) | 4,871 | 6,646 | +36,4 % |
+| Tokens/s (20 entre la mediana de decodificación) | 5,185 | 7,406 | +42,8 % |
+| Pasos/s (19 pasos posteriores al primero) | 4,926 | 7,036 | +42,8 % |
 
-El uso externo de GPU registrado por los contadores de DRM fue de 4,6–4,8 %
+El uso externo de GPU registrado por los contadores de DRM fue de 4,3–4,5 %
 durante los pares. La comparación no aisló la frecuencia de la GPU ni la carga
 del escritorio; por eso se publican las diez muestras y se alterna el orden.
 
 ### Validaciones
 
-- El diagnóstico de operadores pasó **71 de 71** comprobaciones. Las nuevas
-  comprobaciones comparan la lectura por pares de Q4_K y QKV, SwiGLU,
+- El diagnóstico de operadores pasó **73 de 73** comprobaciones. Las nuevas
+  comprobaciones comparan `matvec_q4k_pair_sg8`, `qkv_q4k_pair_sg8`,
+  `qk_q4k_pair_sg8`, `swiglu_q4k_pair_sg8` y `swiglu_q4k_quad_sg8`,
   `matvec_q6k_block_sg16` con 2048 y 1792 columnas, la atención especializada
   de 128 canales con 1 y 5 tokens, y el bloque bidimensional de 16 tokens.
   Las diferencias máximas fueron 0 o del orden de 10⁻⁵ en las rutas Q6_K y
   de 10⁻⁷ en SwiGLU.
 - La edición de un turno con SmolLM3 en OpenCL reutilizó 167 de 179 tokens y
   devolvió la misma respuesta que una sesión limpia. La preparación pasó de
-  9,693 s en limpio a 0,775 s con el prefijo conservado.
+  9,626 s en limpio a 0,774 s con el prefijo conservado.
 - La política automática no cambió: un modelo denso (SmolLM3) sigue
   seleccionando CPU en `auto`, LFM2 selecciona OpenCL y la selección explícita
   de OpenCL funciona. Antes de modificar esa política falta medir sesiones

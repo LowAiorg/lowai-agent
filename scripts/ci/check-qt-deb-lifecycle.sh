@@ -33,7 +33,7 @@ done <"$work/removed"
 while IFS= read -r file; do
     case "$file" in
         usr/share/doc/genesys-da/REGISTRO-HISTORICO.md) ;;
-        usr/share/doc/genesys-da/SMOLLM3-OPENCL.md|usr/share/doc/genesys-da/evidencias/smollm3-opencl-2026-12-15.json) ;;
+        usr/share/doc/genesys-da/SMOLLM3-OPENCL.md|usr/share/doc/genesys-da/evidencias/smollm3-opencl-2026-12-15.json|usr/share/doc/genesys-da/evidencias/smollm3-opencl-2026-12-15-experimentos.jsonl) ;;
         usr/share/doc/genesys-da/evidencias/latencia-2026-12-14/*.jsonl|usr/share/doc/genesys-da/evidencias/latencia-2026-12-14/huellas.json) ;;
         usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/control-cpu-par.jsonl) ;;
         *) echo "Archivo nuevo inesperado en el paquete: $file" >&2; exit 1 ;;
