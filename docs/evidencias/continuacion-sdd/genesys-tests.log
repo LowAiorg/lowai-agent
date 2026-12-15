@@ -5,9 +5,8 @@ test tests::detects_text_and_files_without_matching_common_c ... ok
 test tests::migrates_old_catalog_defaults_but_respects_manual_and_custom_models ... ok
 test tests::project_skips_hidden_build_trees_and_symlinks ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
 
-   Compiling aten-ia v0.3.12 (/home/x/proyectos/genesys-da/memvid-agent-core)
 warning: aten-ia@0.3.12: copied libggml-cpu.a (1500732 bytes)
 warning: aten-ia@0.3.12: copied libggml.a (61966 bytes)
 warning: aten-ia@0.3.12: copied libllama-common.a (12664774 bytes)
@@ -52,6 +51,6 @@ help: replace this with
     |
 
 warning: `aten-ia` (lib) generated 3 warnings (run `cargo fix --lib -p aten-ia` to apply 3 suggestions)
-   Compiling genesys-da-backend v0.1.8 (/home/x/proyectos/genesys-da)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.16s
-     Running unittests src/main.rs (target/debug/build/genesys-da-backend/12b9cd6434b09581/out/genesys_da_backend-12b9cd6434b09581)
+   Compiling genesys-da-backend v0.1.11 (/home/x/proyectos/genesys-da)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.46s
+     Running unittests src/main.rs (target/debug/build/genesys-da-backend/23023cef6633a0b4/out/genesys_da_backend-23023cef6633a0b4)

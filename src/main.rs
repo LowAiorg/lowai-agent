@@ -424,7 +424,7 @@ fn run() -> Result<()> {
         c.model.sha256 =
             Some("6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e".into());
         c.model.n_ctx = 4096;
-        c.generation.max_tokens = 256;
+        c.generation.max_tokens = 1024;
         c.generation.temp = 0.6;
         c.developer_prompt = Some("Eres Genesys Desktop Agent, una asistente local. Responde en español, de forma clara y concisa. Si no sabes algo, dilo.".into());
         c.save_to_path(&config_path)?;

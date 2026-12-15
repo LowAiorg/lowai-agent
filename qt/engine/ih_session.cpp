@@ -997,10 +997,6 @@ struct Session::Impl {
             if (spec.context_length > 0)
                 context = std::min<int64_t>(context, spec.context_length);
             if (context < 32) context = 32;
-            // The compact LFM profile benefits from a shorter answer budget:
-            // it keeps replies conversational and avoids long rambles.
-            if (spec.architecture == "lfm2" && options.maxTokens > 128)
-                options.maxTokens = 128;
 
             backend = options.backend;
             if (backend.empty()) backend = options.gpuLayers > 0 ? "opencl_gen9" : "cpu";

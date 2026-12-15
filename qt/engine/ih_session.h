@@ -18,7 +18,7 @@ struct SessionOptions {
     std::string device;
     std::string systemPrompt;
     int64_t context = 2048;
-    int64_t maxTokens = 256;
+    int64_t maxTokens = 1024;
     // Chat answers directly by default using the model template's own
     // no-thinking mode when available. Set GENESYS_ENABLE_THINKING=1 to allow
     // internal reasoning, optionally bounded by reasoningBudget.

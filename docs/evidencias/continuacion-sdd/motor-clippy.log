@@ -13,7 +13,6 @@ help: change this to
     |
 
 warning: `aten-ia` (build script) generated 1 warning
-   Compiling aten-ia v0.3.12 (/home/x/proyectos/genesys-da/memvid-agent-core)
 warning: aten-ia@0.3.12: copied libggml-cpu.a (1500732 bytes)
 warning: aten-ia@0.3.12: copied libggml.a (61966 bytes)
 warning: aten-ia@0.3.12: copied libllama-common.a (12664774 bytes)
@@ -220,4 +219,4 @@ help: replace this with
     |
 
 warning: `aten-ia` (lib) generated 13 warnings (run `cargo clippy --fix --lib -p aten-ia -- ` to apply 11 suggestions)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.24s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.28s

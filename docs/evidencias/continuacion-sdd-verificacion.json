@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T02:30:23.821289+00:00",
+  "created_at": "2026-12-15T04:40:49.061358+00:00",
   "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
-  "base_commit": "20cadad17bb4e548400380f8f29ebf5894db3243",
+  "base_commit": "231b0bc8dd8a189c037799d1d96dd08e0798f54f",
   "environment": {
     "LLAMA_LOCAL_LIBS": "/home/x/proyectos/genesys-da/.build/libs-avx2"
   },
@@ -17,9 +17,9 @@
         "--test-threads=1"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 128.898,
+      "elapsed_seconds": 127.624,
       "log": "continuacion-sdd/motor-tests.log",
-      "log_sha256": "776e3a358dac2ef16d44ed6ce8eb5ac6a494e10d22593d06c46294564c41ad7a",
+      "log_sha256": "10d524fd7238de97978791a558d975b3522327ab0ed7576bee4161eeaa5a0863",
       "test_results": [
         {
           "status": "ok",
@@ -88,9 +88,9 @@
         "--test-threads=1"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 5.665,
+      "elapsed_seconds": 3.296,
       "log": "continuacion-sdd/genesys-tests.log",
-      "log_sha256": "e067e2243d8e520886b11d3e7043cf831e0dcbb26ac14dddf724ed7eba9f46d4",
+      "log_sha256": "0b13a20f72360d60f607421cb7a567d64c029d72eccb7f918dd9dfe5e7a28971",
       "test_results": [
         {
           "status": "ok",
@@ -113,9 +113,9 @@
         "-v"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 2.063,
+      "elapsed_seconds": 1.838,
       "log": "continuacion-sdd/python-tests.log",
-      "log_sha256": "c446a2f3a2e8e639c4b8c070ccda9d6646409c70013b462e5de4e718280a2c97",
+      "log_sha256": "8e8a46d244188127724716813c1148f92614e2bd7bc58c45ba0c5b426ac3c2a4",
       "tests_run": 129,
       "skipped": 2
     },
@@ -130,7 +130,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.194,
+      "elapsed_seconds": 0.251,
       "log": "continuacion-sdd/motor-fmt.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -146,7 +146,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.232,
+      "elapsed_seconds": 0.293,
       "log": "continuacion-sdd/genesys-fmt.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -161,9 +161,9 @@
         "--lib"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 2.299,
+      "elapsed_seconds": 0.351,
       "log": "continuacion-sdd/motor-clippy.log",
-      "log_sha256": "7fa5e179abc4c7b5ba412d6476ebb55181ec9c5fcd4ac4d7141663e3e7eaf46a",
+      "log_sha256": "b14843ac987aaa632c2591b2a9691df114a8240802f00e0961e082c21ffd020f",
       "test_results": []
     },
     {
@@ -175,7 +175,7 @@
         "--check"
       ],
       "exit_code": 0,
-      "elapsed_seconds": 0.01,
+      "elapsed_seconds": 0.025,
       "log": "continuacion-sdd/diff-check.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "test_results": []
@@ -190,7 +190,7 @@
     "memvid-agent-core/src/models_catalog.rs": "be1b7bf3fa364bf4771b20f0f3e324e506a3b2063fe132cc61d097d4ab37ee28",
     "memvid-agent-core/src/models_catalog.json": "c2afc10f92c837b6398719ffab85a4fdf6b36502c7e5dd65702a593c25c0a868",
     "memvid-agent-core/src/prompt.rs": "2316df10cd272226368aa9974ecc440fd21ead528625c1b35be3eb9d799567f9",
-    "src/main.rs": "ad3878b2a70a022ba8060a0f5bbb501ae3798086c1afdbe835f4a2e902136320",
+    "src/main.rs": "c4c18d9310a9ce40029ac00d9317bea15971714ae1ea6ffca83b5073d9080093",
     "genesys_da.py": "ce2eee978dc1693b9ad53a86dd09fc36b2d253017d37c06da5ac2a97b89719b9",
     "system_tools.py": "a49ebdb4c8e083a987a4f10ad38a44ef87a415dc387a15c44ed9ae11b38a3946",
     "agent_loop.py": "9deef1b9d0371066c339ee8f7db100eafa94d43b833a7c5d3cf721854655041c",

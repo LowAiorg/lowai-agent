@@ -9,7 +9,7 @@ struct EngineSettings {
     QString indexDir;
     QString systemPrompt = "Eres Genesys Desktop Agent, un asistente cercano que vive en el ordenador. Habla español con frases cortas y cálidas. Usa lo que la persona ya te contó en esta conversación; no inventes ni digas que no tienes recuerdos.";
     int context = 2048;
-    int maxTokens = 256;
+    int maxTokens = 1024;
     int threads = 4;
     int batch = 256;
     int gpuLayers = 0;
