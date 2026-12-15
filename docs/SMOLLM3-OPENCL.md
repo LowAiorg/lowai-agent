@@ -105,6 +105,11 @@ longitud de entrada y excluyen las esperas del proceso anfitrión.
 - Se mantuvo el SwiGLU Q4_K de cuatro filas: con 40 tokens de salida, cinco
   pares alternos dieron 6,774 → 6,958 tokens/s (+2,7 %), con mejora en todas
   las parejas y diferencia máxima 2,38 × 10⁻⁷ frente a la referencia.
+- Se probó ampliar la atención decode a 32 posiciones por barrera
+  (`attention_decode_f32_128_t32`). La comprobación numérica fue exacta (0 de
+  diferencia), pero en cinco pares con 256 tokens de entrada y 48 de salida la
+  mediana de decodificación pasó de 7,298 a 7,370 s (+1,0 % de tiempo) y el
+  prefill no cambió. Se descartó.
 - En las 18 capas con V en Q6_K se separaron Q/K por pares Q4_K y V por el
   kernel de bloques Q6_K. La pared mejoró +1,2 % en la mediana de cinco pares
   (cuatro mejoraron), mientras que el perfilado de un token atribuyó a esas

@@ -382,14 +382,36 @@ conservan las huellas del motor y del modelo, la huella de la entrada y los
 fijó la frecuencia de la CPU y la carga del equipo varió; la serie usó 40
 tokens de salida en lugar de los 12 de la tabla anterior.
 
+### Pruebas largas del 15 de diciembre
+
+Se ejecutaron pruebas de contexto lleno, generación larga y chat multturno
+sobre SmolLM3-3B. La [evidencia de las pruebas largas](evidencias/latencia-2026-12-15/pruebas-largas-2026-12-15.json)
+conserva los resultados completos. La prueba de
+[contexto lleno](../qt/tests/rewind_full_context.py) se amplió para admitir
+también SmolLM3 en OpenCL, donde ya existe rewind denso.
+
+| Prueba | Resultado |
+|---|---|
+| Contexto lleno CPU, 12 turnos, contexto 512 | OK. Caché 417/429 tokens; respuesta idéntica a sesión limpia; RSS 2,10 GB. |
+| Contexto lleno OpenCL, 12 turnos, contexto 512 | OK. Caché 418/430 tokens; respuesta idéntica a sesión limpia; RSS 2,41 GB. |
+| Generación CPU, 4 hilos, 256 de entrada y 512 de salida | Prefill 17,80 s (14,38 tok/s); decode 72,41 s (7,07 tok/s); RSS 2,54 GB. |
+| Generación CPU, 8 hilos, misma carga | Prefill 18,20 s (14,07 tok/s); decode 81,59 s (6,28 tok/s); RSS 2,54 GB. |
+| Generación OpenCL, 128 de entrada y 512 de salida | Prefill 6,40 s (20,00 tok/s); decode 80,62 s (6,35 tok/s); RSS 2,64 GB. |
+| Chat multturno CPU, 4 preguntas públicas, máximo 256 tokens | 4/4 válidos. Total 13,16 / 16,49 / 12,71 / 13,43 s; caché 0 / 165 / 294 / 400 tokens. |
+
+La prueba larga OpenCL se hizo con 128 tokens de entrada porque el lote de
+prefill estaba limitado a 128. Después se amplió el lote a 256 y se comprobó
+una entrada de 256 con 64 tokens de salida: 12,33 s de prefill (20,76 tok/s)
+y 9,93 s de decode (6,45 tok/s). No se fijó la frecuencia de CPU/GPU.
+
 ### Estado de aceptación
 
 La mejora observada del chat supera las metas de tiempo en la única
 comparación completa con índice. El control de cálculo tiene cinco pares
 adicionales de `gate` y `up` y una serie de cinco pares por filas Q4_K además
-de la serie inicial. Faltan cuatro pares adicionales del chat con índice, una
-serie larga de latencia y una evaluación documental más amplia para confirmar
-estabilidad.
+de la serie inicial. Se añadieron pruebas largas de contexto lleno, generación
+y chat público. Faltan cuatro pares adicionales del chat con índice fijo y una
+evaluación documental más amplia para confirmar estabilidad.
 Las comprobaciones de restauración con salida corta solo verifican corrección.
 Tras editar el sufijo con SmolLM3, el motor reutilizó 123 de 131 tokens
 y devolvió la misma salida que una sesión limpia. Las pruebas unitarias

@@ -52,7 +52,7 @@ def verify(engine, model, backend):
     warm = Engine(engine, model, backend)
     try:
         family = warm.ready.get("model_family", "")
-        dense = family in {"smollm3", "qwen2"} and backend == "cpu"
+        dense = family in {"smollm3", "qwen2"} and (backend == "cpu" or family == "smollm3")
         if not (family.startswith("lfm2") or dense):
             print("contexto lleno: se omite, restauración no compatible")
             return

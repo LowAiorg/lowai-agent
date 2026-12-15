@@ -1,0 +1,208 @@
+{
+  "date": "2026-12-15",
+  "model": "smollm3-3b.gguf",
+  "model_sha256": "4de907d2d388a5508fb7cb443a06effe14cce3518b0a78d3bdd9e74d9edce989",
+  "tests": [
+    {
+      "name": "rewind_full_context_cpu",
+      "backend": "cpu",
+      "result": {
+        "status": "ok",
+        "backend": "cpu",
+        "model": "smollm3-3b.gguf",
+        "prompt_lengths": [
+          141,
+          199,
+          257,
+          315,
+          373,
+          431,
+          489,
+          314,
+          371,
+          370,
+          428,
+          428
+        ],
+        "warm_cached_tokens": 417,
+        "warm_prompt_tokens": 429,
+        "clean_prompt_tokens": 429,
+        "warm_peak_rss_kib": 2099160,
+        "clean_peak_rss_kib": 2097560,
+        "answer": "El mar azul, los barcos que suben, el viento y"
+      }
+    },
+    {
+      "name": "rewind_full_context_opencl",
+      "backend": "opencl_gen9",
+      "result": {
+        "status": "ok",
+        "backend": "opencl_gen9",
+        "model": "smollm3-3b.gguf",
+        "prompt_lengths": [
+          141,
+          199,
+          257,
+          315,
+          373,
+          431,
+          489,
+          314,
+          372,
+          372,
+          429,
+          429
+        ],
+        "warm_cached_tokens": 418,
+        "warm_prompt_tokens": 430,
+        "clean_prompt_tokens": 430,
+        "warm_peak_rss_kib": 2406528,
+        "clean_peak_rss_kib": 2406468,
+        "answer": "En la montaña, el viento y las olas del mar se"
+      }
+    },
+    {
+      "name": "bench_cpu_pp256_tg512_t4",
+      "result": {
+        "engine_binary_sha256": "318da23e424989f5058140339c29e8846665a6d0373a9ee9ac1495ef59d9f428",
+        "backend": "cpu_quantized",
+        "device": null,
+        "smollm3_fast": null,
+        "threads_effective": 4,
+        "context": 2048,
+        "pp_tokens": 256,
+        "tg_tokens": 512,
+        "prefill_median_seconds": 17.801152398998966,
+        "decode_median_seconds": 72.40545062100136,
+        "prefill_tokens_per_second": 14.381091418238515,
+        "decode_tokens_per_second": 7.071290843558306,
+        "rss_peak_bytes": 2537017344,
+        "generated_tokens_sha256": "562bace1d6f19ca2770d7367fcc30c90c998abe5116bd2494f7b659dcd546c6d"
+      }
+    },
+    {
+      "name": "bench_cpu_pp256_tg512_t8",
+      "result": {
+        "engine_binary_sha256": "318da23e424989f5058140339c29e8846665a6d0373a9ee9ac1495ef59d9f428",
+        "backend": "cpu_quantized",
+        "device": null,
+        "smollm3_fast": null,
+        "threads_effective": 8,
+        "context": 2048,
+        "pp_tokens": 256,
+        "tg_tokens": 512,
+        "prefill_median_seconds": 18.196002221004164,
+        "decode_median_seconds": 81.58719940199808,
+        "prefill_tokens_per_second": 14.069024442330079,
+        "decode_tokens_per_second": 6.275494241164761,
+        "rss_peak_bytes": 2537603072,
+        "generated_tokens_sha256": "562bace1d6f19ca2770d7367fcc30c90c998abe5116bd2494f7b659dcd546c6d"
+      }
+    },
+    {
+      "name": "bench_opencl_pp128_tg512",
+      "result": {
+        "engine_binary_sha256": "318da23e424989f5058140339c29e8846665a6d0373a9ee9ac1495ef59d9f428",
+        "backend": "opencl_gen9_reference",
+        "device": "Intel(R) UHD Graphics 620",
+        "smollm3_fast": true,
+        "threads_effective": null,
+        "context": 2048,
+        "pp_tokens": 128,
+        "tg_tokens": 512,
+        "prefill_median_seconds": 6.4009787410032,
+        "decode_median_seconds": 80.62468756000453,
+        "prefill_tokens_per_second": 19.996941902034667,
+        "decode_tokens_per_second": 6.350412206173779,
+        "rss_peak_bytes": 2639454208,
+        "generated_tokens_sha256": "562bace1d6f19ca2770d7367fcc30c90c998abe5116bd2494f7b659dcd546c6d"
+      }
+    },
+    {
+      "name": "multiturn_cpu_public",
+      "result": [
+        {
+          "engine_sha256": "d8b708b87e80682e52a306699702a3171742ecd5c488269a505f73d7cf0728e7",
+          "model_sha256": "4de907d2d388a5508fb7cb443a06effe14cce3518b0a78d3bdd9e74d9edce989",
+          "indexed": false,
+          "fixed_history": false,
+          "max_tokens": 256,
+          "batch": 256,
+          "load_s": 0.311781101001543,
+          "ready": {
+            "backend": "cpu",
+            "chat_template": "chatml",
+            "engine": "genesys-da-cpp",
+            "gpu_layers_requested": 0,
+            "gpu_offload_supported": false,
+            "inference_engine": "inference-engine",
+            "model_family": "smollm3",
+            "model_path": "/home/x/.local/share/genesys-da/models/smollm3-3b.gguf",
+            "n_ctx": 2048,
+            "text": "smollm3-3b · Lista · inference-engine (CPU cuantizada)",
+            "threads": 4,
+            "type": "ready"
+          }
+        },
+        {
+          "turn": 1,
+          "first_visible_s": 7.5927323950018035,
+          "wall_s": 13.158029819001968,
+          "generated_visible": true,
+          "prompt_tokens": 125,
+          "cached_tokens": 0,
+          "generated_tokens": 40,
+          "prefill_seconds": 7.590877525995893,
+          "generation_seconds": 5.565880382004252,
+          "finish_reason": "stop",
+          "knowledge_bytes": 0
+        },
+        {
+          "turn": 2,
+          "first_visible_s": 1.8079112490013358,
+          "wall_s": 16.492257550999057,
+          "generated_visible": true,
+          "prompt_tokens": 191,
+          "cached_tokens": 165,
+          "generated_tokens": 103,
+          "prefill_seconds": 1.8054255280003417,
+          "generation_seconds": 14.684611395998218,
+          "finish_reason": "stop",
+          "knowledge_bytes": 0
+        },
+        {
+          "turn": 3,
+          "first_visible_s": 1.9140739219947136,
+          "wall_s": 12.713891496998258,
+          "generated_visible": true,
+          "prompt_tokens": 320,
+          "cached_tokens": 294,
+          "generated_tokens": 80,
+          "prefill_seconds": 1.910481555001752,
+          "generation_seconds": 10.800105886999518,
+          "finish_reason": "stop",
+          "knowledge_bytes": 0
+        },
+        {
+          "turn": 4,
+          "first_visible_s": 1.8699952930037398,
+          "wall_s": 13.427876186004141,
+          "generated_visible": true,
+          "prompt_tokens": 424,
+          "cached_tokens": 400,
+          "generated_tokens": 83,
+          "prefill_seconds": 1.865224704000866,
+          "generation_seconds": 11.558138134001638,
+          "finish_reason": "stop",
+          "knowledge_bytes": 0
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "La prueba de contexto lleno OpenCL se ejecutó tras ampliar rewind_full_context.py para admitir SmolLM3 en OpenCL.",
+    "El benchmark OpenCL con pp=256 fue rechazado antes de ampliar el lote a 256; la medición larga publicada usó pp=128.",
+    "La medición OpenCL de pp=256 con tg=64 posterior al cambio dio 12,329 s de prefill y 9,928 s de decode (6,45 tokens/s).",
+    "No se fijó la frecuencia de CPU/GPU; las condiciones y huellas de motor están en los registros de origen."
+  ]
+}
