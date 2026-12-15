@@ -896,28 +896,47 @@ void CpuMatrix::matmul(const float * input, int64_t tokens, float * out) const {
             quantize_q8_k(input + token * cols,
                           quantized_input.data() + token * blocks, blocks, type == CpuMatrixType::q4_k);
         }
+        const char * row_pair_env = std::getenv("IH_CPU_ROW_PAIR");
+        const bool row_pair = rows >= 2 && type == CpuMatrixType::q4_k &&
+                              !(row_pair_env != nullptr && row_pair_env[0] == '0');
+        const int64_t chunks = row_pair ? (rows + 1) / 2 : rows;
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(thread_count) schedule(static)
 #endif
-        for (int64_t row = 0; row < rows; ++row) {
-            const uint8_t * row_data =
-                quantized_data() + static_cast<uint64_t>(row) * row_bytes;
+        for (int64_t chunk = 0; chunk < chunks; ++chunk) {
+            const int64_t row = row_pair ? chunk * 2 : chunk;
+            const uint8_t * data = quantized_data();
+            const uint8_t * row0 = data + static_cast<uint64_t>(row) * row_bytes;
+            const bool has_pair = row_pair && row + 1 < rows;
+            const uint8_t * row1 = has_pair ? row0 + row_bytes : row0;
             int64_t token = 0;
             for (; token + 4 <= tokens; token += 4) {
                 const Q8KBlock * q8 = quantized_input.data() + token * blocks;
                 float * dst = out + token * rows + row;
-                if (type == CpuMatrixType::q4_k)
-                    dot_q4_k_q8_k_avx2<4>(row_data, blocks, q8, dst, rows);
-                else
-                    dot_q6_k_q8_k_avx2<4>(row_data, blocks, q8, dst, rows);
+                if (has_pair) {
+                    if (type == CpuMatrixType::q4_k)
+                        dot_q4_k_pair_q8_k_avx2<4>(row0, row1, blocks, q8, dst, dst + 1, rows);
+                    else
+                        dot_q6_k_pair_q8_k_avx2<4>(row0, row1, blocks, q8, dst, dst + 1, rows);
+                } else if (type == CpuMatrixType::q4_k) {
+                    dot_q4_k_q8_k_avx2<4>(row0, blocks, q8, dst, rows);
+                } else {
+                    dot_q6_k_q8_k_avx2<4>(row0, blocks, q8, dst, rows);
+                }
             }
             for (; token < tokens; ++token) {
                 const Q8KBlock * q8 = quantized_input.data() + token * blocks;
                 float * dst = out + token * rows + row;
-                if (type == CpuMatrixType::q4_k)
-                    dot_q4_k_q8_k_avx2<1>(row_data, blocks, q8, dst, rows);
-                else
-                    dot_q6_k_q8_k_avx2<1>(row_data, blocks, q8, dst, rows);
+                if (has_pair) {
+                    if (type == CpuMatrixType::q4_k)
+                        dot_q4_k_pair_q8_k_avx2<1>(row0, row1, blocks, q8, dst, dst + 1, rows);
+                    else
+                        dot_q6_k_pair_q8_k_avx2<1>(row0, row1, blocks, q8, dst, dst + 1, rows);
+                } else if (type == CpuMatrixType::q4_k) {
+                    dot_q4_k_q8_k_avx2<1>(row0, blocks, q8, dst, rows);
+                } else {
+                    dot_q6_k_q8_k_avx2<1>(row0, blocks, q8, dst, rows);
+                }
             }
         }
         return;

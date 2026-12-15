@@ -16,7 +16,8 @@ class CpuWorkerPool;
 // Runtime CPU dispatch state. The effective thread count honours
 // IH_CPU_THREADS; the default is the OpenMP maximum. AVX2/FMA dispatch can be
 // forced off with IH_CPU_NO_AVX2. IH_CPU_PAIR_MATMUL=0 keeps the independent
-// gate/up calls as a same-binary control for measurements.
+// gate/up calls and IH_CPU_ROW_PAIR=0 keeps the single-row GEMV as
+// same-binary controls for measurements.
 int cpu_threads();
 int cpu_threads_default();
 bool cpu_has_avx2();

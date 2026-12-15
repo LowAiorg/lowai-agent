@@ -350,16 +350,46 @@ la serie y no se fijó la frecuencia de la CPU; por eso las diez muestras se
 publican y se alterna el orden. La comparación de matrices del núcleo verifica
 la igualdad exacta de resultados para Q4_K y Q6_K con 1, 4, 5, 6 y 11 tokens;
 las pruebas pasaron con AVX2 y con la ruta portable forzada. Queda pendiente
-repetir la serie de chat con esta ruta y medir si conviene extender la lectura
-compartida a las otras dos matrices de la red de avance.
+repetir la serie de chat con esta ruta.
+
+### Lectura compartida por filas en Q4_K
+
+Se extendió la misma idea a dos filas de la misma matriz dentro de
+`CpuMatrix::matmul`: las dos filas comparten los bloques Q8_K y sus sumas en
+`dot_q4_k_pair_q8_k_avx2` y `dot_q6_k_pair_q8_k_avx2`. El control
+`IH_CPU_ROW_PAIR=0` conserva la ruta de una fila por iteración en el mismo
+binario.
+
+Primero se probó con Q4_K y Q6_K juntos. La entrada mejoró de 1,9609 a
+1,8272 s (−6,8 %) en la mediana de cinco pares, pero la generación empeoró
+de 4,8155 a 5,1824 s (+7,6 % de tiempo, 0,12288 → 0,13384 s por token,
++8,9 %) y las cinco parejas empeoraron en generación. Se conservaron las
+[diez muestras del descarte](evidencias/latencia-2026-12-15/control-cpu-filas-q4q6-descartado.jsonl)
+y se limitó la ruta a Q4_K.
+
+Con solo Q4_K, cinco pares alternos con 40 tokens de salida dieron:
+
+| Fase | Mediana anterior en s | Mediana por filas Q4_K en s | Reducción de tiempo |
+|---|---:|---:|---:|
+| Procesar 32 tokens | 2,1443 | 2,0997 | 2,08 % |
+| Generar la secuencia | 5,1641 | 5,0652 | 1,91 % |
+| Por token generado | 0,13127 | 0,12915 | 1,62 % |
+
+Las cinco parejas mejoraron en generación y cuatro de cinco en entrada. Las
+[diez muestras](evidencias/latencia-2026-12-15/control-cpu-filas-q4.jsonl)
+conservan las huellas del motor y del modelo, la huella de la entrada y los
+40 identificadores generados; las dos rutas coincidieron. La comparación no
+fijó la frecuencia de la CPU y la carga del equipo varió; la serie usó 40
+tokens de salida en lugar de los 12 de la tabla anterior.
 
 ### Estado de aceptación
 
 La mejora observada del chat supera las metas de tiempo en la única
 comparación completa con índice. El control de cálculo tiene cinco pares
-adicionales de `gate` y `up` además de la serie inicial. Faltan cuatro pares
-adicionales del chat con índice, una serie larga de latencia y una evaluación
-documental más amplia para confirmar estabilidad.
+adicionales de `gate` y `up` y una serie de cinco pares por filas Q4_K además
+de la serie inicial. Faltan cuatro pares adicionales del chat con índice, una
+serie larga de latencia y una evaluación documental más amplia para confirmar
+estabilidad.
 Las comprobaciones de restauración con salida corta solo verifican corrección.
 Tras editar el sufijo con SmolLM3, el motor reutilizó 123 de 131 tokens
 y devolvió la misma salida que una sesión limpia. Las pruebas unitarias
