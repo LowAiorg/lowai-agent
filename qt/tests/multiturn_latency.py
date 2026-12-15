@@ -78,23 +78,34 @@ def measure(args, home, reference=None):
            if not k.startswith(("GENESYS_", "IH_", "ATEN_"))}
     env.update(GENESYS_HOME=home, GENESYS_CPP_MODEL=str(args.model),
                GENESYS_CPP_CONTEXT="2048", GENESYS_CPP_MAX_TOKENS="256",
-               GENESYS_INFERENCE_BACKEND="cpu", IH_CPU_THREADS="4", ATEN_THREADS="4",
-               ATEN_N_BATCH="256")
+               GENESYS_INFERENCE_BACKEND=args.backend, IH_CPU_THREADS="4",
+               ATEN_THREADS="4", ATEN_N_BATCH="256")
     if args.index_dir:
         if not (args.index_dir / "knowledge_index.jsonl").is_file():
             raise ValueError("Falta knowledge_index.jsonl")
         env["GENESYS_CPP_INDEX_DIR"] = str(args.index_dir)
+    for item in args.env:
+        key, separator, value = item.partition("=")
+        if not separator or not key:
+            raise ValueError("--env requiere KEY=VALUE")
+        env[key] = value
     meta = dict(engine_sha256=digest(args.engine), model_sha256=digest(args.model),
-                indexed=bool(args.index_dir), fixed_history=bool(messages),
-                max_tokens=256, batch=256)
+                backend=args.backend, indexed=bool(args.index_dir),
+                fixed_history=bool(messages), max_tokens=256, batch=256)
+    if args.label:
+        meta["label"] = args.label
+    if args.env:
+        meta["env"] = list(args.env)
     start = time.monotonic()
     with subprocess.Popen([args.engine], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           env=env, encoding="utf-8", bufsize=1) as proc:
         try:
             ready, _, load = receive(proc, "ready", start, args.timeout)
             print(json.dumps(dict(**meta, load_s=load, ready=ready)), flush=True)
-            if (ready.get("backend"), ready.get("n_ctx"), ready.get("threads")) != ("cpu", 2048, 4):
-                raise RuntimeError("El backend, contexto o número de hilos no coincide con el perfil")
+            if (ready.get("backend"), ready.get("n_ctx")) != (args.backend, 2048):
+                raise RuntimeError("El backend o el contexto no coincide con el perfil")
+            if args.backend == "cpu" and ready.get("threads") != 4:
+                raise RuntimeError("El número de hilos no coincide con el perfil")
             history = []
             memory = {}
             failures = []
@@ -116,6 +127,7 @@ def measure(args, home, reference=None):
                 metrics = {k: result[k] for k in ("prompt_tokens", "cached_tokens",
                            "generated_tokens", "prefill_seconds", "generation_seconds",
                            "finish_reason", "knowledge_bytes") if k in result}
+                metrics["answer_sha256"] = hashlib.sha256(answer.encode("utf-8")).hexdigest()
                 valid = bool(answer and first is not None and result["generated_tokens"] > 0
                              and not result.get("cancelled") and not result.get("source"))
                 answers.append(result["text"])
@@ -150,6 +162,11 @@ if __name__ == "__main__":
     parser.add_argument("model", type=Path)
     parser.add_argument("--conversation", type=Path, help="Historial Qt fijo para cada pregunta")
     parser.add_argument("--index-dir", type=Path, help="Directorio del índice de Genesys Desktop Agent")
+    parser.add_argument("--backend", choices=("cpu", "opencl_gen9"), default="cpu",
+                        help="Backend del perfil de medida")
+    parser.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
+                        help="Variable de entorno explícita para controlar el motor; repetible")
+    parser.add_argument("--label", default="", help="Etiqueta de la ejecución en el JSONL")
     parser.add_argument("--reference-unindexed", type=Path,
                         help="Comparar con otro motor sin índice en consultas sin documentos relevantes")
     parser.add_argument("--turns", type=int, default=4, help="Ampliar la serie con un historial local")

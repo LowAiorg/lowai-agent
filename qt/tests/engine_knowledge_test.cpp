@@ -14,7 +14,68 @@ private slots:
     void failsClosedForInvalidTombstones();
     void searchesBothWithoutDuplicates();
     void ignoresUnrelatedChatAndFindsWholeTerms();
+    void broadSyntheticCorpus();
 };
+
+void EngineKnowledgeTest::broadSyntheticCorpus() {
+    QTemporaryDir directory;
+    QFile index(directory.filePath("knowledge_index.jsonl"));
+    QVERIFY(index.open(QIODevice::WriteOnly));
+    const QList<QPair<QString, QString>> entries{
+        {"docs/opencl", "OpenCL ejecuta kernels Q4_K y Q6_K en la GPU Intel."},
+        {"docs/cpu", "La cuantización Q4_K usa AVX2 y FMA en CPU."},
+        {"docs/qt-cmake", "Qt y CMake compilan C++17 con pruebas automáticas."},
+        {"docs/sql", "PostgreSQL necesita ANALYZE y VACUUM tras DELETE."},
+        {"docs/borrado", "La clave secreta es BORRAR-999."},
+        {"docs/sesiones", "La cookie de sesión usa HttpOnly y SameSite."},
+        {"docs/acentos", "La creación del índice requiere depuración."},
+        {"docs/largo", QString(4000, 'x') + " Clave_unica_en_documento_largo al final."},
+        {"docs/ruido", "Un osito predispuesto miró color_azul."},
+    };
+    for (const auto &entry : entries) {
+        index.write(QJsonDocument(QJsonObject{{"source", entry.first},
+                                              {"content", entry.second}})
+                        .toJson(QJsonDocument::Compact) + '\n');
+    }
+    index.close();
+    QFile tombstones(directory.filePath("knowledge_tombstones.jsonl"));
+    QVERIFY(tombstones.open(QIODevice::WriteOnly));
+    tombstones.write("\"docs/borrado\"\n");
+    tombstones.close();
+
+    struct QueryCase {
+        const char *query;
+        QStringList expected;
+        QStringList absent;
+    };
+    const QList<QueryCase> cases{
+        {"OpenCL Q4_K", {"kernels", "Q4_K"}, {}},
+        {"AVX2 FMA", {"AVX2", "FMA"}, {}},
+        {"Qt CMake C++17", {"Qt", "CMake", "C++17"}, {}},
+        {"PostgreSQL DELETE VACUUM", {"PostgreSQL", "DELETE", "VACUUM"}, {}},
+        {"clave secreta", {}, {"BORRAR-999", "secreto"}},
+        {"Clave_unica_en_documento_largo", {"Clave_unica_en_documento_largo"}, {}},
+        {"creación índice", {"creación", "índice"}, {}},
+        {"cookie HttpOnly SameSite", {"cookie", "HttpOnly", "SameSite"}, {}},
+        {"oso", {}, {}},
+        {"color", {}, {}},
+        {"puesto", {}, {}},
+        {"de la", {}, {}},
+        {"Qt PostgreSQL", {"Qt", "PostgreSQL"}, {}},
+        {"Q4_K Q6_K", {"Q4_K", "Q6_K"}, {}},
+    };
+    for (const QueryCase &item : cases) {
+        const auto result = retrieveKnowledge(directory.path(), item.query);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        for (const QString &text : item.expected)
+            QVERIFY2(result.context.contains(text), item.query);
+        for (const QString &text : item.absent)
+            QVERIFY2(!result.context.contains(text), item.query);
+    }
+    const auto empty = retrieveKnowledge(directory.path(), "   ");
+    QVERIFY(empty.ok);
+    QVERIFY(empty.context.isEmpty());
+}
 
 void EngineKnowledgeTest::ignoresUnrelatedChatAndFindsWholeTerms() {
     QTemporaryDir directory;

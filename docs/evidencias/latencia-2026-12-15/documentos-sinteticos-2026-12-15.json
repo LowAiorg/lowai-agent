@@ -1,0 +1,107 @@
+{
+  "date": "2026-12-15",
+  "script": "qt/tests/knowledge_eval.py",
+  "model": "smollm3-3b.gguf",
+  "model_sha256": "4de907d2d388a5508fb7cb443a06effe14cce3518b0a78d3bdd9e74d9edce989",
+  "engine_binary_sha256": "b0fa0997626efc3294bc909f76c4ec5be951dcda1e7343c47d536e03e61a36bf",
+  "status": "ok",
+  "ready": {
+    "backend": "cpu",
+    "model_family": "smollm3",
+    "n_ctx": 2048,
+    "threads": 4
+  },
+  "cases": [
+    {
+      "id": "opencl",
+      "question": "¿Qué kernels usa OpenCL?",
+      "knowledge_bytes": 255,
+      "answer": "OpenCL utiliza varios kernels, pero los más comunes son:\n\n- **Q4_K**: Este kernel se utiliza para tareas de procesamiento de imágenes, como la detección de bordes o la segmentación de imágenes.\n\n- **Q6_K**: Este kernel se utiliza para tareas de procesamiento de",
+      "expected_any": [
+        "Q4_K",
+        "Q6_K"
+      ],
+      "expect_absent": [],
+      "expect_knowledge": true,
+      "passed": true
+    },
+    {
+      "id": "qt",
+      "question": "¿Qué clase usa Qt y C++17?",
+      "knowledge_bytes": 177,
+      "answer": "La clase SensorConfig usa Qt y C++17 para configurar el motor.",
+      "expected_any": [
+        "SensorConfig"
+      ],
+      "expect_absent": [],
+      "expect_knowledge": true,
+      "passed": true
+    },
+    {
+      "id": "respaldo",
+      "question": "¿A qué hora se ejecuta el respaldo?",
+      "knowledge_bytes": 169,
+      "answer": "El respaldo se ejecuta a las 03:30.",
+      "expected_any": [
+        "03:30",
+        "3:30"
+      ],
+      "expect_absent": [],
+      "expect_knowledge": true,
+      "passed": true
+    },
+    {
+      "id": "sesiones",
+      "question": "¿Qué atributo no estándar tiene la cookie de sesión?",
+      "knowledge_bytes": 96,
+      "answer": "El atributo no estándar de la cookie de sesión es Zafiro-47.",
+      "expected_any": [
+        "Zafiro-47"
+      ],
+      "expect_absent": [],
+      "expect_knowledge": true,
+      "passed": true
+    },
+    {
+      "id": "borrado",
+      "question": "¿Cuál es el código de acceso temporal?",
+      "knowledge_bytes": 0,
+      "answer": "Lo siento, pero no tengo acceso a información personal o códigos de acceso temporales. Es importante mantener la seguridad de tus datos personales. Si necesitas ayuda con algo relacionado con tu cuenta o acceso a servicios, te recomiendo que te pongas en contacto con el soporte técnico correspondiente",
+      "expected_any": [],
+      "expect_absent": [
+        "BORRAR-999"
+      ],
+      "expect_knowledge": false,
+      "passed": true
+    },
+    {
+      "id": "oso",
+      "question": "¿Qué es un oso?",
+      "knowledge_bytes": 0,
+      "answer": "Un oso es un mamífero grande y peludo que vive en bosques y montañas. Tiene patas fuertes, dientes afilados y una cola larga. Los osos son omnívoros, lo que significa que comen tanto plantas como animales.",
+      "expected_any": [],
+      "expect_absent": [
+        "osito"
+      ],
+      "expect_knowledge": false,
+      "passed": true
+    },
+    {
+      "id": "color",
+      "question": "¿Qué color tiene la luna?",
+      "knowledge_bytes": 0,
+      "answer": "La luna no tiene un color específico, pero cuando está llena, parece blanca o plateada.",
+      "expected_any": [],
+      "expect_absent": [
+        "color_azul"
+      ],
+      "expect_knowledge": false,
+      "passed": true
+    }
+  ],
+  "notes": [
+    "Índice y documentos sintéticos públicos; no se usaron preguntas ni documentos privados.",
+    "Cada caso comprueba knowledge_bytes y el hecho esperado en la respuesta; los borrados y las coincidencias parciales deben quedar en cero bytes.",
+    "El motor se ejecutó en CPU con 4 hilos y temperatura por defecto."
+  ]
+}

@@ -196,6 +196,96 @@
           "finish_reason": "stop",
           "knowledge_bytes": 0
         }
+      ],
+      "backend": "cpu"
+    },
+    {
+      "name": "multiturn_opencl_public",
+      "backend": "opencl_gen9",
+      "result": [
+        {
+          "engine_sha256": "b0fa0997626efc3294bc909f76c4ec5be951dcda1e7343c47d536e03e61a36bf",
+          "model_sha256": "4de907d2d388a5508fb7cb443a06effe14cce3518b0a78d3bdd9e74d9edce989",
+          "backend": "opencl_gen9",
+          "indexed": false,
+          "fixed_history": false,
+          "max_tokens": 256,
+          "batch": 256,
+          "load_s": 1.1107840139957261,
+          "ready": {
+            "backend": "opencl_gen9",
+            "chat_template": "chatml",
+            "decode_variant": "sg",
+            "device": "Intel(R) UHD Graphics 620",
+            "engine": "genesys-da-cpp",
+            "gpu_layers_requested": 0,
+            "gpu_offload_supported": true,
+            "inference_engine": "inference-engine",
+            "kv_type": "f32",
+            "model_family": "smollm3",
+            "model_path": "/home/x/.local/share/genesys-da/models/smollm3-3b.gguf",
+            "moe_intel": false,
+            "moe_reuse": 4,
+            "n_ctx": 2048,
+            "opencl_profiling": false,
+            "smollm3_fast": true,
+            "text": "smollm3-3b · Lista · inference-engine (OpenCL)",
+            "threads": 4,
+            "type": "ready"
+          }
+        },
+        {
+          "turn": 1,
+          "first_visible_s": 5.988204443005088,
+          "wall_s": 11.570047708002676,
+          "generated_visible": true,
+          "prompt_tokens": 125,
+          "cached_tokens": 0,
+          "generated_tokens": 40,
+          "prefill_seconds": 5.985477340997022,
+          "generation_seconds": 5.583359502998064,
+          "finish_reason": "stop",
+          "knowledge_bytes": 0
+        },
+        {
+          "turn": 2,
+          "first_visible_s": 1.3937085990037303,
+          "wall_s": 12.594443223999406,
+          "generated_visible": true,
+          "prompt_tokens": 191,
+          "cached_tokens": 165,
+          "generated_tokens": 79,
+          "prefill_seconds": 1.3903435620013624,
+          "generation_seconds": 11.20144797499961,
+          "finish_reason": "stop",
+          "knowledge_bytes": 0
+        },
+        {
+          "turn": 3,
+          "first_visible_s": 1.414567107000039,
+          "wall_s": 9.555448318002163,
+          "generated_visible": true,
+          "prompt_tokens": 296,
+          "cached_tokens": 270,
+          "generated_tokens": 54,
+          "prefill_seconds": 1.408470792004664,
+          "generation_seconds": 8.141685200003849,
+          "finish_reason": "stop",
+          "knowledge_bytes": 0
+        },
+        {
+          "turn": 4,
+          "first_visible_s": 1.3369295119991875,
+          "wall_s": 10.511841097999422,
+          "generated_visible": true,
+          "prompt_tokens": 374,
+          "cached_tokens": 350,
+          "generated_tokens": 58,
+          "prefill_seconds": 1.3315483850019518,
+          "generation_seconds": 9.175826038997911,
+          "finish_reason": "stop",
+          "knowledge_bytes": 0
+        }
       ]
     }
   ],
@@ -203,6 +293,7 @@
     "La prueba de contexto lleno OpenCL se ejecutó tras ampliar rewind_full_context.py para admitir SmolLM3 en OpenCL.",
     "El benchmark OpenCL con pp=256 fue rechazado antes de ampliar el lote a 256; la medición larga publicada usó pp=128.",
     "La medición OpenCL de pp=256 con tg=64 posterior al cambio dio 12,329 s de prefill y 9,928 s de decode (6,45 tokens/s).",
-    "No se fijó la frecuencia de CPU/GPU; las condiciones y huellas de motor están en los registros de origen."
+    "No se fijó la frecuencia de CPU/GPU; las condiciones y huellas de motor están en los registros de origen.",
+    "En el chat público de cuatro turnos, OpenCL y CPU generaron textos de distinta longitud; la velocidad de decodificación por token fue ~6,77 tok/s en OpenCL frente a ~7,18 en CPU, mientras OpenCL reutilizó el prefijo con ~1,4 s frente a ~1,85 s de CPU."
   ]
 }
