@@ -404,7 +404,7 @@ evidencia (el caché de programas de NEO puede dejarlo en ~1 ms). Los tiempos so
 
 ### M3 · modelo completo en la UHD 620
 
-Límite actual: el batch de prefill asignado es 128 tokens (contexto de KV puede
+Límite actual: el batch de prefill asignado es 256 tokens (contexto de KV puede
 ser mayor). `run`/`compare-logits`/`perplexity` con `--backend opencl_gen9`
 rechazan un prompt mayor con error explícito, nunca lo parten en silencio.
 
@@ -950,8 +950,8 @@ IH_NO_MMAP=1 ./build/ihengine run --model "$MODEL" --backend cpu --cpu-quantized
 ```
 
 `trace`/`bench` requieren el backend OpenCL y no sustituyen una campaña
-pareada. `bench` rechaza `pp > 128` en GPU porque el batch actual está limitado
-a 128 tokens; no parte el prompt en silencio.
+pareada. `bench` rechaza `pp > 256` en GPU porque el batch actual está limitado
+a 256 tokens; no parte el prompt en silencio.
 
 ### Códigos de salida
 

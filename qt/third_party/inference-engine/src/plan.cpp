@@ -542,9 +542,11 @@ ExecutionPlan make_plan(const GgufModel & model, const ArchitectureSpec & spec,
     plan.kv_dtype = kv_dtype;
     plan.context_length =
         validate_int("context_length", context_length, 1, spec.context_length);
+    const int64_t default_batch =
+        plan.backend == "opencl_gen9" ? kMaxOpenClBatch : 128;
     const int64_t batch = validate_int(
         "batch_size",
-        batch_size.value_or(std::min<int64_t>(128, plan.context_length)), 1,
+        batch_size.value_or(std::min<int64_t>(default_batch, plan.context_length)), 1,
         plan.context_length);
     plan.batch_size = batch;
     plan.ubatch_size = validate_int(
@@ -557,7 +559,8 @@ ExecutionPlan make_plan(const GgufModel & model, const ArchitectureSpec & spec,
     }
     plan.prompt_tokens = validate_int(
         "prompt_tokens",
-        prompt_tokens.value_or(std::min<int64_t>(128, plan.context_length - plan.generation_tokens)),
+        prompt_tokens.value_or(std::min<int64_t>(default_batch,
+                                                plan.context_length - plan.generation_tokens)),
         1, plan.context_length);
     if (plan.prompt_tokens + plan.generation_tokens > plan.context_length) {
         throw PlanError("prompt_tokens + generation_tokens = " +

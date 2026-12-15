@@ -27,8 +27,6 @@
 namespace ih {
 namespace {
 
-constexpr int64_t kMaxGpuBatch = 128;
-
 void moe_probabilities(float * row, int64_t experts, int64_t gating_func) {
     if (gating_func == 2) {
         for (int64_t expert = 0; expert < experts; ++expert) {
@@ -261,7 +259,7 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
     smollm3_fast_ = spec_.architecture == "smollm3" && model.alignment() >= 4 && decode_sg_ &&
                     runtime_.device().supports_intel_sg8_blocks() &&
                     !(fast && fast[0] == '0') && !(ilp && ilp[0] == '1');
-    max_batch_ = std::min<int64_t>(context_length_, kMaxGpuBatch);
+    max_batch_ = std::min<int64_t>(context_length_, kMaxOpenClBatch);
     {
         const uint64_t weights_override =
             stream_weights_

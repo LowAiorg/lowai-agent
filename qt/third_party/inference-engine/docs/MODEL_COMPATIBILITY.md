@@ -359,7 +359,7 @@ misma argmax. La recuperación de un código a larga distancia dio negativa con
 dos formatos de prompt; es un modelo base, no un instruct.
 
 **Límites:** CPU es la ruta completa. OpenCL ejecuta el scan SSM y coincide con
-CPU en prompts cortos y troceados; el prompt se parte a `max_batch` (128), así
+CPU en prompts cortos y troceados; el prompt se parte a `max_batch` (256), así
 que ya no existe el límite de 64 tokens. Sigue siendo experimental en contexto
 largo (prefill 2048 ~132 s en CPU frente a ~40 s de la referencia PyTorch);
 falta optimizar el scan y las proyecciones. El runner de referencia

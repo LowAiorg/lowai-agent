@@ -12,6 +12,9 @@
 
 namespace ih {
 
+// Maximum prompt chunk resident in the OpenCL activation scratch buffers.
+inline constexpr int64_t kMaxOpenClBatch = 256;
+
 struct OffloadPlan {
     int64_t gpu_layers = 0;
     int64_t cpu_layers = 0;

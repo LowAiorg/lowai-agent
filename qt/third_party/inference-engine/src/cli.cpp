@@ -878,8 +878,8 @@ std::unique_ptr<GrammarFilter> grammar_from_args(const ParsedArgs & args,
 uint64_t opencl_extra_per_token(const ArchitectureSpec & spec) {
     int64_t max_heads = 1;
     for (int64_t heads : spec.head_count) max_heads = std::max(max_heads, heads);
-    // attention scores: batch (<=128) * heads * context * 4 bytes.
-    return static_cast<uint64_t>(max_heads) * 128ull * 4ull;
+    // attention scores: batch (<=kMaxOpenClBatch) * heads * context * 4 bytes.
+    return static_cast<uint64_t>(max_heads) * static_cast<uint64_t>(kMaxOpenClBatch) * 4ull;
 }
 
 ContextSelection select_context_for_backend(const GgufModel & model,
@@ -904,7 +904,7 @@ ContextSelection select_context_for_backend(const GgufModel & model,
     while (selection.context_length > 0) {
         const OpenCLMemoryEstimate estimate = estimate_opencl_memory(
             model, spec, selection.context_length, kv_type,
-            std::min<int64_t>(128, selection.context_length), swa_aware, flash_attn, paged,
+            std::min<int64_t>(kMaxOpenClBatch, selection.context_length), swa_aware, flash_attn, paged,
             block_size, sinks, recent, weights_override);
         if (estimate.total_bytes <= budget) break;
         const int64_t next_max = selection.context_length - 256;
@@ -976,7 +976,7 @@ ContextSelection select_hybrid_context(
     const int64_t maximum = full_spec.context_length;
     const int64_t step = maximum >= 4096 ? 256 : 64;
     for (int64_t candidate = maximum; candidate >= minimum_context; candidate -= step) {
-        const int64_t batch = std::min<int64_t>(128, candidate);
+        const int64_t batch = std::min<int64_t>(kMaxOpenClBatch, candidate);
         const OpenCLMemoryEstimate gpu_estimate = estimate_opencl_memory(
             model, gpu_spec, candidate, kv_type, batch, swa_aware, flash_attn, paged,
             block_size, sinks, recent, gpu_weights);
@@ -2259,7 +2259,7 @@ int cmd_batch_run(int argc, char ** argv, const ParsedArgs & args) {
         std::cerr << "batch prefill: prompt=" << prompt_length
                   << " sequences=" << sequences << "\n";
     }
-    const int64_t max_prefill_batch = use_gpu ? 128 : 4096;
+    const int64_t max_prefill_batch = use_gpu ? kMaxOpenClBatch : 4096;
     if (prompt_length * sequences <= max_prefill_batch) {
         std::vector<int32_t> tokens;
         std::vector<int64_t> seq_ids;
@@ -2296,7 +2296,7 @@ int cmd_batch_run(int argc, char ** argv, const ParsedArgs & args) {
         // Long prompts: advance in rounds. Each round keeps the total token
         // count within the device batch and shares the weight read across all
         // sequences; positions continue where the previous round stopped.
-        const int64_t round_budget = use_gpu ? 128 : 4096;
+        const int64_t round_budget = use_gpu ? kMaxOpenClBatch : 4096;
         const int64_t chunk = std::max<int64_t>(1, round_budget / sequences);
         for (int64_t start = 0; start < prompt_length; start += chunk) {
             const int64_t end = std::min(prompt_length, start + chunk);
@@ -2665,9 +2665,10 @@ int cmd_bench(int argc, char ** argv, const ParsedArgs & args) {
     if (pp < 1 || tg < 0 || pp + tg > context) {
         throw UsageError("bench requires pp >= 1, tg >= 0 and pp + tg <= context");
     }
-    if (pp > 128 && use_gpu) {
+    if (pp > kMaxOpenClBatch && use_gpu) {
         throw UnsupportedOperationError(
-            "the current OpenCL prefill batch is 128 tokens; lower --pp or use CPU");
+            "the current OpenCL prefill batch is " + std::to_string(kMaxOpenClBatch) +
+            " tokens; lower --pp or use CPU");
     }
     // Build an exact-length pp sequence from the tokenized prompt, keeping a
     // single BOS and cycling the remaining body.
@@ -3090,7 +3091,8 @@ int cmd_bench(int argc, char ** argv, const ParsedArgs & args) {
     evidence["limits"] = json_string_array(
         {"bench runs with the profiling queue disabled and is the promotion candidate format",
          "one request, greedy decoding, dense f32 KV; no server concurrency",
-         "pp is limited to 128 on the current OpenCL prefill batch",
+         "pp is limited to " + std::to_string(kMaxOpenClBatch) +
+             " on the current OpenCL prefill batch",
          "load/build/compilation are excluded from pp/tg medians",
          "sustained windows sample CPU package temperature; no GPU temperature or frequency sampling"});
     evidence["command"] = command_json("bench", argc, argv);
