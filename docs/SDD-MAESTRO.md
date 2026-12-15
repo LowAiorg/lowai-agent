@@ -440,6 +440,13 @@ incluyen conversación, documentos y muestras. Es un control público; no
 sustituye la conversación privada original ni una evaluación con documentos
 reales.
 
+También se ejecutó una conversación fija de cinco turnos con un documento
+sintético activo que coincidía con todas las consultas. El contexto inyectado
+fue de 223 bytes en los cinco turnos y la caché reutilizó 0 / 224 / 259 / 292 /
+329 tokens; los cinco turnos fueron válidos y la pared sumó 18,5 s. Las
+[muestras](evidencias/latencia-2026-12-15/chat-documento-activo-2026-12-15.json)
+conservan el fixture, los recuentos y las huellas de respuesta.
+
 ### Estado de aceptación
 
 La mejora observada del chat supera las metas de tiempo en la única

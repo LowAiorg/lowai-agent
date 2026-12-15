@@ -1,0 +1,150 @@
+{
+  "date": "2026-12-15",
+  "script": "qt/tests/multiturn_latency.py",
+  "model": "smollm3-3b.gguf",
+  "model_sha256": "4de907d2d388a5508fb7cb443a06effe14cce3518b0a78d3bdd9e74d9edce989",
+  "engine_sha256": "5139bb6d713f751ad510044561b5346c35877ae73ae3de58a6f58072af8a1d81",
+  "backend": "cpu",
+  "metadata": {
+    "indexed": true,
+    "fixed_history": true,
+    "max_tokens": 256,
+    "batch": 256,
+    "label": "doc-activo"
+  },
+  "fixture": {
+    "conversation": {
+      "messages": [
+        {
+          "role": "user",
+          "text": "¿Cuál es el código interno del proyecto? Responde solo con el código."
+        },
+        {
+          "role": "assistant",
+          "text": "HALCON-7421"
+        },
+        {
+          "role": "user",
+          "text": "¿A qué hora se ejecuta el respaldo? Responde solo con la hora."
+        },
+        {
+          "role": "assistant",
+          "text": "03:30"
+        },
+        {
+          "role": "user",
+          "text": "¿Qué clase usa Qt y C++17? Responde solo con el nombre."
+        },
+        {
+          "role": "assistant",
+          "text": "SensorConfig"
+        },
+        {
+          "role": "user",
+          "text": "¿Cuál es el sello de sesión? Responde solo con el sello."
+        },
+        {
+          "role": "assistant",
+          "text": "Zafiro-47"
+        },
+        {
+          "role": "user",
+          "text": "¿Qué herramienta usa el respaldo? Responde solo con el nombre."
+        }
+      ]
+    },
+    "index_documents": [
+      {
+        "source": "manual/ficha",
+        "content": "El código interno del proyecto es HALCON-7421. El respaldo se ejecuta a las 03:30 con la herramienta CopiaSegura. La clase SensorConfig usa Qt y C++17. El sello de sesión es Zafiro-47 y usa HttpOnly."
+      }
+    ],
+    "note": "Un solo documento de 223 bytes coincide con todas las consultas; el contexto inyectado es idéntico en los cinco turnos."
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 219,
+      "cached_tokens": 0,
+      "generated_tokens": 5,
+      "knowledge_bytes": 223,
+      "prefill_seconds": 9.499681946996134,
+      "generation_seconds": 0.6141761020044214,
+      "first_visible_s": 9.50199099600286,
+      "wall_s": 10.115991815000598,
+      "finish_reason": "stop",
+      "generated_visible": true,
+      "answer_sha256": "3f784db34364e0d527021fa8eb5fd57bbb78be811f5a21f18b13114aa379ff25"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 256,
+      "cached_tokens": 224,
+      "generated_tokens": 3,
+      "knowledge_bytes": 223,
+      "prefill_seconds": 1.5711843660028535,
+      "generation_seconds": 0.3322354740012088,
+      "first_visible_s": 1.5741513760003727,
+      "wall_s": 1.906200193996483,
+      "finish_reason": "stop",
+      "generated_visible": true,
+      "answer_sha256": "92c5b0ebea8b6a595e65dfa98856c5c6b04e38449659eac4d138884d9d2dbaec"
+    },
+    {
+      "turn": 3,
+      "prompt_tokens": 290,
+      "cached_tokens": 259,
+      "generated_tokens": 2,
+      "knowledge_bytes": 223,
+      "prefill_seconds": 1.6050327630000538,
+      "generation_seconds": 0.2230420400010189,
+      "first_visible_s": 1.6075021939977887,
+      "wall_s": 1.8303705759972217,
+      "finish_reason": "stop",
+      "generated_visible": true,
+      "answer_sha256": "c073b70293e18b0d6ba3e054577168caccda5086bd2932fcb763e60a94a2cccf"
+    },
+    {
+      "turn": 4,
+      "prompt_tokens": 324,
+      "cached_tokens": 292,
+      "generated_tokens": 5,
+      "knowledge_bytes": 223,
+      "prefill_seconds": 1.672801264001464,
+      "generation_seconds": 0.5670203510017018,
+      "first_visible_s": 1.6754098589954083,
+      "wall_s": 2.2422195069957525,
+      "finish_reason": "stop",
+      "generated_visible": true,
+      "answer_sha256": "fca47d4cae35a70500eda232c8e91d7de7278389f9be15d01142a041403043f7"
+    },
+    {
+      "turn": 5,
+      "prompt_tokens": 359,
+      "cached_tokens": 329,
+      "generated_tokens": 4,
+      "knowledge_bytes": 223,
+      "prefill_seconds": 1.8997131419964717,
+      "generation_seconds": 0.49852065199956996,
+      "first_visible_s": 1.903900347999297,
+      "wall_s": 2.4021109599998454,
+      "finish_reason": "stop",
+      "generated_visible": true,
+      "answer_sha256": "1061ae81ef669f7923ec9cab2b5e7451b981dab28f24148ac74e145d09d89806"
+    }
+  ],
+  "totals": {
+    "knowledge_bytes_each_turn": [
+      223
+    ],
+    "cached_tokens": [
+      0,
+      224,
+      259,
+      292,
+      329
+    ],
+    "wall_seconds_total": 18.497,
+    "all_turns_valid": true
+  }
+}
