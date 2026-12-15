@@ -47,7 +47,7 @@ bool verifyExisting(const QString &path, const QString &expected, QString *error
 
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
-    QCoreApplication::setApplicationName("julia-model-download");
+    QCoreApplication::setApplicationName("genesys-da-model-download");
     QCommandLineParser parser;
     parser.setApplicationDescription("Consulta el catálogo y descarga explícitamente un modelo GGUF.");
     parser.addHelpOption();
@@ -78,7 +78,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (QFile::exists(target)) { printError("El archivo de destino ya existe; no se sobrescribirá."); return 1; }
-    QTemporaryFile temporary(targetDir.absoluteFilePath(".julia-download-XXXXXX"));
+    QTemporaryFile temporary(targetDir.absoluteFilePath(".genesys-da-download-XXXXXX"));
     if (!temporary.open() || !temporary.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
         printError("No se pudo crear un temporal privado en el destino."); return 1;
     }

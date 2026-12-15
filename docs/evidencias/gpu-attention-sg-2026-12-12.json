@@ -15,7 +15,7 @@
   "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
  },
  "engine": {
-  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "path": ".build/qt-sdd/engine/genesys-da-inference-engine",
   "sha256": "9d5bf3e53a296853386600636753abc7983d894a769915ac7cab337977fd442d"
  },
  "source_sha256": {

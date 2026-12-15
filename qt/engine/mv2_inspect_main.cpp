@@ -33,9 +33,9 @@ int main(int argc, char **argv) {
     }
     const bool exportFrames = args.size() == 3 && args[1] == "--export-frames";
     if (args.size() != 2 && !exportFrames) {
-        QTextStream(stderr) << "Uso: julia-mv2-inspect [--export-frames] DIRECTORIO_MEMORIA\n"
-                               "     julia-mv2-inspect --write-segment FRAMES.json NUEVO.mv2\n"
-                               "     julia-mv2-inspect --recreate-memory EXPORTACION.json NUEVO_DIRECTORIO" << Qt::endl;
+        QTextStream(stderr) << "Uso: genesys-da-mv2-inspect [--export-frames] DIRECTORIO_MEMORIA\n"
+                               "     genesys-da-mv2-inspect --write-segment FRAMES.json NUEVO.mv2\n"
+                               "     genesys-da-mv2-inspect --recreate-memory EXPORTACION.json NUEVO_DIRECTORIO" << Qt::endl;
         return 2;
     }
     const auto report = inspectMv2Memory(args.last(), exportFrames);

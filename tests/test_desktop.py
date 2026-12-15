@@ -9,11 +9,11 @@ import tempfile
 import time
 import unittest
 
-RUN = os.environ.get('JULIA_UI_TEST') == '1'
+RUN = os.environ.get('GENESYS_UI_TEST') == '1'
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@unittest.skipUnless(RUN, 'Set JULIA_UI_TEST=1 with an active GNOME session')
+@unittest.skipUnless(RUN, 'Set GENESYS_UI_TEST=1 with an active GNOME session')
 class DesktopTests(unittest.TestCase):
     def test_chat_tools_and_history_restore(self):
         import gi
@@ -37,14 +37,14 @@ for line in sys.stdin:
             mute = base / 'spd-say'
             mute.write_text('#!/bin/sh\nexit 0\n')
             mute.chmod(0o755)
-            env = dict(os.environ, JULIA_HOME=str(base / 'data'), JULIA_BACKEND=str(fake),
-                       JULIA_CUDA_PROMPT='0',
+            env = dict(os.environ, GENESYS_HOME=str(base / 'data'), GENESYS_BACKEND=str(fake),
+                       GENESYS_CUDA_PROMPT='0',
                        PATH=str(base) + os.pathsep + os.environ.get('PATH', ''))
             log = tempfile.TemporaryFile(mode='w+')
             self.addCleanup(log.close)
 
             def start():
-                process = subprocess.Popen(['/usr/bin/python3', str(ROOT / 'julia.py')], env=env, stdout=log, stderr=log)
+                process = subprocess.Popen(['/usr/bin/python3', str(ROOT / 'genesys_da.py')], env=env, stdout=log, stderr=log)
                 self.addCleanup(lambda: process.poll() is None and process.terminate())
                 return process
 
@@ -76,7 +76,7 @@ for line in sys.stdin:
 
             process = start()
             app = wait_for(lambda: application(process.pid))
-            window = wait_for(lambda: next((n for n in nodes(app) if n.get_role_name() == 'frame' and n.get_name() == 'JULIA'), None))
+            window = wait_for(lambda: next((n for n in nodes(app) if n.get_role_name() == 'frame' and n.get_name() == 'Genesys Desktop Agent'), None))
             # Hide the window, then send the same root menu-open event that
             # Ubuntu's AppIndicator extension emits on a primary click.
             process.send_signal(signal.SIGUSR1)
@@ -88,7 +88,7 @@ for line in sys.stdin:
                                   None, Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
             destination = None
             for item in items:
-                if not item.endswith('/julia_voice'):
+                if not item.endswith('/genesys_da_voice'):
                     continue
                 name = item.split('@', 1)[0]
                 pid = bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
@@ -98,7 +98,7 @@ for line in sys.stdin:
                     destination = name
                     break
             self.assertIsNotNone(destination)
-            bus.call_sync(destination, '/org/ayatana/NotificationItem/julia_voice/Menu',
+            bus.call_sync(destination, '/org/ayatana/NotificationItem/genesys_da_voice/Menu',
                           'com.canonical.dbusmenu', 'Event',
                           GLib.Variant('(isvu)', (0, 'opened', GLib.Variant('s', ''), 0)),
                           None, Gio.DBusCallFlags.NONE, 3000, None)
@@ -112,7 +112,7 @@ for line in sys.stdin:
             data = wait_for(lambda: json.loads(history.read_text()) if len(json.loads(history.read_text())['messages']) >= 4 and json.loads(history.read_text())['messages'][-1].get('tool') == 'network' else None)
             self.assertIn('Direcciones IPv4 locales', data['messages'][-1]['text'])
             text_input = wait_for(lambda: next((n for n in nodes(app) if n.get_role_name() == 'text' and n.get_editable_text_iface()), None))
-            text_input.get_editable_text_iface().set_text_contents('Hola JULIA')
+            text_input.get_editable_text_iface().set_text_contents('Hola Genesys Desktop Agent')
             wait_for(lambda: next((n for n in nodes(app) if n.get_name() == 'Enviar' and n.get_role_name() == 'push button'), None)).do_action(0)
             data = wait_for(lambda: json.loads(history.read_text()) if len(json.loads(history.read_text())['messages']) >= 6 else None)
             self.assertEqual(data['messages'][-1]['text'], 'Respuesta de prueba')

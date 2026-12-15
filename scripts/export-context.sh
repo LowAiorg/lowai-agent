@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Emit a Markdown bundle of JULIA files to feed a language model.
+# Emit a Markdown bundle of Genesys Desktop Agent files to feed a language model.
 #
 # Usage:
 #   scripts/export-context.sh [minimal|app|engine|docs|full] [output.md]
 #
-# Default output: dist/contexto-julia-<mode>.md
+# Default output: dist/contexto-genesys-da-<mode>.md
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 MODE="${1:-minimal}"
-OUTPUT="${2:-$ROOT/dist/contexto-julia-$MODE.md}"
+OUTPUT="${2:-$ROOT/dist/contexto-genesys-da-$MODE.md}"
 
 files=()
 case "$MODE" in
@@ -58,7 +58,7 @@ fi
 
 mkdir -p "$(dirname "$OUTPUT")"
 {
-  echo "# Contexto de JULIA"
+  echo "# Contexto de Genesys Desktop Agent"
   echo
   echo "- Modo: \`$MODE\`"
   echo "- Commit: \`$(git rev-parse --short HEAD 2>/dev/null || echo desconocido)\`"

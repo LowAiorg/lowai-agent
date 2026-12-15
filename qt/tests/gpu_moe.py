@@ -14,10 +14,10 @@ import time
 
 VARIANTS = {
     "base": {},
-    "moe-intel": {"JULIA_OPENCL_MOE_INTEL": "1"},
-    "moe-reuse8": {"JULIA_OPENCL_MOE_REUSE": "8"},
-    "moe-reuse1": {"JULIA_OPENCL_MOE_REUSE": "1"},
-    "kv-f16": {"JULIA_OPENCL_KV_TYPE": "f16"},
+    "moe-intel": {"GENESYS_OPENCL_MOE_INTEL": "1"},
+    "moe-reuse8": {"GENESYS_OPENCL_MOE_REUSE": "8"},
+    "moe-reuse1": {"GENESYS_OPENCL_MOE_REUSE": "1"},
+    "kv-f16": {"GENESYS_OPENCL_KV_TYPE": "f16"},
     "batch64": {"ATEN_N_BATCH": "64"},
     "batch32": {"ATEN_N_BATCH": "32"},
 }
@@ -25,10 +25,10 @@ VARIANTS = {
 
 def measure(engine, model, backend, variant, env_extra, runs):
     for run in range(1, runs + 1):
-        with tempfile.TemporaryDirectory(prefix="julia-moe-") as home:
-            env = dict(os.environ, JULIA_HOME=home, JULIA_CPP_MODEL=model,
-                       JULIA_CPP_CONTEXT="512", JULIA_CPP_MAX_TOKENS="16",
-                       JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
+        with tempfile.TemporaryDirectory(prefix="genesys-da-moe-") as home:
+            env = dict(os.environ, GENESYS_HOME=home, GENESYS_CPP_MODEL=model,
+                       GENESYS_CPP_CONTEXT="512", GENESYS_CPP_MAX_TOKENS="16",
+                       GENESYS_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
             env.update(env_extra)
             started = time.monotonic()
             process = subprocess.Popen(

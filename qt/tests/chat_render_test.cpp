@@ -1,8 +1,8 @@
-#define main julia_preview_entrypoint
+#define main genesys_da_preview_entrypoint
 #include "../src/main.cpp"
 #undef main
 
-#ifdef JULIA_UI_MV2
+#ifdef GENESYS_UI_MV2
 #include "mv2_preflight.h"
 #endif
 #include <QTemporaryDir>
@@ -20,7 +20,7 @@ private slots:
     void menuHelp();
     void rendersPersistedImageAndCode();
     void togglesPersistedThinking();
-#ifdef JULIA_UI_MV2
+#ifdef GENESYS_UI_MV2
     void exportsVisibleConversationToMv2();
 #endif
     void rejectedModelProposalDoesNotWrite();
@@ -34,17 +34,17 @@ private slots:
 };
 
 void ChatRenderTest::initTestCase() {
-    qputenv("JULIA_AUTO_MODEL", "0");
+    qputenv("GENESYS_AUTO_MODEL", "0");
 }
 
 void ChatRenderTest::selectsBundledEngineByDefault() {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
-    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
-    qputenv("JULIA_HOME", directory.path().toUtf8());
-    qunsetenv("JULIA_CPP_MODEL");
-    qunsetenv("JULIA_BACKEND");
-    qunsetenv("JULIA_ENGINE");
+    qputenv("GENESYS_QT_HOME", directory.path().toUtf8());
+    qputenv("GENESYS_HOME", directory.path().toUtf8());
+    qunsetenv("GENESYS_CPP_MODEL");
+    qunsetenv("GENESYS_BACKEND");
+    qunsetenv("GENESYS_ENGINE");
 
     auto checkEngine = [](const QString &expected) {
         ChatWindow window;
@@ -63,17 +63,17 @@ void ChatRenderTest::selectsBundledEngineByDefault() {
     saved.setValue("engine/implementation", "llama.cpp");
     saved.sync();
     checkEngine("llama.cpp");
-    qputenv("JULIA_ENGINE", "inference-engine");
+    qputenv("GENESYS_ENGINE", "inference-engine");
     checkEngine("inference-engine");
-    qunsetenv("JULIA_ENGINE");
+    qunsetenv("GENESYS_ENGINE");
 }
 
 void ChatRenderTest::selectsInferenceDevice() {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
-    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
-    qputenv("JULIA_BACKEND", "/bin/cat");
-    qunsetenv("JULIA_ENGINE");
+    qputenv("GENESYS_QT_HOME", directory.path().toUtf8());
+    qputenv("GENESYS_BACKEND", "/bin/cat");
+    qunsetenv("GENESYS_ENGINE");
     QSettings saved(directory.filePath("settings.ini"), QSettings::IniFormat);
     saved.setValue("engine/backend", "opencl_gen9");
     saved.sync();
@@ -88,16 +88,16 @@ void ChatRenderTest::selectsInferenceDevice() {
     QVERIFY(window.findChild<QAction *>("backend-cpu"));
     QVERIFY(window.findChild<QAction *>("backend-opencl"));
     QVERIFY(window.findChild<QAction *>("backend-auto"));
-    qunsetenv("JULIA_BACKEND");
+    qunsetenv("GENESYS_BACKEND");
 }
 
 void ChatRenderTest::menuHelp() {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
-    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
-    qputenv("JULIA_BACKEND", "/bin/cat");
+    qputenv("GENESYS_QT_HOME", directory.path().toUtf8());
+    qputenv("GENESYS_BACKEND", "/bin/cat");
     ChatWindow window;
-    qunsetenv("JULIA_BACKEND");
+    qunsetenv("GENESYS_BACKEND");
     window.show();
     QVERIFY(QTest::qWaitForWindowActive(&window));
     auto *bar = window.findChild<QMenuBar *>();
@@ -122,7 +122,7 @@ void ChatRenderTest::menuHelp() {
         }
     }
     auto *guide = bar->findChild<QAction *>("quick-help");
-    auto *about = bar->findChild<QAction *>("about-julia");
+    auto *about = bar->findChild<QAction *>("about-genesys-da");
     QVERIFY(guide && about);
     auto *help = qobject_cast<QMenu *>(guide->parent());
     QVERIFY(help);
@@ -143,15 +143,15 @@ void ChatRenderTest::menuHelp() {
     about->trigger();
     dialog = window.findChild<QMessageBox *>();
     QVERIFY(dialog);
-    QVERIFY(dialog->text().contains(QString("Versión %1").arg(JULIA_VERSION)));
+    QVERIFY(dialog->text().contains(QString("Versión %1").arg(GENESYS_VERSION)));
     dialog->close();
 }
 
 void ChatRenderTest::rendersPersistedImageAndCode() {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
-    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
-    qputenv("JULIA_BACKEND", "/bin/cat");
+    qputenv("GENESYS_QT_HOME", directory.path().toUtf8());
+    qputenv("GENESYS_BACKEND", "/bin/cat");
     Conversations store(directory.filePath("conversations"));
     QVERIFY(store.load());
     QVERIFY(store.create("Prueba"));
@@ -167,15 +167,15 @@ void ChatRenderTest::rendersPersistedImageAndCode() {
     const auto browser = window.findChild<QTextBrowser *>();
     QVERIFY(browser);
     QVERIFY(browser->toHtml().contains("int x = 1;"));
-    QVERIFY(browser->toHtml().contains("julia-image:" + id));
-    QVERIFY(!browser->document()->resource(QTextDocument::ImageResource, QUrl("julia-image:" + id)).isNull());
+    QVERIFY(browser->toHtml().contains("genesys-da-image:" + id));
+    QVERIFY(!browser->document()->resource(QTextDocument::ImageResource, QUrl("genesys-da-image:" + id)).isNull());
 }
 
 void ChatRenderTest::togglesPersistedThinking() {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
-    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
-    qputenv("JULIA_BACKEND", "/bin/cat");
+    qputenv("GENESYS_QT_HOME", directory.path().toUtf8());
+    qputenv("GENESYS_BACKEND", "/bin/cat");
     Conversations store(directory.filePath("conversations"));
     QVERIFY(store.load());
     QVERIFY(store.create("Prueba"));
@@ -187,10 +187,10 @@ void ChatRenderTest::togglesPersistedThinking() {
     auto *browser = window.findChild<QTextBrowser *>();
     QVERIFY(browser);
     QVERIFY(browser->toPlainText().contains("Respuesta visible"));
-    QVERIFY(browser->toHtml().contains(":/julia/avatar"));
-    QVERIFY(!QPixmap(":/julia/avatar").isNull());
-    QVERIFY(!browser->document()->resource(QTextDocument::ImageResource, QUrl(":/julia/avatar")).isNull());
-    QVERIFY(!QPixmap(":/julia/welcome").isNull());
+    QVERIFY(browser->toHtml().contains(":/genesys-da/avatar"));
+    QVERIFY(!QPixmap(":/genesys-da/avatar").isNull());
+    QVERIFY(!browser->document()->resource(QTextDocument::ImageResource, QUrl(":/genesys-da/avatar")).isNull());
+    QVERIFY(!QPixmap(":/genesys-da/welcome").isNull());
     QVERIFY(!browser->toPlainText().contains("Texto <literal>"));
     const auto link = browser->document()->find("Mostrar razonamiento");
     QVERIFY(link.charFormat().isAnchor());
@@ -201,12 +201,12 @@ void ChatRenderTest::togglesPersistedThinking() {
     QVERIFY(!browser->toPlainText().contains("Texto <literal>"));
 }
 
-#ifdef JULIA_UI_MV2
+#ifdef GENESYS_UI_MV2
 void ChatRenderTest::exportsVisibleConversationToMv2() {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
-    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
-    qputenv("JULIA_BACKEND", "/bin/cat");
+    qputenv("GENESYS_QT_HOME", directory.path().toUtf8());
+    qputenv("GENESYS_BACKEND", "/bin/cat");
     Conversations store(directory.filePath("conversations"));
     QVERIFY(store.load());
     QVERIFY(store.create("Prueba"));
@@ -288,10 +288,10 @@ void ChatRenderTest::indexesSelectedProjectFromChat() {
     QTemporaryDir directory;
     const auto project = directory.filePath("proyecto"); QVERIFY(QDir().mkdir(project));
     QFile script(directory.filePath("backend")); QVERIFY(script.open(QIODevice::WriteOnly));
-    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"julia-cpp\",\"text\":\"Listo\"}\\n'\nwhile IFS= read -r line; do case \"$line\" in *'\"action\":\"project\"'*) printf '{\"type\":\"done\",\"text\":\"Indexación terminada\"}\\n';; *quit*) break;; esac; done\n");
+    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"genesys-da-cpp\",\"text\":\"Listo\"}\\n'\nwhile IFS= read -r line; do case \"$line\" in *'\"action\":\"project\"'*) printf '{\"type\":\"done\",\"text\":\"Indexación terminada\"}\\n';; *quit*) break;; esac; done\n");
     script.close(); QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-    qputenv("JULIA_QT_HOME", directory.filePath("datos").toUtf8());
-    qputenv("JULIA_BACKEND", script.fileName().toUtf8());
+    qputenv("GENESYS_QT_HOME", directory.filePath("datos").toUtf8());
+    qputenv("GENESYS_BACKEND", script.fileName().toUtf8());
     ChatWindow window; window.show();
     auto *folder = window.findChild<QAction *>("select-project");
     auto *index = window.findChild<QAction *>("index-project");
@@ -334,8 +334,8 @@ done
 )SH");
     script.close();
     QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-    qputenv("JULIA_QT_HOME", directory.filePath("data").toUtf8());
-    qputenv("JULIA_BACKEND", script.fileName().toUtf8());
+    qputenv("GENESYS_QT_HOME", directory.filePath("data").toUtf8());
+    qputenv("GENESYS_BACKEND", script.fileName().toUtf8());
     ChatWindow window;
     auto *input = window.findChild<QPlainTextEdit *>();
     auto *send = window.findChild<QPushButton *>("send");
@@ -370,8 +370,8 @@ done
 )SH");
     script.close();
     QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-    qputenv("JULIA_QT_HOME", directory.filePath("data").toUtf8());
-    qputenv("JULIA_BACKEND", script.fileName().toUtf8());
+    qputenv("GENESYS_QT_HOME", directory.filePath("data").toUtf8());
+    qputenv("GENESYS_BACKEND", script.fileName().toUtf8());
     ChatWindow window;
     auto *input = window.findChild<QPlainTextEdit *>();
     auto *send = window.findChild<QPushButton *>("send");
@@ -388,12 +388,12 @@ done
     QVERIFY(chat->toPlainText().contains("Ocultar razonamiento"));
     for (int i = 0; i < 4; ++i)
         QVERIFY(!chat->document()->resource(QTextDocument::ImageResource,
-            QUrl(QString("julia-state:%1").arg(i))).isNull());
-    QTRY_VERIFY(chat->toHtml().contains("julia-state:1"));
-    emit chat->anchorClicked(QUrl("julia-live:thinking"));
+            QUrl(QString("genesys-da-state:%1").arg(i))).isNull());
+    QTRY_VERIFY(chat->toHtml().contains("genesys-da-state:1"));
+    emit chat->anchorClicked(QUrl("genesys-da-live:thinking"));
     QVERIFY(!chat->toPlainText().contains("razonando"));
     QTRY_VERIFY(metrics->text().contains("sin respuesta visible"));
-    QVERIFY(!chat->toHtml().contains("julia-state:"));
+    QVERIFY(!chat->toHtml().contains("genesys-da-state:"));
     QVERIFY(metrics->text().contains("2 tokens generados"));
     for (int width : {440, 900, 520}) {
         window.resize(width, 640);
@@ -423,8 +423,8 @@ done
 )SH");
     script.close();
     QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-    qputenv("JULIA_QT_HOME", directory.filePath("data").toUtf8());
-    qputenv("JULIA_BACKEND", script.fileName().toUtf8());
+    qputenv("GENESYS_QT_HOME", directory.filePath("data").toUtf8());
+    qputenv("GENESYS_BACKEND", script.fileName().toUtf8());
     ChatWindow window;
     auto *input = window.findChild<QPlainTextEdit *>();
     auto *send = window.findChild<QPushButton *>("send");
@@ -444,8 +444,8 @@ done
 void ChatRenderTest::forgetsConversationMemory() {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
-    qputenv("JULIA_QT_HOME", directory.path().toUtf8());
-    qputenv("JULIA_BACKEND", "/bin/cat");
+    qputenv("GENESYS_QT_HOME", directory.path().toUtf8());
+    qputenv("GENESYS_BACKEND", "/bin/cat");
     Conversations store(directory.filePath("conversations"));
     QVERIFY(store.load());
     QVERIFY(store.create("Prueba"));
@@ -506,8 +506,8 @@ done
 )SH");
     script.close();
     QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-    qputenv("JULIA_QT_HOME", data.toUtf8());
-    qputenv("JULIA_BACKEND", script.fileName().toUtf8());
+    qputenv("GENESYS_QT_HOME", data.toUtf8());
+    qputenv("GENESYS_BACKEND", script.fileName().toUtf8());
     ChatWindow window;
     auto *share = window.findChild<QAction *>("share-memory");
     QVERIFY(share && share->isCheckable());
@@ -543,8 +543,8 @@ void ChatRenderTest::rejectedModelProposalDoesNotWrite() {
     QFile script(directory.filePath("backend")); QVERIFY(script.open(QIODevice::WriteOnly));
     script.write("#!/usr/bin/python3\nimport json,sys\nprint(json.dumps({'type':'ready','text':'Motor simulado listo'}),flush=True)\nfor line in sys.stdin:\n r=json.loads(line)\n if r.get('action')=='quit': break\n if r.get('action')=='plan': print(json.dumps({'type':'plan','id':r['id'],'text':json.dumps({'tool':'fs.create','args':{'path':'salida.txt','content':'contenido'}})}),flush=True)\n");
     script.close(); QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-    qputenv("JULIA_QT_HOME", directory.filePath("data").toUtf8());
-    qputenv("JULIA_BACKEND", script.fileName().toUtf8());
+    qputenv("GENESYS_QT_HOME", directory.filePath("data").toUtf8());
+    qputenv("GENESYS_BACKEND", script.fileName().toUtf8());
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     ChatWindow window; window.show();
     auto *folder = window.findChild<QAction *>("select-project");

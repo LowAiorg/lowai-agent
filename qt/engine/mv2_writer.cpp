@@ -135,7 +135,7 @@ QString writeMv2Segment(const QString &path, const QJsonArray &frames) {
     if (!path.endsWith(".mv2") || path.contains(QChar('\0')) || frames.size() > 10000)
         return "Ruta de salida o número de frames MV2 no válido.";
     const auto target = QFileInfo(path).absoluteFilePath();
-    QTemporaryFile file(QFileInfo(target).dir().filePath(".julia-mv2-XXXXXX"));
+    QTemporaryFile file(QFileInfo(target).dir().filePath(".genesys-da-mv2-XXXXXX"));
     if (!file.open() || !file.resize(qint64(headerSize + walSize)) || !file.seek(qint64(headerSize + walSize)))
         return file.errorString();
     Encoder toc;
@@ -189,7 +189,7 @@ QString recreateMv2Memory(const QString &path, const QJsonObject &exported) {
     const auto parent = target.absolutePath();
     if (target.exists() || target.isSymLink() || target.fileName().isEmpty())
         return "El directorio de destino ya existe.";
-    QTemporaryDir stage(QDir(parent).filePath(".julia-memory-XXXXXX"));
+    QTemporaryDir stage(QDir(parent).filePath(".genesys-da-memory-XXXXXX"));
     if (!stage.isValid()) return stage.errorString();
     const QDir root(stage.path());
     const QMap<QString, QString> groups{{"conversation_segments", "conversations"},
@@ -229,7 +229,7 @@ QString recreateMv2Memory(const QString &path, const QJsonObject &exported) {
         // The manifest requires summary values even when the frame is external binary data.
         qint64 messages = 0, tokens = 0;
         QString id = name;
-        QString model = "Julia";
+        QString model = "Genesys Desktop Agent";
         QString createdAt = now;
         bool first = true;
         for (const auto &item : frames) {

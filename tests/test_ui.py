@@ -9,12 +9,12 @@ import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import julia
+import genesys_da
 
 
 class FlowTests(unittest.TestCase):
     def make_app(self):
-        app = julia.Julia.__new__(julia.Julia)
+        app = genesys_da.GenesysDesktopAgent.__new__(genesys_da.GenesysDesktopAgent)
         app.ready = False
         app.failed = False
         app.pending = None
@@ -63,10 +63,10 @@ class FlowTests(unittest.TestCase):
         app._speak = Mock()
         app.process = Mock(stdin=io.StringIO())
         app.process.poll.return_value = None
-        app.backend = Path('/tmp/julia-backend')
+        app.backend = Path('/tmp/genesys-da-backend')
         return app
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_maybe_title_sets_provisional_and_requests_model(self, thread):
         app = self.make_app()
         app.ready = True
@@ -79,7 +79,7 @@ class FlowTests(unittest.TestCase):
         app.store.set_title.assert_called_with('c1', 'Rust y memoria')
         thread.assert_called_once()
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_title_is_deferred_until_model_ready(self, thread):
         app = self.make_app()
         app.ready = False
@@ -159,7 +159,7 @@ class FlowTests(unittest.TestCase):
             'ejecuta en el sandbox este código Python: print(5+5)'))
         app._request_sandbox.assert_called_once_with('print(5+5)')
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_coding_request_uses_code_mode(self, thread):
         app = self.make_app()
         app.ready = True
@@ -171,7 +171,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(app.in_flight, 'chat')
         thread.assert_not_called()
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_coding_request_waits_for_model(self, thread):
         app = self.make_app()
         app.ready = False
@@ -218,25 +218,25 @@ class FlowTests(unittest.TestCase):
             'Analiza el proyecto seleccionado: resume los archivos', None)
 
     def test_model_catalog_and_selection(self):
-        models = julia.load_models_catalog()
+        models = genesys_da.load_models_catalog()
         self.assertGreaterEqual(len(models), 20)
         self.assertIn('qwen2.5-1.5b', [entry['id'] for entry in models])
-        with tempfile.TemporaryDirectory() as d, patch('julia.HOME', Path(d)):
+        with tempfile.TemporaryDirectory() as d, patch('genesys_da.HOME', Path(d)):
             models_dir = Path(d) / 'models'
             models_dir.mkdir()
             current = next(entry for entry in models if entry['id'] == 'qwen2.5-1.5b')
             current_path = models_dir / 'actual.gguf'
             current_path.write_text('modelo', encoding='utf-8')
-            julia.write_config({
+            genesys_da.write_config({
                 'model': {'name': current['name'], 'path': str(current_path), 'chat_template': 'auto'},
                 'otra': 'se conserva',
             })
-            config = julia.read_config()
-            self.assertEqual(julia.current_model_id(models, config), 'qwen2.5-1.5b')
-            self.assertTrue(julia.model_installed(current, config))
-            self.assertFalse(julia.apply_model('qwen2.5-1.5b', models, config))
-            self.assertTrue(julia.apply_model('qwen2.5-0.5b', models, config))
-            updated = julia.read_config()
+            config = genesys_da.read_config()
+            self.assertEqual(genesys_da.current_model_id(models, config), 'qwen2.5-1.5b')
+            self.assertTrue(genesys_da.model_installed(current, config))
+            self.assertFalse(genesys_da.apply_model('qwen2.5-1.5b', models, config))
+            self.assertTrue(genesys_da.apply_model('qwen2.5-0.5b', models, config))
+            updated = genesys_da.read_config()
             self.assertEqual(updated['model']['name'], 'Qwen2.5-0.5B-Instruct')
             self.assertEqual(updated['model']['n_ctx'], 8192)
             self.assertEqual(updated['model']['chat_template'], 'auto')
@@ -245,20 +245,20 @@ class FlowTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE((Path(d) / 'config.json').stat().st_mode), 0o600)
 
     def test_selecting_current_model_updates_old_template_without_changing_path(self):
-        models = julia.load_models_catalog()
+        models = genesys_da.load_models_catalog()
         entry = next(item for item in models if item['id'] == 'gemma3-4b')
-        with tempfile.TemporaryDirectory() as d, patch('julia.HOME', Path(d)):
+        with tempfile.TemporaryDirectory() as d, patch('genesys_da.HOME', Path(d)):
             path = Path(d) / 'existing.gguf'
             path.write_bytes(b'GGUF')
             config = {'model': {'name': entry['name'], 'path': str(path), 'chat_template': 'chatml'}}
-            self.assertTrue(julia.apply_model(entry['id'], models, config))
-            self.assertEqual(julia.read_config()['model']['path'], str(path))
-            self.assertEqual(julia.read_config()['model']['chat_template'], 'auto')
+            self.assertTrue(genesys_da.apply_model(entry['id'], models, config))
+            self.assertEqual(genesys_da.read_config()['model']['path'], str(path))
+            self.assertEqual(genesys_da.read_config()['model']['chat_template'], 'auto')
             config['model']['chat_template'] = 'manual:chatml'
-            self.assertFalse(julia.apply_model(entry['id'], models, config))
+            self.assertFalse(genesys_da.apply_model(entry['id'], models, config))
 
-    @patch('julia.GLib.idle_add')
-    @patch('julia.subprocess.Popen')
+    @patch('genesys_da.GLib.idle_add')
+    @patch('genesys_da.subprocess.Popen')
     def test_backend_respects_cuda_layer_override_and_forces_cpu(self, popen, idle):
         app = self.make_app()
         process = Mock()
@@ -266,16 +266,16 @@ class FlowTests(unittest.TestCase):
         process.stderr = io.StringIO('')
         process.returncode = 0
         popen.return_value = process
-        with patch.dict('julia.os.environ', {'JULIA_N_GPU_LAYERS': '10'}):
-            app.backend = Path('/tmp/julia-backend-cuda')
+        with patch.dict('genesys_da.os.environ', {'GENESYS_N_GPU_LAYERS': '10'}):
+            app.backend = Path('/tmp/genesys-da-backend-cuda')
             app.start_backend()
-            self.assertEqual(popen.call_args.kwargs['env']['JULIA_N_GPU_LAYERS'], '10')
-            app.backend = Path('/tmp/julia-backend-avx2')
+            self.assertEqual(popen.call_args.kwargs['env']['GENESYS_N_GPU_LAYERS'], '10')
+            app.backend = Path('/tmp/genesys-da-backend-avx2')
             app.start_backend()
-            self.assertEqual(popen.call_args.kwargs['env']['JULIA_N_GPU_LAYERS'], '0')
+            self.assertEqual(popen.call_args.kwargs['env']['GENESYS_N_GPU_LAYERS'], '0')
 
-    @patch('julia.GLib.idle_add')
-    @patch('julia.subprocess.Popen')
+    @patch('genesys_da.GLib.idle_add')
+    @patch('genesys_da.subprocess.Popen')
     def test_native_backend_abort_reports_stderr(self, popen, idle):
         app = self.make_app()
         process = Mock()
@@ -290,36 +290,36 @@ class FlowTests(unittest.TestCase):
                             for event in events))
 
     def test_map_urls_and_provider_setting(self):
-        osm = julia.map_url('Madrid', 'osm')
-        google = julia.map_url('Madrid', 'google')
+        osm = genesys_da.map_url('Madrid', 'osm')
+        google = genesys_da.map_url('Madrid', 'google')
         self.assertIn('openstreetmap.org', osm)
         self.assertIn('Madrid', osm)
         self.assertIn('google.com', google)
         self.assertIn('Madrid', google)
-        self.assertIn('<iframe', julia.google_map_html('Madrid'))
-        self.assertIn('Madrid', julia.google_map_html('Madrid'))
-        with tempfile.TemporaryDirectory() as d, patch('julia.HOME', Path(d)):
-            self.assertEqual(julia.read_map_provider(), 'osm')
-            julia.write_map_provider('google')
-            self.assertEqual(julia.read_map_provider(), 'google')
-            julia.write_map_provider('osm')
-            self.assertEqual(julia.read_map_provider(), 'osm')
+        self.assertIn('<iframe', genesys_da.google_map_html('Madrid'))
+        self.assertIn('Madrid', genesys_da.google_map_html('Madrid'))
+        with tempfile.TemporaryDirectory() as d, patch('genesys_da.HOME', Path(d)):
+            self.assertEqual(genesys_da.read_map_provider(), 'osm')
+            genesys_da.write_map_provider('google')
+            self.assertEqual(genesys_da.read_map_provider(), 'google')
+            genesys_da.write_map_provider('osm')
+            self.assertEqual(genesys_da.read_map_provider(), 'osm')
 
     def test_input_history_navigation_preserves_draft(self):
         history = ['uno', 'dos']
-        text, index, draft = julia.navigate_history(history, None, '', 'up', 'borrador')
+        text, index, draft = genesys_da.navigate_history(history, None, '', 'up', 'borrador')
         self.assertEqual((text, index, draft), ('dos', 1, 'borrador'))
-        text, index, draft = julia.navigate_history(history, index, draft, 'up', 'borrador')
+        text, index, draft = genesys_da.navigate_history(history, index, draft, 'up', 'borrador')
         self.assertEqual((text, index, draft), ('uno', 0, 'borrador'))
-        text, index, draft = julia.navigate_history(history, index, draft, 'up', 'borrador')
+        text, index, draft = genesys_da.navigate_history(history, index, draft, 'up', 'borrador')
         self.assertEqual((text, index), ('uno', 0))
-        text, index, draft = julia.navigate_history(history, index, draft, 'down', 'borrador')
+        text, index, draft = genesys_da.navigate_history(history, index, draft, 'down', 'borrador')
         self.assertEqual((text, index), ('dos', 1))
-        text, index, draft = julia.navigate_history(history, index, draft, 'down', 'borrador')
+        text, index, draft = genesys_da.navigate_history(history, index, draft, 'down', 'borrador')
         self.assertEqual((text, index, draft), ('borrador', None, 'borrador'))
 
     def test_conversation_text_includes_every_message(self):
-        text = julia.conversation_text([
+        text = genesys_da.conversation_text([
             {'role': 'user', 'text': 'pregunta', 'timestamp': '2026-01-01T10:00:00+00:00'},
             {'role': 'assistant', 'text': 'respuesta', 'timestamp': '2026-01-01T10:00:01+00:00'},
             {'role': 'tool', 'text': 'resultado', 'timestamp': '2026-01-01T10:00:02+00:00'},
@@ -356,7 +356,7 @@ class FlowTests(unittest.TestCase):
         self.assertTrue(app.busy)
         self.assertIn('"history": []', app.process.stdin.getvalue())
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_temperature_uses_tool_even_when_model_is_not_ready(self, thread):
         app = self.make_app()
         self.assertTrue(app.submit_text('¿Qué temperatura tiene mi ordenador?'))
@@ -365,7 +365,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(thread.call_args.kwargs['args'], ('temperature',))
         self.assertEqual(app.process.stdin.getvalue(), '')
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_local_tools_work_if_model_failed(self, thread):
         app = self.make_app()
         app.failed = True
@@ -389,23 +389,23 @@ class FlowTests(unittest.TestCase):
         self.assertFalse(app.busy)
         self.assertTrue(app.failed)
 
-    @patch('julia.threading.Thread')
-    @patch('julia.system_tools.project_test_command', return_value=['/usr/bin/python3', '-m', 'unittest', 'discover'])
-    @patch('julia.Gtk.MessageDialog')
+    @patch('genesys_da.threading.Thread')
+    @patch('genesys_da.system_tools.project_test_command', return_value=['/usr/bin/python3', '-m', 'unittest', 'discover'])
+    @patch('genesys_da.Gtk.MessageDialog')
     def test_project_execution_requires_explicit_confirmation(self, dialog_class, _command, thread):
         app = self.make_app()
         dialog = dialog_class.return_value
-        dialog.run.return_value = julia.Gtk.ResponseType.CANCEL
+        dialog.run.return_value = genesys_da.Gtk.ResponseType.CANCEL
         app._request_project_tests('ejecuta las pruebas')
         thread.assert_not_called()
         self.assertFalse(app.busy)
-        dialog.run.return_value = julia.Gtk.ResponseType.OK
+        dialog.run.return_value = genesys_da.Gtk.ResponseType.OK
         app._request_project_tests('ejecuta las pruebas')
         thread.assert_called_once()
         self.assertEqual(app.in_flight, 'project_tests')
         self.assertTrue(app.busy)
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_local_tool_runs_while_chat_waits_for_model(self, thread):
         app = self.make_app()
         app.busy = True
@@ -416,11 +416,11 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(app.pending, 'Hola')
         thread.assert_called_once()
         app.ready = True
-        app._finish_tool(julia.system_tools.ToolResult('memory', 'Memoria RAM', 'Total: 1 GiB'))
+        app._finish_tool(genesys_da.system_tools.ToolResult('memory', 'Memoria RAM', 'Total: 1 GiB'))
         self.assertIsNone(app.pending)
         self.assertIn('"text": "Hola"', app.process.stdin.getvalue())
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_agent_task_waits_for_model_and_starts_after_ready(self, thread):
         app = self.make_app()
         app.ready = False
@@ -432,14 +432,14 @@ class FlowTests(unittest.TestCase):
         self.assertFalse(app.pending_agent)
         thread.assert_called()
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_multi_host_query_runs_all_tools(self, thread):
         app = self.make_app()
         self.assertTrue(app.submit_text('consulta la temperatura y la memoria del equipo'))
         self.assertEqual(app.in_flight, 'tool')
         self.assertEqual(thread.call_args.kwargs['args'], (['temperature', 'memory'],))
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_agent_mode_forces_planner_even_for_fast_queries(self, thread):
         app = self.make_app()
         app.ready = True
@@ -456,7 +456,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(app.plan_result, '{"final":"ok"}')
         self.assertTrue(app.plan_event.is_set())
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_help_and_network_route_to_local_tools(self, thread):
         app = self.make_app()
         self.assertTrue(app.submit_text('¿Qué herramientas tienes?'))
@@ -467,20 +467,20 @@ class FlowTests(unittest.TestCase):
         self.assertTrue(app.submit_text('¿Cuál es mi IP local?'))
         self.assertEqual(thread.call_args.kwargs['args'], ('network',))
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_file_request_reads_only_selected_project(self, thread):
         app = self.make_app()
-        with patch('julia.system_tools.project_file_request', return_value='src/main.py'):
+        with patch('genesys_da.system_tools.project_file_request', return_value='src/main.py'):
             self.assertTrue(app.submit_text('lee el archivo src/main.py'))
         self.assertEqual(app.in_flight, 'tool')
         thread.assert_called_once()
         self.assertEqual(thread.call_args.kwargs['args'], ('/tmp/project', 'src/main.py'))
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_explicit_file_read_wins_over_tool_keywords(self, thread):
         app = self.make_app()
-        with patch('julia.system_tools.project_file_request', return_value='cpu.txt'), \
-                patch('julia.system_tools.identify', return_value='cpu') as identify:
+        with patch('genesys_da.system_tools.project_file_request', return_value='cpu.txt'), \
+                patch('genesys_da.system_tools.identify', return_value='cpu') as identify:
             self.assertTrue(app.submit_text('lee el archivo cpu.txt'))
         self.assertEqual(thread.call_args.kwargs['args'], ('/tmp/project', 'cpu.txt'))
         identify.assert_not_called()
@@ -504,7 +504,7 @@ class FlowTests(unittest.TestCase):
         app._append.assert_called_once()
         self.assertFalse(app.downloading)
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_restart_starts_backend_after_failure(self, thread):
         app = self.make_app()
         app.process.poll.return_value = 1
@@ -514,52 +514,52 @@ class FlowTests(unittest.TestCase):
         thread.assert_called_once()
 
     def test_split_code_separates_fenced_blocks(self):
-        parts = julia.split_code('Hola\n```py\nprint(1)\n```\nAdiós')
+        parts = genesys_da.split_code('Hola\n```py\nprint(1)\n```\nAdiós')
         self.assertEqual([part[0] for part in parts], [False, True, False])
         self.assertEqual(parts[1][1], 'print(1)')
         self.assertEqual(parts[1][2], 'py')
-        self.assertEqual(julia.split_code('sin código'), [(False, 'sin código', '')])
+        self.assertEqual(genesys_da.split_code('sin código'), [(False, 'sin código', '')])
 
     def test_choose_backend_falls_back_to_cpu_without_nvidia(self):
-        with patch('julia.read_backend_mode', return_value='cuda'), \
-                patch('julia.cuda_backend', return_value=Path('/tmp/cuda')), \
-                patch('julia.cpu_backend', return_value=Path('/tmp/cpu')), \
-                patch('julia.nvidia_info', return_value=None):
-            self.assertEqual(julia.choose_backend(), Path('/tmp/cpu'))
+        with patch('genesys_da.read_backend_mode', return_value='cuda'), \
+                patch('genesys_da.cuda_backend', return_value=Path('/tmp/cuda')), \
+                patch('genesys_da.cpu_backend', return_value=Path('/tmp/cpu')), \
+                patch('genesys_da.nvidia_info', return_value=None):
+            self.assertEqual(genesys_da.choose_backend(), Path('/tmp/cpu'))
 
     def test_choose_backend_uses_cuda_when_available(self):
-        with patch('julia.read_backend_mode', return_value='cuda'), \
-                patch('julia.cuda_backend', return_value=Path('/tmp/cuda')), \
-                patch('julia.cpu_backend', return_value=Path('/tmp/cpu')), \
-                patch('julia.nvidia_info', return_value='Quadro K2200'), \
-                patch('julia.missing_cuda_libraries', return_value=[]):
-            self.assertEqual(julia.choose_backend(), Path('/tmp/cuda'))
+        with patch('genesys_da.read_backend_mode', return_value='cuda'), \
+                patch('genesys_da.cuda_backend', return_value=Path('/tmp/cuda')), \
+                patch('genesys_da.cpu_backend', return_value=Path('/tmp/cpu')), \
+                patch('genesys_da.nvidia_info', return_value='Quadro K2200'), \
+                patch('genesys_da.missing_cuda_libraries', return_value=[]):
+            self.assertEqual(genesys_da.choose_backend(), Path('/tmp/cuda'))
 
     def test_choose_backend_rejects_missing_cuda_libraries(self):
-        with patch('julia.read_backend_mode', return_value='cuda'), \
-                patch('julia.cuda_backend', return_value=Path('/tmp/cuda')), \
-                patch('julia.cpu_backend', return_value=Path('/tmp/cpu')), \
-                patch('julia.nvidia_info', return_value='Quadro K2200'), \
-                patch('julia.missing_cuda_libraries',
+        with patch('genesys_da.read_backend_mode', return_value='cuda'), \
+                patch('genesys_da.cuda_backend', return_value=Path('/tmp/cuda')), \
+                patch('genesys_da.cpu_backend', return_value=Path('/tmp/cpu')), \
+                patch('genesys_da.nvidia_info', return_value='Quadro K2200'), \
+                patch('genesys_da.missing_cuda_libraries',
                       return_value=[('libcudart.so.12', 'libcudart12', True)]):
-            self.assertEqual(julia.choose_backend(), Path('/tmp/cpu'))
+            self.assertEqual(genesys_da.choose_backend(), Path('/tmp/cpu'))
 
     def test_backend_mode_roundtrip(self):
-        with tempfile.TemporaryDirectory() as d, patch('julia.HOME', Path(d)):
-            julia.write_backend_mode('cuda')
-            self.assertEqual(julia.read_backend_mode(), 'cuda')
-            julia.write_backend_mode('cpu')
-            self.assertEqual(julia.read_backend_mode(), 'cpu')
+        with tempfile.TemporaryDirectory() as d, patch('genesys_da.HOME', Path(d)):
+            genesys_da.write_backend_mode('cuda')
+            self.assertEqual(genesys_da.read_backend_mode(), 'cuda')
+            genesys_da.write_backend_mode('cpu')
+            self.assertEqual(genesys_da.read_backend_mode(), 'cpu')
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_apply_backend_mode_restarts_with_cuda(self, thread):
         app = self.make_app()
         app.backend = Path('/tmp/cpu')
-        with patch('julia.write_backend_mode') as write, \
-                patch('julia.cuda_backend', return_value=Path('/tmp/cuda')), \
-                patch('julia.nvidia_info', return_value='Quadro K2200'), \
-                patch('julia.missing_cuda_libraries', return_value=[]), \
-                patch('julia.choose_backend', return_value=Path('/tmp/cuda')):
+        with patch('genesys_da.write_backend_mode') as write, \
+                patch('genesys_da.cuda_backend', return_value=Path('/tmp/cuda')), \
+                patch('genesys_da.nvidia_info', return_value='Quadro K2200'), \
+                patch('genesys_da.missing_cuda_libraries', return_value=[]), \
+                patch('genesys_da.choose_backend', return_value=Path('/tmp/cuda')):
             app._apply_backend_mode('cuda')
         write.assert_called_once_with('cuda')
         thread.assert_called_once()
@@ -568,10 +568,10 @@ class FlowTests(unittest.TestCase):
     def test_apply_backend_mode_rejects_missing_cuda_libraries(self):
         app = self.make_app()
         app.backend = Path('/tmp/cpu')
-        with patch('julia.write_backend_mode') as write, \
-                patch('julia.cuda_backend', return_value=Path('/tmp/cuda')), \
-                patch('julia.nvidia_info', return_value='Quadro K2200'), \
-                patch('julia.missing_cuda_libraries',
+        with patch('genesys_da.write_backend_mode') as write, \
+                patch('genesys_da.cuda_backend', return_value=Path('/tmp/cuda')), \
+                patch('genesys_da.nvidia_info', return_value='Quadro K2200'), \
+                patch('genesys_da.missing_cuda_libraries',
                       return_value=[('libcudart.so.12', 'libcudart12', True)]):
             app._apply_backend_mode('cuda')
         write.assert_not_called()
@@ -580,40 +580,40 @@ class FlowTests(unittest.TestCase):
     def test_apply_backend_mode_rejects_missing_cuda(self):
         app = self.make_app()
         app.backend = Path('/tmp/cpu')
-        with patch('julia.write_backend_mode') as write, \
-                patch('julia.cuda_backend', return_value=None), \
-                patch('julia.nvidia_info', return_value=None):
+        with patch('genesys_da.write_backend_mode') as write, \
+                patch('genesys_da.cuda_backend', return_value=None), \
+                patch('genesys_da.nvidia_info', return_value=None):
             app._apply_backend_mode('cuda')
         write.assert_not_called()
         self.assertEqual(app.backend, Path('/tmp/cpu'))
 
-    @patch('julia.threading.Thread')
+    @patch('genesys_da.threading.Thread')
     def test_restart_engine_starts_new_backend(self, thread):
         app = self.make_app()
-        app.backend = Path('/tmp/julia-backend-cuda')
+        app.backend = Path('/tmp/genesys-da-backend-cuda')
         app._restart_engine()
         thread.assert_called_once()
         self.assertFalse(app.ready)
         self.assertFalse(app.failed)
 
     def test_theme_switches_for_dark_gnome(self):
-        self.assertNotEqual(julia.theme_css(False), julia.theme_css(True))
+        self.assertNotEqual(genesys_da.theme_css(False), genesys_da.theme_css(True))
         settings = Mock()
         settings.get_property.side_effect = lambda name: {
             'gtk-application-prefer-dark-theme': False, 'gtk-theme-name': 'Yaru-dark'}[name]
-        self.assertTrue(julia.is_dark_theme(settings))
+        self.assertTrue(genesys_da.is_dark_theme(settings))
         settings.get_property.side_effect = lambda name: {
             'gtk-application-prefer-dark-theme': False, 'gtk-theme-name': 'Yaru'}[name]
-        self.assertFalse(julia.is_dark_theme(settings))
+        self.assertFalse(genesys_da.is_dark_theme(settings))
 
-    @patch('julia.GLib.idle_add')
+    @patch('genesys_da.GLib.idle_add')
     def test_indicator_primary_open_reveals_chat(self, idle_add):
         app = self.make_app()
         app.open_chat = Mock()
         message = Mock()
         message.get_interface.return_value = 'com.canonical.dbusmenu'
         message.get_member.return_value = 'Event'
-        message.get_path.return_value = '/org/ayatana/NotificationItem/julia_voice/Menu'
+        message.get_path.return_value = '/org/ayatana/NotificationItem/genesys_da_voice/Menu'
         message.get_body.return_value.unpack.return_value = (0, 'opened', '', 0)
         self.assertIs(app._panel_message(None, message, True, None), message)
         idle_add.assert_called_once_with(app.open_chat)
@@ -629,40 +629,40 @@ if __name__ == '__main__':
 
 class InferenceSettingsTests(unittest.TestCase):
     def test_save_preserves_identity_and_unrelated_settings(self):
-        with tempfile.TemporaryDirectory() as tmp, patch('julia.HOME', Path(tmp)):
+        with tempfile.TemporaryDirectory() as tmp, patch('genesys_da.HOME', Path(tmp)):
             config = {'model': {'path': '/models/gemma.gguf', 'sha256': 'hash'},
                       'generation': {'max_tokens': 100}, 'other': True}
-            self.assertTrue(julia.apply_inference_settings(config, 8192, 128, 10))
-            saved = julia.read_config()
+            self.assertTrue(genesys_da.apply_inference_settings(config, 8192, 128, 10))
+            saved = genesys_da.read_config()
             self.assertEqual(saved, config)
             self.assertEqual(saved['model']['path'], '/models/gemma.gguf')
             self.assertEqual(saved['model']['sha256'], 'hash')
             self.assertEqual(saved['generation']['max_tokens'], 100)
-            self.assertEqual(saved['julia_inference']['n_batch'], 128)
-            self.assertFalse(julia.apply_inference_settings(config, 8192, 128, 10))
+            self.assertEqual(saved['genesys_da_inference']['n_batch'], 128)
+            self.assertFalse(genesys_da.apply_inference_settings(config, 8192, 128, 10))
 
     def test_invalid_settings_never_write(self):
-        with patch('julia.write_config') as write:
+        with patch('genesys_da.write_config') as write:
             for values in [(0, 128, 10), (8192, 0, 10), (128, 256, 10),
                            (8192, 128, -1), (8192, 128, 1000), (True, 1, 0)]:
                 with self.subTest(values=values), self.assertRaises(ValueError):
-                    julia.apply_inference_settings({}, *values)
+                    genesys_da.apply_inference_settings({}, *values)
             write.assert_not_called()
 
     def test_failed_write_does_not_mutate_configuration(self):
         config = {'model': {'path': '/model.gguf'}}
-        with patch('julia.write_config', side_effect=OSError('disk full')):
+        with patch('genesys_da.write_config', side_effect=OSError('disk full')):
             with self.assertRaises(OSError):
-                julia.apply_inference_settings(config, 8192, 128, 10)
+                genesys_da.apply_inference_settings(config, 8192, 128, 10)
         self.assertEqual(config, {'model': {'path': '/model.gguf'}})
 
     def test_saved_settings_reach_backend_with_environment_precedence(self):
-        config = {'model': {'n_gpu_layers': 10}, 'julia_inference': {'n_batch': 128}}
+        config = {'model': {'n_gpu_layers': 10}, 'genesys_da_inference': {'n_batch': 128}}
         cuda = Path('/backend-cuda')
-        env = julia.inference_environment(config, cuda, {})
-        self.assertEqual(env['JULIA_N_GPU_LAYERS'], '10')
+        env = genesys_da.inference_environment(config, cuda, {})
+        self.assertEqual(env['GENESYS_N_GPU_LAYERS'], '10')
         self.assertEqual(env['ATEN_N_BATCH'], '128')
-        env = julia.inference_environment(config, cuda, {'ATEN_N_BATCH': '64', 'JULIA_N_GPU_LAYERS': '5'})
+        env = genesys_da.inference_environment(config, cuda, {'ATEN_N_BATCH': '64', 'GENESYS_N_GPU_LAYERS': '5'})
         self.assertEqual(env['ATEN_N_BATCH'], '64')
-        self.assertEqual(env['JULIA_N_GPU_LAYERS'], '5')
-        self.assertEqual(julia.inference_environment(config, Path('/backend-cpu'), env)['JULIA_N_GPU_LAYERS'], '0')
+        self.assertEqual(env['GENESYS_N_GPU_LAYERS'], '5')
+        self.assertEqual(genesys_da.inference_environment(config, Path('/backend-cpu'), env)['GENESYS_N_GPU_LAYERS'], '0')

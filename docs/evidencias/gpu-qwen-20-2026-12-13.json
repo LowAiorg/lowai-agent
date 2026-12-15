@@ -8,7 +8,7 @@
     "threads": 4
   },
   "engine": {
-    "path": ".build/qt-sdd/engine/julia-inference-engine",
+    "path": ".build/qt-sdd/engine/genesys-da-inference-engine",
     "sha256": "201431d4e66e1f6d80ea51222e9f41c5bda8c2e8a349facf149e2182ce31f5fb"
   },
   "configuration": {
@@ -32,7 +32,7 @@
     },
     {
       "id": "qwen2.5-1.5b",
-      "path": "/home/x/.local/share/julia/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
       "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
       "stats": {
         "turn1": {"first_delta_median": 6.144, "first_delta_p95": 7.188, "wall_median": 7.261, "wall_p95": 8.362, "prefill_median": 6.142, "generation_median": 1.12},

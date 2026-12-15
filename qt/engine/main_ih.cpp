@@ -1,4 +1,4 @@
-// Motor C++ de JULIA sobre el motor inference-engine.
+// Motor C++ de Genesys Desktop Agent sobre el motor inference-engine.
 //
 // Conserva el protocolo de líneas JSON que usa la vista previa Qt. La sesión de
 // inferencia vive en ih_session.*, sin Qt, para poder probarla por separado.
@@ -56,9 +56,9 @@ std::string knowledgeFor(const EngineSettings &settings, const QString &query,
     return toUtf8(knowledge.context);
 }
 
-QJsonObject describeMemory(const julia_ih::MemoryFacts &memory) {
+QJsonObject describeMemory(const genesys_da_ih::MemoryFacts &memory) {
     QJsonObject object;
-    const auto add = [&object](const char *key, const julia_ih::MemoryEntry &entry) {
+    const auto add = [&object](const char *key, const genesys_da_ih::MemoryEntry &entry) {
         if (entry.empty()) return;
         object.insert(key, QJsonObject{{"value", fromUtf8(entry.value)},
                                        {"updated", fromUtf8(entry.updated)}});
@@ -71,8 +71,8 @@ QJsonObject describeMemory(const julia_ih::MemoryFacts &memory) {
     return object;
 }
 
-julia_ih::MemoryEntry parseMemoryEntry(const QJsonValue &value, bool timestampOnly = false) {
-    julia_ih::MemoryEntry entry;
+genesys_da_ih::MemoryEntry parseMemoryEntry(const QJsonValue &value, bool timestampOnly = false) {
+    genesys_da_ih::MemoryEntry entry;
     if (value.isObject()) {
         entry.value = toUtf8(value.toObject().value("value").toString().left(200));
         entry.updated = toUtf8(value.toObject().value("updated").toString().left(64));
@@ -85,8 +85,8 @@ julia_ih::MemoryEntry parseMemoryEntry(const QJsonValue &value, bool timestampOn
     return entry;
 }
 
-julia_ih::MemoryFacts parseMemory(const QJsonObject &object, bool timestampOnly = false) {
-    julia_ih::MemoryFacts memory;
+genesys_da_ih::MemoryFacts parseMemory(const QJsonObject &object, bool timestampOnly = false) {
+    genesys_da_ih::MemoryFacts memory;
     memory.name = parseMemoryEntry(object.value("name"), timestampOnly);
     memory.cat = parseMemoryEntry(object.value("cat"), timestampOnly);
     memory.dog = parseMemoryEntry(object.value("dog"), timestampOnly);
@@ -95,7 +95,7 @@ julia_ih::MemoryFacts parseMemory(const QJsonObject &object, bool timestampOnly 
     return memory;
 }
 
-QJsonObject describeOutput(const julia_ih::GenerationOutput &output,
+QJsonObject describeOutput(const genesys_da_ih::GenerationOutput &output,
                            const char *type, const QString &id = {}) {
     if (output.ok) {
         QJsonObject event{{"type", type}, {"text", fromUtf8(output.text)}};
@@ -131,7 +131,7 @@ QJsonObject describeOutput(const julia_ih::GenerationOutput &output,
     return {{"type", "error"}, {"text", fromUtf8(output.error)}};
 }
 
-bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
+bool runGeneration(genesys_da_ih::Session *session, const QJsonObject &request,
                    const EngineSettings &settings, QJsonObject *out, QString *error) {
     const auto action = request.value("action").toString();
     if (action != "chat" && action != "plan" && action != "code" && action != "title") {
@@ -145,11 +145,11 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
     }
     const auto text = toUtf8(request.value("text").toString());
 
-    julia_ih::GenerationOutput output;
+    genesys_da_ih::GenerationOutput output;
     qint64 knowledgeBytes = 0;
     bool ok = false;
     if (action == "chat") {
-        std::vector<julia_ih::HistoryEntry> history;
+        std::vector<genesys_da_ih::HistoryEntry> history;
         const auto entries = request.value("history").toArray();
         for (const auto &value : entries) {
             const auto item = value.toObject();
@@ -203,9 +203,9 @@ bool runGeneration(julia_ih::Session *session, const QJsonObject &request,
     return true;
 }
 
-bool runPrime(julia_ih::Session *session, const QJsonObject &request,
+bool runPrime(genesys_da_ih::Session *session, const QJsonObject &request,
               QJsonObject *out, QString *error) {
-    std::vector<julia_ih::HistoryEntry> history;
+    std::vector<genesys_da_ih::HistoryEntry> history;
     const auto entries = request.value("history").toArray();
     for (const auto &value : entries) {
         const auto item = value.toObject();
@@ -220,7 +220,7 @@ bool runPrime(julia_ih::Session *session, const QJsonObject &request,
     const auto memory = parseMemory(request.value("memory").toObject());
     const auto forgotten = parseMemory(request.value("memory_forget").toObject(), true);
     const auto shared = parseMemory(request.value("memory_global").toObject());
-    julia_ih::GenerationOutput output;
+    genesys_da_ih::GenerationOutput output;
     if (!session->prime(history, memory, forgotten, shared,
                         toUtf8(request.value("conversation").toString()), &output)) {
         *error = fromUtf8(output.error);
@@ -232,7 +232,7 @@ bool runPrime(julia_ih::Session *session, const QJsonObject &request,
     return true;
 }
 
-bool runRanking(julia_ih::Session *session, const QJsonObject &request,
+bool runRanking(genesys_da_ih::Session *session, const QJsonObject &request,
                 QJsonObject *out, QString *error) {
     if (!request.value("query").isString() ||
         !request.value("documents").isArray()) {
@@ -246,7 +246,7 @@ bool runRanking(julia_ih::Session *session, const QJsonObject &request,
         documents.push_back(toUtf8(value.toString()));
         if (documents.size() >= 64) break;
     }
-    julia_ih::RankOptions options;
+    genesys_da_ih::RankOptions options;
     const auto ids = request.value("document_ids").toArray();
     for (const auto &value : ids) {
         if (!value.isString()) continue;
@@ -255,7 +255,7 @@ bool runRanking(julia_ih::Session *session, const QJsonObject &request,
     options.scope = toUtf8(request.value("scope").toString());
     options.prune = request.value("prune").toBool(false);
     std::vector<float> scores;
-    julia_ih::RankStats stats;
+    genesys_da_ih::RankStats stats;
     const auto started = std::chrono::steady_clock::now();
     if (!session->rank(toUtf8(request.value("query").toString()), documents,
                        &scores, &stats, options)) {
@@ -275,7 +275,7 @@ bool runRanking(julia_ih::Session *session, const QJsonObject &request,
     return true;
 }
 
-bool runSpeculative(julia_ih::SpeculativeSession *session, const QJsonObject &request,
+bool runSpeculative(genesys_da_ih::SpeculativeSession *session, const QJsonObject &request,
                     QJsonObject *out, QString *error) {
     if (request.value("action").toString() != "chat") {
         *error = "El modo especulativo solo admite la acción chat.";
@@ -287,7 +287,7 @@ bool runSpeculative(julia_ih::SpeculativeSession *session, const QJsonObject &re
         return false;
     }
     const auto text = toUtf8(request.value("text").toString());
-    std::vector<julia_ih::HistoryEntry> history;
+    std::vector<genesys_da_ih::HistoryEntry> history;
     for (const auto &value : request.value("history").toArray()) {
         const auto item = value.toObject();
         auto role = item.value("role").toString();
@@ -302,7 +302,7 @@ bool runSpeculative(julia_ih::SpeculativeSession *session, const QJsonObject &re
         delta = [](const std::string &piece) {
             event({{"type", "delta"}, {"text", fromUtf8(piece)}});
         };
-    julia_ih::GenerationOutput output;
+    genesys_da_ih::GenerationOutput output;
     if (!session->generateChat(text, history, &output, delta)) {
         *error = fromUtf8(output.error.empty() ? session->error() : output.error);
         return false;
@@ -321,9 +321,9 @@ int main() {
         return 1;
     }
 
-    julia_ih::SessionOptions options;
+    genesys_da_ih::SessionOptions options;
     options.modelPath = toUtf8(settings.modelPath);
-    options.embeddingModelPath = toUtf8(qEnvironmentVariable("JULIA_EMBEDDING_MODEL"));
+    options.embeddingModelPath = toUtf8(qEnvironmentVariable("GENESYS_EMBEDDING_MODEL"));
     options.systemPrompt = toUtf8(settings.systemPrompt);
     options.context = settings.context;
     options.maxTokens = settings.maxTokens;
@@ -333,33 +333,33 @@ int main() {
     options.topK = settings.topK;
     options.topP = settings.topP;
     options.temperature = settings.temperature;
-    const auto thinking = qEnvironmentVariable("JULIA_ENABLE_THINKING").trimmed().toLower();
+    const auto thinking = qEnvironmentVariable("GENESYS_ENABLE_THINKING").trimmed().toLower();
     options.enableThinking = thinking == "1" || thinking == "true" || thinking == "yes";
-    if (qEnvironmentVariableIsSet("JULIA_REASONING_TOKENS")) {
+    if (qEnvironmentVariableIsSet("GENESYS_REASONING_TOKENS")) {
         bool valid = false;
-        const auto budget = qEnvironmentVariable("JULIA_REASONING_TOKENS").toLongLong(&valid);
+        const auto budget = qEnvironmentVariable("GENESYS_REASONING_TOKENS").toLongLong(&valid);
         if (valid && budget >= 0) options.reasoningBudget = budget;
     }
     options.cancelled = [] { return g_cancelRequested != 0; };
     std::signal(SIGTERM, handleTerminate);
-    const auto backend = qEnvironmentVariable("JULIA_INFERENCE_BACKEND", qEnvironmentVariable("JULIA_IH_BACKEND")).trimmed();
+    const auto backend = qEnvironmentVariable("GENESYS_INFERENCE_BACKEND", qEnvironmentVariable("GENESYS_IH_BACKEND")).trimmed();
     if (!backend.isEmpty()) options.backend = toUtf8(backend);
-    options.device = toUtf8(qEnvironmentVariable("JULIA_INFERENCE_DEVICE", qEnvironmentVariable("JULIA_IH_DEVICE")));
+    options.device = toUtf8(qEnvironmentVariable("GENESYS_INFERENCE_DEVICE", qEnvironmentVariable("GENESYS_IH_DEVICE")));
 
     event({{"type", "status"}, {"text", "Cargando modelo local…"}});
-    const auto draftPath = qEnvironmentVariable("JULIA_SPECULATIVE_MODEL").trimmed();
-    const int draftTokens = qEnvironmentVariableIntValue("JULIA_SPECULATIVE_TOKENS");
-    std::unique_ptr<julia_ih::Session> session;
-    std::unique_ptr<julia_ih::SpeculativeSession> speculative;
+    const auto draftPath = qEnvironmentVariable("GENESYS_SPECULATIVE_MODEL").trimmed();
+    const int draftTokens = qEnvironmentVariableIntValue("GENESYS_SPECULATIVE_TOKENS");
+    std::unique_ptr<genesys_da_ih::Session> session;
+    std::unique_ptr<genesys_da_ih::SpeculativeSession> speculative;
     if (!draftPath.isEmpty()) {
-        speculative = std::make_unique<julia_ih::SpeculativeSession>(
+        speculative = std::make_unique<genesys_da_ih::SpeculativeSession>(
             options, toUtf8(draftPath), draftTokens > 0 ? draftTokens : 4);
         if (!speculative->load()) {
             event({{"type", "error"}, {"text", fromUtf8(speculative->error())}});
             return 1;
         }
     } else {
-        session = std::make_unique<julia_ih::Session>(options);
+        session = std::make_unique<genesys_da_ih::Session>(options);
         if (!session->load()) {
             event({{"type", "error"}, {"text", fromUtf8(session->error())}});
             return 1;
@@ -380,7 +380,7 @@ int main() {
                                              : "Lista · inference-engine (CPU especulativo)")
                                    : (opencl ? "Lista · inference-engine (OpenCL)"
                                              : "Lista · inference-engine (CPU cuantizada)")},
-                      {"engine", "julia-cpp"},
+                      {"engine", "genesys-da-cpp"},
                       {"inference_engine", "inference-engine"},
                       {"backend", fromUtf8(backendName)},
                       {"n_ctx", contextSize},

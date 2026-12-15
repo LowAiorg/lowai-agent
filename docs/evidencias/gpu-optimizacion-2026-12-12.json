@@ -16,11 +16,11 @@
  },
  "binaries": {
   "baseline": {
-   "path": "/tmp/opencode/julia-inference-engine-baseline",
+   "path": "/tmp/opencode/genesys-da-inference-engine-baseline",
    "sha256": "0e57e9921d3feb7ad2098c07d1c7d6e38a59838a005b4af8ff404fec40b9e637"
   },
   "optimized": {
-   "path": "/tmp/opencode/julia-inference-engine-optimized",
+   "path": "/tmp/opencode/genesys-da-inference-engine-optimized",
    "sha256": "74015650a4d654b1865f2480dd3370c483b1141c1dc9f92dfa1968482b4fedc2"
   }
  },
@@ -129,7 +129,7 @@
   "full_context_opencl": "OK",
   "rewind_matrix_opencl": "OK"
  },
- "scope": "Medición del cliente de protocolo de Julia en la UHD 620. El prefijo y la decodificación se separan con las cuatro combinaciones de perfilado y variante. No se probaron otras GPU ni otros modelos.",
+ "scope": "Medición del cliente de protocolo de Genesys Desktop Agent en la UHD 620. El prefijo y la decodificación se separan con las cuatro combinaciones de perfilado y variante. No se probaron otras GPU ni otros modelos.",
  "conclusion": "Desactivar el perfilado y usar el GEMV por subgrupos redujo el primer fragmento del turno 2 de 0,403 s a 0,110 s (mediana, -73 %) y el tiempo completo de 0,617 s a 0,209 s. En el turno 1, el primer fragmento pasó de 0,954 s a 0,366 s (-62 %). La generación por token bajó de 0,191 s a 0,082 s. La atribución muestra que la variante sg es la mejora dominante; desactivar el perfilado añade una ganancia menor. El KV fusionado no se adoptó por resultados mixtos.",
  "suite": {
   "ctest": "25/25",

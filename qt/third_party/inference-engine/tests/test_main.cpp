@@ -1264,11 +1264,11 @@ void test_chat_template_renderer() {
         "{% if '/no_think' in messages[0]['content'] %}N{% else %}Y{% endif %}|"
         "{{ messages[0]['content'].replace('/no_think', '').rstrip() }}";
     const ChatTemplate toggle_template = ChatTemplate::from_metadata(thinking_toggle);
-    std::vector<ChatMessage> toggle_messages{{"system", "Eres Julia"}};
+    std::vector<ChatMessage> toggle_messages{{"system", "Eres Genesys Desktop Agent"}};
     CHECK(toggle_template.render(toggle_messages, false, {}, false) ==
-          "F|N|Eres Julia");
+          "F|N|Eres Genesys Desktop Agent");
     CHECK(toggle_template.render(toggle_messages, false, {}, true) ==
-          "T|Y|Eres Julia");
+          "T|Y|Eres Genesys Desktop Agent");
     std::vector<ChatMessage> user_only{{"user", "Hola"}};
     CHECK(toggle_template.render(user_only, false, {}, false) == "F|N|");
 

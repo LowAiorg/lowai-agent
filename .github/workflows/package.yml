@@ -1,4 +1,4 @@
-name: Package Julia Qt .deb
+name: Package Genesys Desktop Agent Qt .deb
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   package:
-    name: Empaquetar Julia Qt con ambos motores
+    name: Empaquetar Genesys Desktop Agent Qt con ambos motores
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -21,24 +21,24 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build qt6-base-dev libzstd-dev libicu-dev ocl-icd-opencl-dev python3 dpkg-dev ca-certificates openssl
 
-      - name: Compilar Julia Qt y su motor
+      - name: Compilar Genesys Desktop Agent Qt y su motor
         run: |
-          cmake -S qt -B .build/qt-package -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_REQUIRE_FIND_PACKAGE_OpenCL=ON -DJULIA_ENABLE_DEB=ON
+          cmake -S qt -B .build/qt-package -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_REQUIRE_FIND_PACKAGE_OpenCL=ON -DGENESYS_ENABLE_DEB=ON
           cmake --build .build/qt-package --parallel 2
           ctest --test-dir .build/qt-package --output-on-failure --timeout 60
 
       - name: Construir y comprobar el paquete
         run: |
           cpack --config .build/qt-package/CPackConfig.cmake -B dist/qt-deb
-          scripts/ci/check-qt-deb.sh dist/qt-deb/julia_*.deb
+          scripts/ci/check-qt-deb.sh dist/qt-deb/genesys-da_*.deb
 
       - name: Subir artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: julia-deb
+          name: genesys-da-deb
           path: |
-            dist/qt-deb/julia_*.deb
-            dist/qt-deb/julia_*.deb.sha256
+            dist/qt-deb/genesys-da_*.deb
+            dist/qt-deb/genesys-da_*.deb.sha256
           if-no-files-found: error
 
       - name: Adjuntar al lanzamiento en GitHub
@@ -46,5 +46,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/qt-deb/julia_*.deb
-            dist/qt-deb/julia_*.deb.sha256
+            dist/qt-deb/genesys-da_*.deb
+            dist/qt-deb/genesys-da_*.deb.sha256

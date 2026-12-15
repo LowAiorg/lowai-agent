@@ -1,0 +1,56 @@
+
+running 4 tests
+test tests::detects_explicit_learning_requests ... ok
+test tests::detects_text_and_files_without_matching_common_c ... ok
+test tests::migrates_old_catalog_defaults_but_respects_manual_and_custom_models ... ok
+test tests::project_skips_hidden_build_trees_and_symlinks ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+warning: aten-ia@0.3.12: copied libggml-cpu.a (1500732 bytes)
+warning: aten-ia@0.3.12: copied libggml.a (61966 bytes)
+warning: aten-ia@0.3.12: copied libllama-common.a (12664774 bytes)
+warning: aten-ia@0.3.12: copied libllama.a (8616410 bytes)
+warning: aten-ia@0.3.12: copied libggml-base.a (1323514 bytes)
+warning: aten-ia@0.3.12: using local prebuilt llama libs from /home/x/proyectos/genesys-da/.build/libs-avx2
+warning: unnecessary transmute
+   --> /home/x/proyectos/genesys-da/target/debug/build/aten-ia/9fc2121991cf6694/out/llama_ffi_raw.rs:156:18
+    |
+156 |         unsafe { ::std::mem::transmute(self._bitfield_1.get(0usize, 24u8) as u32) }
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unnecessary_transmutes)]` on by default
+help: replace this with
+    |
+156 -         unsafe { ::std::mem::transmute(self._bitfield_1.get(0usize, 24u8) as u32) }
+156 +         unsafe { u32::cast_signed(self._bitfield_1.get(0usize, 24u8) as u32) }
+    |
+
+warning: unnecessary transmute
+   --> /home/x/proyectos/genesys-da/target/debug/build/aten-ia/9fc2121991cf6694/out/llama_ffi_raw.rs:161:28
+    |
+161 |             let val: u32 = ::std::mem::transmute(val);
+    |                            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: replace this with
+    |
+161 -             let val: u32 = ::std::mem::transmute(val);
+161 +             let val: u32 = i32::cast_unsigned(val);
+    |
+
+warning: unnecessary transmute
+   --> /home/x/proyectos/genesys-da/target/debug/build/aten-ia/9fc2121991cf6694/out/llama_ffi_raw.rs:169:41
+    |
+169 |             let _flags2: u32 = unsafe { ::std::mem::transmute(_flags2) };
+    |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: replace this with
+    |
+169 -             let _flags2: u32 = unsafe { ::std::mem::transmute(_flags2) };
+169 +             let _flags2: u32 = unsafe { i32::cast_unsigned(_flags2) };
+    |
+
+warning: `aten-ia` (lib) generated 3 warnings (run `cargo fix --lib -p aten-ia` to apply 3 suggestions)
+   Compiling genesys-da-backend v0.1.8 (/home/x/proyectos/genesys-da)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.10s
+     Running unittests src/main.rs (target/debug/build/genesys-da-backend/12b9cd6434b09581/out/genesys_da_backend-12b9cd6434b09581)

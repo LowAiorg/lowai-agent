@@ -1,8 +1,8 @@
 {
   "kind": "memory_prime",
   "created_at": "2026-12-13",
-  "engine": ".build/qt-sdd/engine/julia-inference-engine",
-  "command": "python3 qt/tests/memory_prime.py .build/qt-sdd/engine/julia-inference-engine MODEL --backend BACKEND",
+  "engine": ".build/qt-sdd/engine/genesys-da-inference-engine",
+  "command": "python3 qt/tests/memory_prime.py .build/qt-sdd/engine/genesys-da-inference-engine MODEL --backend BACKEND",
   "scenario": {
     "memory": {"cat": {"value": "Nube", "updated": "2026-12-12T10:00:00Z"}},
     "question": "Escribe una frase breve sobre el mar.",

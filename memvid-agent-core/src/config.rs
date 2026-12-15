@@ -11,7 +11,7 @@ const CONFIG_VERSION: u32 = 1;
 pub struct Config {
     /// Desktop-owned options retained when the engine saves language settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub julia_inference: Option<serde_json::Value>,
+    pub genesys_da_inference: Option<serde_json::Value>,
     pub version: u32,
     pub data_dir: PathBuf,
     pub developer_mode: bool,
@@ -129,7 +129,7 @@ fn default_data_dir() -> PathBuf {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            julia_inference: None,
+            genesys_da_inference: None,
             version: CONFIG_VERSION,
             data_dir: default_data_dir(),
             developer_mode: true,
@@ -617,12 +617,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.json");
         let mut value = serde_json::to_value(Config::default()).unwrap();
-        value["julia_inference"] = serde_json::json!({"n_batch":128});
+        value["genesys_da_inference"] = serde_json::json!({"n_batch":128});
         let mut config: Config = serde_json::from_value(value).unwrap();
         config.languages.mark_installed("rust");
         config.save_to_path(&path).unwrap();
         let saved: serde_json::Value =
             serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-        assert_eq!(saved["julia_inference"]["n_batch"], 128);
+        assert_eq!(saved["genesys_da_inference"]["n_batch"], 128);
     }
 }

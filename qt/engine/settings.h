@@ -7,7 +7,7 @@ struct EngineSettings {
     QString modelPath;
     QString knowledgeDir;
     QString indexDir;
-    QString systemPrompt = "Eres Julia, una amiga cercana que vive en el ordenador. Habla español con frases cortas y cálidas. Usa lo que la persona ya te contó en esta conversación; no inventes ni digas que no tienes recuerdos.";
+    QString systemPrompt = "Eres Genesys Desktop Agent, un asistente cercano que vive en el ordenador. Habla español con frases cortas y cálidas. Usa lo que la persona ya te contó en esta conversación; no inventes ni digas que no tienes recuerdos.";
     int context = 2048;
     int maxTokens = 256;
     int threads = 4;

@@ -5,7 +5,7 @@
   "model": "LFM2.5-230M-Q4_K_M.gguf",
   "backend": "cpu",
   "cache": {
-    "path": "$JULIA_HOME/embeddings.cache",
+    "path": "$GENESYS_HOME/embeddings.cache",
     "format": "JEMB version 2 (reads version 1)",
     "key": "SHA-256 of the text",
     "invalidation": "SHA-256 of model path, file size and mtime",
@@ -15,7 +15,7 @@
     "metadata": "scope (MV2 memory path) and conversation id per vector",
     "pruning": "a rank request with prune=true removes vectors of that scope whose conversation id is not in document_ids"
   },
-  "command": "python3 qt/tests/mv2_rank.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu",
+  "command": "python3 qt/tests/mv2_rank.py .build/qt-sdd/engine/genesys-da-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu",
   "query": "¿Cómo se llama mi mascota que maúlla?",
   "documents": [
     "Mi gato se llama Nube y duerme en el sofá.",

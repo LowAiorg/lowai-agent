@@ -126,7 +126,7 @@ Result createFile(const QString &projectRoot, const QString &relative, const QSt
     QByteArray name;
     Fd parent(openParent(projectRoot, relative, &name));
     if (parent.value < 0) return {false, "No se puede acceder a la ruta del proyecto: " + errorText()};
-    const auto temp = QByteArray(".julia-") + QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+    const auto temp = QByteArray(".genesys-da-") + QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
     Fd file(::openat(parent.value, temp.constData(), O_WRONLY | O_CLOEXEC | O_CREAT | O_EXCL | O_NOFOLLOW, 0600));
     if (file.value < 0) return {false, "No se pudo preparar el archivo: " + errorText()};
     qsizetype written = 0;

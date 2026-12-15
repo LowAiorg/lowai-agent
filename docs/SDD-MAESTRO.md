@@ -1,16 +1,16 @@
-# Julia · SDD de latencia en conversaciones de varios turnos
+# Genesys Desktop Agent · SDD de latencia en conversaciones de varios turnos
 
 ## Objetivo y alcance
 
 Reducir el tiempo desde el envío de las preguntas tercera y cuarta hasta que
-Julia muestra texto útil y termina la respuesta. La demora comunicada ronda
+Genesys Desktop Agent muestra texto útil y termina la respuesta. La demora comunicada ronda
 los siete minutos. En una conversación local de 17 turnos, los intervalos
 entre las marcas de envío y respuesta guardada fueron 302,660 s y 348,837 s
 en los turnos 3 y 4. El turno 8 llegó a 613,366 s. Esas marcas miden tiempo
 total de pared con resolución de milisegundos. Las marcas de cada mensaje se muestran
 en horas y minutos. El historial carece de datos de caché y del primer fragmento.
 
-El caso de referencia es el chat de Qt con `julia-inference-engine`,
+El caso de referencia es el chat de Qt con `genesys-da-inference-engine`,
 SmolLM3-3B Q4_K_M en CPU, cuatro hilos, contexto de 2048 tokens, lote de 256,
 temperatura cero y máximo de 256 tokens de salida. Son los ajustes efectivos
 al arrancar con el modelo guardado en Qt. La [selección de dispositivo](../qt/src/main.cpp)
@@ -101,7 +101,7 @@ empieza después de procesar la entrada y obtener el primer token. La cifra
 describe generación. Quedan fuera el arranque y la espera hasta el primer
 token. No se ha reproducido la prueba en una consola.
 
-| Etapa | Implementación en Garlic LLM | Decisión para Julia |
+| Etapa | Implementación en Garlic LLM | Decisión para Genesys Desktop Agent |
 |---|---|---|
 | Carga | [Lee bloques de 32 MiB](https://github.com/leonardo-alegria/garlic-llm/blob/bc84d9fb9973a6c2d0615a8796073c30ea66dbb2/chat/engine.c#L515-L541) directamente en memoria accesible por la GPU. | Conservar el modelo residente. Medir por separado la apertura y la primera petición. |
 | Contexto | [Anticipa el mensaje de sistema en reposo](https://github.com/leonardo-alegria/garlic-llm/blob/bc84d9fb9973a6c2d0615a8796073c30ea66dbb2/chat/main.c#L660-L668) y avanza la posición del diálogo. | Reutilizar solo tokens idénticos. Un documento o una edición pueden cambiar el prefijo. |
@@ -117,9 +117,9 @@ el [banco de cuatro turnos](../qt/tests/multiturn_latency.py).
 
 ```bash
 cmake -S qt -B .build/qt-latencia -DCMAKE_BUILD_TYPE=Release
-cmake --build .build/qt-latencia --target julia-inference-engine --parallel 4
-motor=.build/qt-latencia/engine/julia-inference-engine
-modelo="$HOME/.local/share/julia/models/smollm3-3b.gguf"
+cmake --build .build/qt-latencia --target genesys-da-inference-engine --parallel 4
+motor=.build/qt-latencia/engine/genesys-da-inference-engine
+modelo="$HOME/.local/share/genesys-da/models/smollm3-3b.gguf"
 python3 qt/tests/multiturn_latency.py "$motor" "$modelo"
 ```
 
@@ -129,7 +129,7 @@ python3 qt/tests/multiturn_latency.py "$motor" "$modelo"
   `chat` es un JSON de conversación de Qt e `indice` la carpeta que contiene
   `knowledge_index.jsonl`. Cada turno recibe el historial guardado previo a esa
   pregunta. Se mantiene un único proceso durante los cuatro turnos.
-- El banco aísla `JULIA_HOME` y registra huellas SHA-256 de motor y modelo.
+- El banco aísla `GENESYS_HOME` y registra huellas SHA-256 de motor y modelo.
   No guarda preguntas, rutas del usuario, documentos ni respuestas privadas.
   Medir con índice y sin él distingue la selección documental del cálculo.
 - El cronómetro monotónico arranca al enviar la petición JSON. El primer texto
@@ -199,8 +199,8 @@ El intérprete de plantillas Jinja del motor admite métodos como `replace`,
 recientes como la de SmolLM3. Las conversaciones de chat desactivan por
 defecto el razonamiento interno mediante el modo sin pensamiento de la propia
 plantilla (`/no_think` o `enable_thinking=false`), de modo que el presupuesto
-de salida se destina a la respuesta visible. Con `JULIA_ENABLE_THINKING=1` se
-activa el razonamiento, acotado por `JULIA_REASONING_TOKENS` y con reserva de
+de salida se destina a la respuesta visible. Con `GENESYS_ENABLE_THINKING=1` se
+activa el razonamiento, acotado por `GENESYS_REASONING_TOKENS` y con reserva de
 tokens para contestar. Este ajuste es independiente del modelo y del backend.
 
 ### CPU con la misma carga de trabajo
@@ -259,8 +259,8 @@ c++ -O3 -std=c++17 -Iqt/third_party/inference-engine/src -c qt/tests/profile_smo
   cd "$build/engine" || exit 1
   c++ -O3 -DNDEBUG -fopenmp -Wl,--wrap=_ZN2ih6matmulERKNS_9CpuMatrixERKSt6vectorIfSaIfEElRS5_ \
     -Wl,--wrap=_ZNK2ih9CpuMatrix6matmulEPKflPf "$build/profile.o" \
-    CMakeFiles/julia-inference-engine.dir/*.cpp.o libjulia-engine-settings.a -lQt6Core \
-    ihengine/libihengine_core.a libjulia-blake3.a -lzstd -licuuc -ldl -lOpenCL -o "$build/profile"
+    CMakeFiles/genesys-da-inference-engine.dir/*.cpp.o libgenesys-da-engine-settings.a -lQt6Core \
+    ihengine/libihengine_core.a libgenesys-da-blake3.a -lzstd -licuuc -ldl -lOpenCL -o "$build/profile"
 )
 python3 qt/tests/multiturn_latency.py "$build/profile" "$modelo" \
   --conversation "$chat" --index-dir "$indice" --reference-unindexed "$motor_base" \
@@ -331,7 +331,7 @@ del núcleo y del índice pasaron con AVX2 y con la ruta portable forzada.
 CTest terminó 33 entradas sin fallos. Algunas pruebas internas omitieron
 modelos opcionales, operaciones de red o dispositivos no disponibles.
 
-Se compararon los dos ejecutables de `julia-inference-engine` construidos
+Se compararon los dos ejecutables de `genesys-da-inference-engine` construidos
 en modo Release para medir y para empaquetar. Sus secciones de código
 `.text` son idénticas. Los únicos bytes distintos pertenecen al identificador
 ELF de compilación y a la hora de compilación. Las tres huellas se incluyen

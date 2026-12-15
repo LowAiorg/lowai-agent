@@ -1,4 +1,4 @@
-"""Local host, project, shell and web tools used by JULIA's agent loop."""
+"""Local host, project, shell and web tools used by Genesys Desktop Agent's agent loop."""
 from dataclasses import dataclass
 from datetime import datetime
 import difflib
@@ -337,14 +337,14 @@ def help_text():
                       'piden confirmación y el bucle se limita a 4 pasos.\n'
                       '· Tareas: todo.read/todo.write para una lista y task para delegar una '
                       'subtarea acotada de 2 pasos.\n'
-                      '· Código: pide una función o programa y JULIA lo escribirá sin decir que '
+                      '· Código: pide una función o programa y Genesys Desktop Agent lo escribirá sin decir que '
                       'necesita hardware. Para probarlo, pide el sandbox: bubblewrap sin red y sin HOME.\n'
                       '· Scripts: el botón «⤓ Descargar script» guarda el código en ~/Downloads; '
                       'script.save también puede hacerlo desde el agente.\n'
                       '· Git: estado, diff, log, ramas, add, commit, push y pull dentro del proyecto, '
                       'con confirmación para las acciones que escriben o usan la red.\n'
                       '· Conversaciones: el botón ☰ abre el historial; el modelo pone un título y '
-                      'cada conversación se guarda en ~/.local/share/julia/conversations.\n'
+                      'cada conversación se guarda en ~/.local/share/genesys-da/conversations.\n'
                       'Escribe la pregunta o pulsa un botón. No consulto sensores para el tiempo atmosférico.')
 
 
@@ -776,7 +776,7 @@ def _atomic_write_text(target, text):
     mode = 0o644
     if target.exists() and target.is_file():
         mode = target.stat().st_mode & 0o777
-    fd, tmp = tempfile.mkstemp(prefix='.julia-', dir=target.parent)
+    fd, tmp = tempfile.mkstemp(prefix='.genesys-da-', dir=target.parent)
     try:
         with os.fdopen(fd, 'wb') as handle:
             handle.write(data)
@@ -1474,7 +1474,7 @@ def sandbox_run(code, stdin_text='', timeout=10):
         timeout = max(1, min(int(timeout or 10), 15))
     except (TypeError, ValueError):
         timeout = 10
-    work = tempfile.mkdtemp(prefix='julia-sandbox-')
+    work = tempfile.mkdtemp(prefix='genesys-da-sandbox-')
     process = None
     selector = None
     try:
@@ -1576,7 +1576,7 @@ def _http_get(url, cancelled=None, timeout=20, max_bytes=MAX_WEB_BYTES):
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ('http', 'https'):
         raise ValueError('Solo se permiten URL http o https')
-    request = urllib.request.Request(url, headers={'User-Agent': 'julia/0.1 (asistente local)'})
+    request = urllib.request.Request(url, headers={'User-Agent': 'genesys-da/0.1 (asistente local)'})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         content_type = response.headers.get_content_type() or 'application/octet-stream'
         charset = response.headers.get_content_charset() or 'utf-8'
@@ -1695,7 +1695,7 @@ def script_extension(language='', content=''):
 
 def script_filename(language='', content=''):
     stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
-    return f'julia-script-{stamp}.{script_extension(language, content)}'
+    return f'genesys-da-script-{stamp}.{script_extension(language, content)}'
 
 
 def save_script(path, content, language=''):
@@ -1773,7 +1773,7 @@ def search_web(query, cancelled=None, max_results=5):
 
 
 def _todo_path(state_dir=None):
-    return Path(state_dir or Path.home() / '.local/share/julia/chat') / 'todos.json'
+    return Path(state_dir or Path.home() / '.local/share/genesys-da/chat') / 'todos.json'
 
 
 def todo_read(state_dir=None):

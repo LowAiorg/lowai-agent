@@ -20,7 +20,7 @@ impl ChatTemplate {
     pub fn from_str(s: &str) -> Self {
         let normalized = s.to_lowercase();
         let name = normalized.trim();
-        // `manual:` opts out of JULIA's migration of old catalog defaults.
+        // `manual:` opts out of Genesys Desktop Agent's migration of old catalog defaults.
         match name.strip_prefix("manual:").unwrap_or(name) {
             "auto" => ChatTemplate::Auto,
             "chatml" => ChatTemplate::ChatML,
@@ -127,7 +127,7 @@ impl PromptBuilder {
             chat.push((role.to_string(), msg.content.clone()));
         }
         // API callers may already include their final user message in the
-        // history; JULIA's desktop protocol passes it separately.
+        // history; Genesys Desktop Agent's desktop protocol passes it separately.
         if !user_input.is_empty()
             && !messages
                 .last()

@@ -15,20 +15,20 @@ import time
 
 VARIANTS = {
     "base": {},
-    "kv-f16": {"JULIA_OPENCL_KV_TYPE": "f16"},
+    "kv-f16": {"GENESYS_OPENCL_KV_TYPE": "f16"},
     "sg8": {"IH_DECODE_SG16": "0"},
     "batch32": {"ATEN_N_BATCH": "32"},
     "batch64": {"ATEN_N_BATCH": "64"},
-    "fuse-kv": {"JULIA_OPENCL_FUSE_KV": "1"},
+    "fuse-kv": {"GENESYS_OPENCL_FUSE_KV": "1"},
 }
 
 
 def measure(engine, model, backend, variant, env_extra, prompt, runs):
     for run in range(1, runs + 1):
-        with tempfile.TemporaryDirectory(prefix="julia-gpu-tuning-") as home:
-            env = dict(os.environ, JULIA_HOME=home, JULIA_CPP_MODEL=model,
-                       JULIA_CPP_CONTEXT="2048", JULIA_CPP_MAX_TOKENS="16",
-                       JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
+        with tempfile.TemporaryDirectory(prefix="genesys-da-gpu-tuning-") as home:
+            env = dict(os.environ, GENESYS_HOME=home, GENESYS_CPP_MODEL=model,
+                       GENESYS_CPP_CONTEXT="2048", GENESYS_CPP_MAX_TOKENS="16",
+                       GENESYS_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
             env.update(env_extra)
             process = subprocess.Popen(
                 [engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -73,7 +73,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs debe ser positivo")
-    prompt = (("Julia conversa en local sobre el mar, los barcos, el viento "
+    prompt = (("Genesys Desktop Agent conversa en local sobre el mar, los barcos, el viento "
                "y las olas del puerto. ") * 80)[:6000]
     prompt += "\n\nPregunta: ¿De qué trata el texto? Responde en una frase."
     try:

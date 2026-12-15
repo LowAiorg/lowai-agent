@@ -1,4 +1,4 @@
-"""Measure four turns in one Julia engine process (CPU, greedy).
+"""Measure four turns in one Genesys Desktop Agent engine process (CPU, greedy).
 
 The second turn introduces the memory card, the third exercises KV reuse and the
 fourth exercises deterministic memory.
@@ -20,9 +20,9 @@ def measure(engine, model, session, backend, cold=False):
         finally:
             os.close(descriptor)
     with tempfile.TemporaryDirectory() as home:
-        env = dict(os.environ, JULIA_HOME=home, JULIA_CPP_MODEL=model,
-                   JULIA_CPP_CONTEXT="512", JULIA_CPP_MAX_TOKENS="16",
-                   JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
+        env = dict(os.environ, GENESYS_HOME=home, GENESYS_CPP_MODEL=model,
+                   GENESYS_CPP_CONTEXT="512", GENESYS_CPP_MAX_TOKENS="16",
+                   GENESYS_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
         process_started = time.monotonic()
         with subprocess.Popen([engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               text=True, bufsize=1) as proc:

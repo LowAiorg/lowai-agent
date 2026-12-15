@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a real T3-style smoke through JULIA's JSON protocol.
+"""Run a real T3-style smoke through Genesys Desktop Agent's JSON protocol.
 
 Covered in an isolated data directory: ready, two chat turns, UTF-8 text,
 project indexing with a RAG question, code, title and plan. It records every
@@ -172,7 +172,7 @@ def step(backend, payload, expected, timeout, requested_max=None):
 
 
 def run(args):
-    with tempfile.TemporaryDirectory(prefix="julia-t3-") as tmp_name:
+    with tempfile.TemporaryDirectory(prefix="genesys-da-t3-") as tmp_name:
         temp = Path(tmp_name)
         (temp / "memory").mkdir()
         (temp / "config.json").write_text(
@@ -187,11 +187,11 @@ def run(args):
         )
         env = os.environ.copy()
         for name in ("MODEL_PATH", "MODEL_NAME", "MODEL_CTX", "MODEL_URL",
-                     "JULIA_N_GPU_LAYERS", "ATEN_N_BATCH"):
+                     "GENESYS_N_GPU_LAYERS", "ATEN_N_BATCH"):
             env.pop(name, None)
         env.update(
-            JULIA_HOME=str(temp),
-            JULIA_N_GPU_LAYERS=str(args.gpu_layers),
+            GENESYS_HOME=str(temp),
+            GENESYS_N_GPU_LAYERS=str(args.gpu_layers),
             ATEN_THREADS=str(args.threads),
             ATEN_N_BATCH=str(args.batch),
         )

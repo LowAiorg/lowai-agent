@@ -22,7 +22,7 @@ CATALOG = ROOT / "memvid-agent-core/src/models_catalog.json"
 URL_RE = re.compile(
     r"^https://huggingface\.co/([^/]+/[^/]+)/resolve/([0-9a-f]{40})/(.+)$"
 )
-USER_AGENT = "julia-sdd-catalog-check/1"
+USER_AGENT = "genesys-da-sdd-catalog-check/1"
 
 
 def fetch_json(url, timeout):

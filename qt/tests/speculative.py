@@ -21,13 +21,13 @@ PROMPTS = [
 
 
 def run(engine, target, draft, backend, prompt, max_tokens):
-    with tempfile.TemporaryDirectory(prefix="julia-spec-") as home:
-        env = dict(os.environ, JULIA_HOME=home, JULIA_CPP_MODEL=target,
-                   JULIA_CPP_CONTEXT="512", JULIA_CPP_MAX_TOKENS=str(max_tokens),
-                   JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
+    with tempfile.TemporaryDirectory(prefix="genesys-da-spec-") as home:
+        env = dict(os.environ, GENESYS_HOME=home, GENESYS_CPP_MODEL=target,
+                   GENESYS_CPP_CONTEXT="512", GENESYS_CPP_MAX_TOKENS=str(max_tokens),
+                   GENESYS_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
         if draft:
-            env["JULIA_SPECULATIVE_MODEL"] = draft
-            env["JULIA_SPECULATIVE_TOKENS"] = "4"
+            env["GENESYS_SPECULATIVE_MODEL"] = draft
+            env["GENESYS_SPECULATIVE_TOKENS"] = "4"
         process = subprocess.Popen(
             [engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             text=True, bufsize=1)
@@ -69,10 +69,10 @@ if __name__ == "__main__":
     parser.add_argument("--backend", choices=("cpu", "opencl_gen9"), default="opencl_gen9")
     parser.add_argument("--max-tokens", type=int, default=32)
     args = parser.parse_args()
-    target = args.target or os.environ.get("JULIA_TEST_MODEL")
-    draft = args.draft or os.environ.get("JULIA_TEST_DRAFT_MODEL")
+    target = args.target or os.environ.get("GENESYS_TEST_MODEL")
+    draft = args.draft or os.environ.get("GENESYS_TEST_DRAFT_MODEL")
     if not target or not draft:
-        print("especulativa: se omite, configura JULIA_TEST_MODEL y JULIA_TEST_DRAFT_MODEL")
+        print("especulativa: se omite, configura GENESYS_TEST_MODEL y GENESYS_TEST_DRAFT_MODEL")
         sys.exit(0)
     try:
         for prompt in PROMPTS:

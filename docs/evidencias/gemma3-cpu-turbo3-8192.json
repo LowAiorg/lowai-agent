@@ -10,7 +10,7 @@
     "memory_total_kib": 16268520,
     "nvidia_smi": "Quadro K2200, 4096, 3351, 580.196.07"
   },
-  "backend": "julia-backend",
+  "backend": "genesys-da-backend",
   "backend_sha256": "fbfc541d6bcad20a26f5ebea628925758eff97acbfa91a8128108fb7ae2f1a85",
   "parameters": {
     "prompt": "Explica brevemente por qué el cielo parece azul.",

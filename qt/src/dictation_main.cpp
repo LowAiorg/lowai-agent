@@ -45,7 +45,7 @@ struct Vosk {
 };
 
 QString audioSource() {
-    const auto configured = qEnvironmentVariable("JULIA_AUDIO_SOURCE");
+    const auto configured = qEnvironmentVariable("GENESYS_AUDIO_SOURCE");
     if (!configured.isEmpty()) return configured;
     QProcess pactl;
     pactl.start("pactl", {"get-default-source"});
@@ -71,18 +71,18 @@ QString audioSource() {
 
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
-    const auto home = qEnvironmentVariable("JULIA_HOME", QDir::homePath() + "/.local/share/julia");
+    const auto home = qEnvironmentVariable("GENESYS_HOME", QDir::homePath() + "/.local/share/genesys-da");
     const auto fallbackLibrary = home + "/python/vosk/libvosk.so";
     const auto fallbackModel = home + "/models/vosk-model-small-es-0.42";
-    const auto libraryPath = qEnvironmentVariable("JULIA_VOSK_LIB",
-        QFileInfo::exists("/usr/lib/julia/libvosk.so") ? "/usr/lib/julia/libvosk.so" : fallbackLibrary);
-    const auto modelPath = qEnvironmentVariable("JULIA_VOSK_MODEL",
-        QFileInfo("/usr/share/julia/vosk-model-small-es-0.42").isDir()
-            ? "/usr/share/julia/vosk-model-small-es-0.42" : fallbackModel);
+    const auto libraryPath = qEnvironmentVariable("GENESYS_VOSK_LIB",
+        QFileInfo::exists("/usr/lib/genesys-da/libvosk.so") ? "/usr/lib/genesys-da/libvosk.so" : fallbackLibrary);
+    const auto modelPath = qEnvironmentVariable("GENESYS_VOSK_MODEL",
+        QFileInfo("/usr/share/genesys-da/vosk-model-small-es-0.42").isDir()
+            ? "/usr/share/genesys-da/vosk-model-small-es-0.42" : fallbackModel);
 
     Vosk vosk;
     if (!QFileInfo(modelPath).isDir() || !vosk.load(libraryPath))
-        return fail("Falta Vosk o su modelo de voz. Configura JULIA_VOSK_LIB y JULIA_VOSK_MODEL.");
+        return fail("Falta Vosk o su modelo de voz. Configura GENESYS_VOSK_LIB y GENESYS_VOSK_MODEL.");
     void (*setLogLevel)(int) = nullptr;
     if (vosk.resolve(setLogLevel, "vosk_set_log_level")) setLogLevel(-1);
     std::unique_ptr<void, decltype(vosk.modelFree)> model(

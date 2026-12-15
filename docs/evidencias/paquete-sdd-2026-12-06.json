@@ -10,7 +10,7 @@
     "memory_total_kib": 16268520,
     "nvidia_smi": "Quadro K2200, 4096, 796, 580.196.07"
   },
-  "backend": "julia-backend-avx2",
+  "backend": "genesys-da-backend-avx2",
   "backend_sha256": "279f62695bdc2c1dadec8ad146c62fc317dfdd049431a1b9b50ef63dc88b5322",
   "parameters": {
     "prompt": "Responde únicamente con la palabra listo.",

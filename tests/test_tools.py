@@ -306,7 +306,7 @@ class ToolTests(unittest.TestCase):
             downloaded = tools.save_script_download(
                 '#!/bin/sh\necho hola', language='bash', directory=Path(d) / 'Downloads')
             self.assertTrue(downloaded.ok)
-            files = list((Path(d) / 'Downloads').glob('julia-script-*.sh'))
+            files = list((Path(d) / 'Downloads').glob('genesys-da-script-*.sh'))
             self.assertEqual(len(files), 1)
             self.assertIn('echo hola', files[0].read_text(encoding='utf-8'))
 
@@ -427,7 +427,7 @@ class ToolTests(unittest.TestCase):
             eth.mkdir(parents=True)
             (eth / 'address').write_text('aa:bb:cc:dd:ee:ff')
             (eth / 'operstate').write_text('up')
-            with patch.object(tools.socket, 'gethostname', return_value='julia-test'), \
+            with patch.object(tools.socket, 'gethostname', return_value='genesys-da-test'), \
                     patch.object(tools.socket, 'getaddrinfo',
                                  return_value=[(2, 1, 6, '', ('192.168.1.50', 0))]), \
                     patch.object(tools.socket, 'socket', side_effect=OSError('sin udp')):

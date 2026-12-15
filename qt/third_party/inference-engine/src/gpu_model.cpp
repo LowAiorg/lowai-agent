@@ -664,7 +664,7 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
         moe_token_slots_.buffer =
             runtime_.create_empty_buffer(grouped_slots * sizeof(int32_t));
         moe_token_weights_.buffer = scratch(grouped_slots);
-        if (std::getenv("JULIA_OPENCL_MOE_T8_SPLIT") != nullptr) {
+        if (std::getenv("GENESYS_OPENCL_MOE_T8_SPLIT") != nullptr) {
             moe_grouped_gate_.buffer = scratch(grouped_slots * moe_ff);
             moe_grouped_up_.buffer = scratch(grouped_slots * moe_ff);
         }
@@ -3223,7 +3223,7 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                 const std::string up_kernel = expert_tokens_kernel(layer.up_exps);
                 const std::string down_kernel = expert_tokens_kernel(layer.down_exps);
                 const char * grouped_env =
-                    std::getenv("JULIA_OPENCL_MOE_GROUPED");
+                    std::getenv("GENESYS_OPENCL_MOE_GROUPED");
                 const bool grouped_allowed =
                     !(grouped_env != nullptr && grouped_env[0] == '0');
                 const bool grouped_prefill =
@@ -3233,9 +3233,9 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                     layer.up_exps.type == "Q4_K" &&
                     (layer.down_exps.type == "Q4_K" ||
                      layer.down_exps.type == "Q6_K");
-                const char * t8_env = std::getenv("JULIA_OPENCL_MOE_T8");
+                const char * t8_env = std::getenv("GENESYS_OPENCL_MOE_T8");
                 const char * split_env =
-                    std::getenv("JULIA_OPENCL_MOE_T8_SPLIT");
+                    std::getenv("GENESYS_OPENCL_MOE_T8_SPLIT");
                 const bool use_t8 = grouped_prefill && t8_env != nullptr &&
                                     t8_env[0] == '1';
                 const bool use_t8_split = grouped_prefill &&

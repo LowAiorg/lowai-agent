@@ -17,10 +17,10 @@
     "qt/tests/profile_smollm3.cpp": "b5cc4c1daf5dfd105ec85106271aa20f1c6eb455cf2b9fa6e6bd1c2ad9d72746"
   },
   "evidence_sha256": {
-    "chat-base.jsonl": "dd504ced3a1afb85d5ce908b53ace482c47e3e8cb93e647a43fedc65b192969c",
-    "chat-optimizado.jsonl": "e022e791cbd2b0ffe58eeb678f98c1816a7d939d15d9456c6d1af85d5db4a120",
+    "chat-base.jsonl": "bf48c645d2675765752801f3a50fe6318e2c8cf946e34dd289ac0ccbc90c228b",
+    "chat-optimizado.jsonl": "12a833f5692e476edb5e205a9699b936b71954b336eba37ecb97ca68976a4bc4",
     "control-cpu.jsonl": "31b57d1001bc16bff41d754750fe5e702fb58c43278bd3a7becf62f917445a9a",
-    "control-indice.jsonl": "b43ab154c7978193f487109cb89529df6d9cc09b9377c5be11031e6329d4b492",
+    "control-indice.jsonl": "4530e3b3ce3cbee98c0434e567820c8a44c33eb05dd7c4fd85392aaab41bbad5",
     "proyecciones.jsonl": "e87793d4b5985d93b1bbce9c5d8fb65ae113a24aa3752cd8b408c070ee1309e6"
   },
   "engine_builds": {

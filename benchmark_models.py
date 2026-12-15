@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare local GGUFs through JULIA's JSON protocol, in isolated directories."""
+"""Compare local GGUFs through Genesys Desktop Agent's JSON protocol, in isolated directories."""
 
 import argparse
 import hashlib
@@ -72,7 +72,7 @@ def summarize(events, returncode, warmup, runs, layers):
 
 
 def run_model(model, args):
-    with tempfile.TemporaryDirectory(prefix='julia-benchmark-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='genesys-da-benchmark-') as tmp:
         temp = Path(tmp)
         config = {
             'version': 1, 'data_dir': str(temp / 'memory'), 'developer_mode': True,
@@ -94,7 +94,7 @@ def run_model(model, args):
         env = os.environ.copy()
         for name in ('MODEL_PATH', 'MODEL_NAME', 'MODEL_CTX', 'MODEL_URL'):
             env.pop(name, None)
-        env.update(JULIA_HOME=tmp, JULIA_N_GPU_LAYERS=str(args.gpu_layers),
+        env.update(GENESYS_HOME=tmp, GENESYS_N_GPU_LAYERS=str(args.gpu_layers),
                    ATEN_THREADS=str(args.threads), ATEN_N_BATCH=str(args.batch))
         start = time.monotonic()
         try:
@@ -123,7 +123,7 @@ def run_model(model, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--backend', required=True, type=Path, help='Binario JULIA ya compilado')
+    parser.add_argument('--backend', required=True, type=Path, help='Binario Genesys Desktop Agent ya compilado')
     parser.add_argument('--model', required=True, type=Path, action='append', help='GGUF local; repetir por modelo')
     parser.add_argument('--output', required=True, type=Path, help='JSON nuevo; no sobrescribe resultados existentes')
     parser.add_argument('--prompt', default=DEFAULT_PROMPT)

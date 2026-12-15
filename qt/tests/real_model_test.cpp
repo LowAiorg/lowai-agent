@@ -11,8 +11,8 @@ private slots:
 };
 
 void RealModelTest::chatAndPlan() {
-    const auto executable = qEnvironmentVariable("JULIA_TEST_BACKEND");
-    if (executable.isEmpty()) QSKIP("Prueba real opcional: configura JULIA_TEST_BACKEND y JULIA_HOME aislado.");
+    const auto executable = qEnvironmentVariable("GENESYS_TEST_BACKEND");
+    if (executable.isEmpty()) QSKIP("Prueba real opcional: configura GENESYS_TEST_BACKEND y GENESYS_HOME aislado.");
     Backend backend;
     QSignalSpy answers(&backend, &Backend::answerReceived);
     QSignalSpy plans(&backend, &Backend::planReceived);
@@ -31,7 +31,7 @@ void RealModelTest::chatAndPlan() {
     const auto raw = plans.first().first().toString();
     const auto proposal = ToolProposal::parse(raw);
     QVERIFY2(proposal.valid, qPrintable("El modelo no devolvió un plan válido: " + raw.left(500)));
-    const auto project = qEnvironmentVariable("JULIA_TEST_INDEX_PROJECT");
+    const auto project = qEnvironmentVariable("GENESYS_TEST_INDEX_PROJECT");
     if (!project.isEmpty()) {
         QVERIFY(backend.supportsIndexing());
         QVERIFY(backend.indexProject(project));
@@ -39,7 +39,7 @@ void RealModelTest::chatAndPlan() {
         QVERIFY2(errors.isEmpty(), errors.isEmpty() ? "" : qPrintable(errors.last().first().toString()));
         QVERIFY(indexed.first().first().toString().contains("Indexación terminada"));
     }
-    const auto nextModel = qEnvironmentVariable("JULIA_TEST_SWITCH_MODEL");
+    const auto nextModel = qEnvironmentVariable("GENESYS_TEST_SWITCH_MODEL");
     if (!nextModel.isEmpty()) {
         QVERIFY(backend.supportsModelSelection());
         QVERIFY(backend.switchModel(nextModel));

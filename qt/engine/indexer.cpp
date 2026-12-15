@@ -17,16 +17,16 @@
 namespace {
 constexpr qint64 maxIndex = 16 * 1024 * 1024;
 constexpr qint64 maxBatch = 8 * 1024 * 1024;
-const QByteArray markerContent("JULIA_CPP_INDEX_V1\n");
+const QByteArray markerContent("GENESYS_CPP_INDEX_V1\n");
 const QSet<QString> excluded{".git", "target", "node_modules", "vendor", "dist", "build", "venv", "__pycache__"};
 const QSet<QString> extensions{"txt", "md", "rst", "py", "rs", "c", "h", "cpp", "hpp", "cc", "cxx", "js", "ts", "json", "toml", "yaml", "yml", "html", "css", "sh", "java", "go"};
 
 IndexResult store(const QString &indexDir, const QList<QPair<QString, QString>> &documents) {
-    if (indexDir.isEmpty()) return {false, "Configura JULIA_CPP_INDEX_DIR para usar un índice separado del MVP."};
+    if (indexDir.isEmpty()) return {false, "Configura GENESYS_CPP_INDEX_DIR para usar un índice separado del MVP."};
     if (!QDir().mkpath(indexDir)) return {false, "No se pudo crear el directorio del índice."};
     if (QFileInfo(indexDir).isSymLink()) return {false, "El directorio del índice no puede ser un enlace simbólico."};
     const QDir dir(indexDir);
-    const auto markerPath = dir.filePath(".julia-cpp-index");
+    const auto markerPath = dir.filePath(".genesys-da-cpp-index");
     const QFileInfo markerInfo(markerPath);
     if (markerInfo.isSymLink()) return {false, "El marcador del índice no puede ser un enlace simbólico."};
     if (!markerInfo.exists() && !dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot).isEmpty())
@@ -38,7 +38,7 @@ IndexResult store(const QString &indexDir, const QList<QPair<QString, QString>> 
     }
     if (QFileInfo(dir.filePath("knowledge_index.jsonl")).isSymLink()) return {false, "El índice no puede ser un enlace simbólico."};
     if (!QFile::setPermissions(indexDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner)) return {false, "No se pudo proteger el directorio del índice."};
-    QLockFile lock(dir.filePath(".julia-cpp.lock"));
+    QLockFile lock(dir.filePath(".genesys-da-cpp.lock"));
     lock.setStaleLockTime(0);
     if (!lock.tryLock(0)) return {false, "Otro proceso está utilizando el índice C++."};
     QFile marker(markerPath);

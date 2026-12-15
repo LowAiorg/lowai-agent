@@ -18,7 +18,7 @@
   "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
  },
  "engine": {
-  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "path": ".build/qt-sdd/engine/genesys-da-inference-engine",
   "sha256": "0e57e9921d3feb7ad2098c07d1c7d6e38a59838a005b4af8ff404fec40b9e637"
  },
  "source_sha256": {
@@ -42,7 +42,7 @@
    "cambio de memoria que invalida el prefijo"
   ]
  },
- "command": "taskset -c 4-7 python3 qt/tests/rewind_matrix.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu|opencl_gen9",
+ "command": "taskset -c 4-7 python3 qt/tests/rewind_matrix.py .build/qt-sdd/engine/genesys-da-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu|opencl_gen9",
  "cpu_sessions": [
   {
    "status": "ok",

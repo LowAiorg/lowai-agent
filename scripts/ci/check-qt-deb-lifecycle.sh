@@ -27,13 +27,13 @@ file_list "$new" >"$work/new.list"
 comm -23 "$work/old.list" "$work/new.list" >"$work/removed"
 comm -13 "$work/old.list" "$work/new.list" >"$work/added"
 while IFS= read -r file; do
-    [[ "$file" == usr/share/doc/julia/SDD-OPENCL-MOE-7B.md ]] ||
+    [[ "$file" == usr/share/doc/genesys-da/SDD-OPENCL-MOE-7B.md ]] ||
         { echo "Eliminación inesperada en el paquete: $file" >&2; exit 1; }
 done <"$work/removed"
 while IFS= read -r file; do
     case "$file" in
-        usr/share/doc/julia/REGISTRO-HISTORICO.md) ;;
-        usr/share/doc/julia/evidencias/latencia-2026-12-14/*.jsonl|usr/share/doc/julia/evidencias/latencia-2026-12-14/huellas.json) ;;
+        usr/share/doc/genesys-da/REGISTRO-HISTORICO.md) ;;
+        usr/share/doc/genesys-da/evidencias/latencia-2026-12-14/*.jsonl|usr/share/doc/genesys-da/evidencias/latencia-2026-12-14/huellas.json) ;;
         *) echo "Archivo nuevo inesperado en el paquete: $file" >&2; exit 1 ;;
     esac
 done <"$work/added"
@@ -45,11 +45,11 @@ while IFS= read -r file; do
     rm -- "$root/$file"
 done <"$work/removed"
 [[ "$(dpkg-deb -f "$new" Version)" == "$new_version" ]]
-test -x "$root/usr/bin/julia"
-test -x "$root/usr/bin/julia-inference-engine"
-test -s "$root/usr/share/doc/julia/SDD-MAESTRO.md"
-test -s "$root/usr/share/doc/julia/REGISTRO-HISTORICO.md"
-test ! -e "$root/usr/share/doc/julia/SDD-OPENCL-MOE-7B.md"
+test -x "$root/usr/bin/genesys-da"
+test -x "$root/usr/bin/genesys-da-inference-engine"
+test -s "$root/usr/share/doc/genesys-da/SDD-MAESTRO.md"
+test -s "$root/usr/share/doc/genesys-da/REGISTRO-HISTORICO.md"
+test ! -e "$root/usr/share/doc/genesys-da/SDD-OPENCL-MOE-7B.md"
 
 # Uninstall: remove every file owned by the new package and leave no files.
 while IFS= read -r file; do
@@ -61,7 +61,7 @@ if find "$root" -type f | grep -q .; then
     find "$root" -type f >&2
     exit 1
 fi
-if find "$root" -type f \( -name '*.gguf' -o -name '*.py' -o -name 'julia-backend' \) | grep -q .; then
+if find "$root" -type f \( -name '*.gguf' -o -name '*.py' -o -name 'genesys-da-backend' \) | grep -q .; then
     echo "El paquete contiene pesos o componentes no permitidos." >&2
     exit 1
 fi

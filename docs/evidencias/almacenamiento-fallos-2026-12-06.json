@@ -2,7 +2,7 @@
   "schema_version": 1,
   "utc": "2026-12-06T22:47:28.620406+00:00",
   "scope": "ENOSPC real en tmpfs, directorio de solo lectura y SIGKILL durante la transferencia. No cubre fsync fallido, corte de alimentación, filesystem remoto ni dos procesos reales.",
-  "backend": "/usr/lib/julia/julia-backend-avx2",
+  "backend": "/usr/lib/genesys-da/genesys-da-backend-avx2",
   "backend_sha256": "81aa09b5afecb4867ca404c3c545f07c7bbf9ac16033b2ae446d192b613c7b88",
   "cases": [
     {

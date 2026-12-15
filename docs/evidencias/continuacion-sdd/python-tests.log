@@ -22,7 +22,7 @@ test_install_argv_skips_driver_and_sorts_packages (test_cuda.CudaTests.test_inst
 test_install_argv_without_installable_packages (test_cuda.CudaTests.test_install_argv_without_installable_packages) ... ok
 test_missing_libraries_classifies_driver_and_runtime (test_cuda.CudaTests.test_missing_libraries_classifies_driver_and_runtime) ... ok
 test_prompt_decline_flag_roundtrip (test_cuda.CudaTests.test_prompt_decline_flag_roundtrip) ... ok
-test_chat_tools_and_history_restore (test_desktop.DesktopTests.test_chat_tools_and_history_restore) ... skipped 'Set JULIA_UI_TEST=1 with an active GNOME session'
+test_chat_tools_and_history_restore (test_desktop.DesktopTests.test_chat_tools_and_history_restore) ... skipped 'Set GENESYS_UI_TEST=1 with an active GNOME session'
 test_agent_loop_lists_creates_reads_and_opens (test_file_project_workflow.FileProjectWorkflowTests.test_agent_loop_lists_creates_reads_and_opens) ... ok
 test_asks_for_a_project_when_none_is_selected (test_file_project_workflow.FileProjectWorkflowTests.test_asks_for_a_project_when_none_is_selected) ... ok
 test_confines_writes_and_reads_to_the_project (test_file_project_workflow.FileProjectWorkflowTests.test_confines_writes_and_reads_to_the_project) ... ok
@@ -30,7 +30,7 @@ test_creates_edits_reads_and_opens_a_file (test_file_project_workflow.FileProjec
 test_denied_confirmation_does_not_write (test_file_project_workflow.FileProjectWorkflowTests.test_denied_confirmation_does_not_write) ... ok
 test_deterministic_intents_execute_without_agent_loop (test_file_project_workflow.FileProjectWorkflowTests.test_deterministic_intents_execute_without_agent_loop) ... ok
 test_reads_and_searches_a_code_project (test_file_project_workflow.FileProjectWorkflowTests.test_reads_and_searches_a_code_project) ... ok
-test_learn_before_answer_and_index_project (test_integration.RealBackendTests.test_learn_before_answer_and_index_project) ... skipped 'Set JULIA_TEST_BACKEND and JULIA_TEST_MODEL'
+test_learn_before_answer_and_index_project (test_integration.RealBackendTests.test_learn_before_answer_and_index_project) ... skipped 'Set GENESYS_TEST_BACKEND and GENESYS_TEST_MODEL'
 test_agent_tool_selection_and_intent (test_tools.ToolTests.test_agent_tool_selection_and_intent) ... ok
 test_analyze_path_counts_and_ignores_build_trees (test_tools.ToolTests.test_analyze_path_counts_and_ignores_build_trees) ... ok
 test_coding_request_detection (test_tools.ToolTests.test_coding_request_detection) ... ok
@@ -129,6 +129,6 @@ test_save_preserves_identity_and_unrelated_settings (test_ui.InferenceSettingsTe
 test_saved_settings_reach_backend_with_environment_precedence (test_ui.InferenceSettingsTests.test_saved_settings_reach_backend_with_environment_precedence) ... ok
 
 ----------------------------------------------------------------------
-Ran 129 tests in 1.711s
+Ran 129 tests in 1.858s
 
 OK (skipped=2)

@@ -19,16 +19,16 @@ PROMPT = "Escribe los numeros del 1 al 10 separados por comas:"
 
 def run(engine, model, draft, backend, max_tokens, draft_tokens,
         draft_backend=None):
-    with tempfile.TemporaryDirectory(prefix="julia-dspark-") as home:
-        env = dict(os.environ, JULIA_HOME=home, JULIA_CPP_MODEL=model,
-                   JULIA_CPP_CONTEXT="512", JULIA_CPP_MAX_TOKENS=str(max_tokens),
-                   JULIA_CPP_TEMPERATURE="0",
-                   JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
+    with tempfile.TemporaryDirectory(prefix="genesys-da-dspark-") as home:
+        env = dict(os.environ, GENESYS_HOME=home, GENESYS_CPP_MODEL=model,
+                   GENESYS_CPP_CONTEXT="512", GENESYS_CPP_MAX_TOKENS=str(max_tokens),
+                   GENESYS_CPP_TEMPERATURE="0",
+                   GENESYS_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
         if draft:
-            env["JULIA_SPECULATIVE_MODEL"] = draft
-            env["JULIA_SPECULATIVE_TOKENS"] = str(draft_tokens)
+            env["GENESYS_SPECULATIVE_MODEL"] = draft
+            env["GENESYS_SPECULATIVE_TOKENS"] = str(draft_tokens)
             if draft_backend:
-                env["JULIA_DSPARK_BACKEND"] = draft_backend
+                env["GENESYS_DSPARK_BACKEND"] = draft_backend
         process = subprocess.Popen(
             [engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             text=True, bufsize=1)
@@ -77,11 +77,11 @@ if __name__ == "__main__":
     parser.add_argument("--draft-tokens", type=int, default=4)
     parser.add_argument("--draft-backend", choices=("cpu", "opencl"), default="cpu")
     args = parser.parse_args()
-    target = args.target or os.environ.get("JULIA_TEST_DSPARK_TARGET")
-    draft = args.draft or os.environ.get("JULIA_TEST_DSPARK_DRAFT")
+    target = args.target or os.environ.get("GENESYS_TEST_DSPARK_TARGET")
+    draft = args.draft or os.environ.get("GENESYS_TEST_DSPARK_DRAFT")
     if not target or not draft:
-        print("DSpark: se omite, configura JULIA_TEST_DSPARK_TARGET y "
-              "JULIA_TEST_DSPARK_DRAFT")
+        print("DSpark: se omite, configura GENESYS_TEST_DSPARK_TARGET y "
+              "GENESYS_TEST_DSPARK_DRAFT")
         sys.exit(0)
     try:
         normal = run(str(Path(args.engine).resolve()), str(Path(target).resolve()),

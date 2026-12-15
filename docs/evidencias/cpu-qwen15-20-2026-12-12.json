@@ -9,11 +9,11 @@
  },
  "model": {
   "id": "qwen2.5-1.5b",
-  "path": "/home/x/.local/share/julia/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "path": "/home/x/.local/share/genesys-da/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
   "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
  },
  "engine": {
-  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "path": ".build/qt-sdd/engine/genesys-da-inference-engine",
   "sha256": "7935fc83de9676891a1c4881394216b85a483df7cf050f0f22a5939b11dff303"
  },
  "configuration": {

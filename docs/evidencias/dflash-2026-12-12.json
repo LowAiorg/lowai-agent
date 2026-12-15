@@ -4,7 +4,7 @@
  "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
  "model": {
   "id": "lfm2.5-8b-a1b-dspark",
-  "path": "/home/x/.local/share/julia/models/LFM2.5-8B-A1B-DSpark-Q4_K_M.gguf",
+  "path": "/home/x/.local/share/genesys-da/models/LFM2.5-8B-A1B-DSpark-Q4_K_M.gguf",
   "sha256": "017278ec4409671890f2722a690a52dba59f5f02eff604f0c1e79cf52f7c4ae8",
   "architecture": "dflash",
   "layers": 5,

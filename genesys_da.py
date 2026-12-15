@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""JULIA: chat local e indicador de GNOME."""
+"""Genesys Desktop Agent: chat local e indicador de GNOME."""
 import ctypes
 import fcntl
 import json
@@ -27,24 +27,24 @@ import agent_loop
 import system_tools
 
 ROOT = Path(__file__).resolve().parent
-HOME = Path(os.environ.get('JULIA_HOME', Path.home() / '.local/share/julia'))
+HOME = Path(os.environ.get('GENESYS_HOME', Path.home() / '.local/share/genesys-da'))
 
 
 def cuda_backend():
-    env = os.environ.get('JULIA_CUDA_BACKEND')
+    env = os.environ.get('GENESYS_CUDA_BACKEND')
     if env and Path(env).is_file():
         return Path(env)
-    for candidate in (ROOT / 'julia-backend-cuda', ROOT / '.build/julia-backend-cuda'):
+    for candidate in (ROOT / 'genesys-da-backend-cuda', ROOT / '.build/genesys-da-backend-cuda'):
         if candidate.is_file():
             return candidate
     return None
 
 
 def cpu_backend():
-    env = os.environ.get('JULIA_CPU_BACKEND')
+    env = os.environ.get('GENESYS_CPU_BACKEND')
     if env and Path(env).is_file():
         return Path(env)
-    if ROOT == Path('/usr/lib/julia'):
+    if ROOT == Path('/usr/lib/genesys-da'):
         try:
             flags = next((line.split(':', 1)[1].split()
                           for line in Path('/proc/cpuinfo').read_text().splitlines()
@@ -53,9 +53,9 @@ def cpu_backend():
             flags = []
         needed = ('sse4_2', 'avx', 'avx2', 'fma', 'f16c', 'bmi2')
         variant = 'avx2' if all(flag in flags for flag in needed) else 'generic'
-        return ROOT / f'julia-backend-{variant}'
-    local = ROOT / 'target/debug/julia-backend'
-    return local if local.is_file() else ROOT / 'memvid-agent-core/target/debug/julia-backend'
+        return ROOT / f'genesys-da-backend-{variant}'
+    local = ROOT / 'target/debug/genesys-da-backend'
+    return local if local.is_file() else ROOT / 'memvid-agent-core/target/debug/genesys-da-backend'
 
 
 def nvidia_info():
@@ -284,7 +284,7 @@ def apply_inference_settings(config, context, batch, layers):
     import copy
     updated = copy.deepcopy(config)
     model = updated.setdefault('model', {})
-    desktop = updated.setdefault('julia_inference', {})
+    desktop = updated.setdefault('genesys_da_inference', {})
     model.update(n_ctx=context, n_gpu_layers=layers)
     desktop['n_batch'] = batch
     if updated == config:
@@ -298,11 +298,11 @@ def apply_inference_settings(config, context, batch, layers):
 def inference_environment(config, backend, environment):
     env = dict(environment)
     model = config.get('model', {})
-    desktop = config.get('julia_inference', {})
+    desktop = config.get('genesys_da_inference', {})
     if 'cuda' in backend.name:
-        env.setdefault('JULIA_N_GPU_LAYERS', str(model.get('n_gpu_layers', 999)))
+        env.setdefault('GENESYS_N_GPU_LAYERS', str(model.get('n_gpu_layers', 999)))
     else:
-        env['JULIA_N_GPU_LAYERS'] = '0'
+        env['GENESYS_N_GPU_LAYERS'] = '0'
     if 'n_batch' in desktop:
         env.setdefault('ATEN_N_BATCH', str(desktop['n_batch']))
     return env
@@ -329,7 +329,7 @@ def google_map_html(place):
 
 
 def webkit_module():
-    """Load WebKit2GTK lazily so the rest of JULIA works without it."""
+    """Load WebKit2GTK lazily so the rest of Genesys Desktop Agent works without it."""
     for version in ('4.1', '4.0'):
         try:
             gi.require_version('WebKit2', version)
@@ -341,7 +341,7 @@ def webkit_module():
 
 
 def choose_backend():
-    override = os.environ.get('JULIA_BACKEND')
+    override = os.environ.get('GENESYS_BACKEND')
     if override:
         return Path(override)
     if read_backend_mode() == 'cuda':
@@ -349,69 +349,69 @@ def choose_backend():
         if cuda and nvidia_info() and not missing_cuda_libraries():
             return cuda
     return cpu_backend()
-VOSK_MODEL = Path(os.environ.get('JULIA_VOSK_MODEL', '/usr/share/julia/vosk-model-small-es-0.42' if Path('/usr/share/julia/vosk-model-small-es-0.42').is_dir() else HOME / 'models/vosk-model-small-es-0.42'))
-VOSK_LIB = Path(os.environ.get('JULIA_VOSK_LIB', '/usr/lib/julia/libvosk.so' if Path('/usr/lib/julia/libvosk.so').is_file() else HOME / 'python/vosk/libvosk.so'))
+VOSK_MODEL = Path(os.environ.get('GENESYS_VOSK_MODEL', '/usr/share/genesys-da/vosk-model-small-es-0.42' if Path('/usr/share/genesys-da/vosk-model-small-es-0.42').is_dir() else HOME / 'models/vosk-model-small-es-0.42'))
+VOSK_LIB = Path(os.environ.get('GENESYS_VOSK_LIB', '/usr/lib/genesys-da/libvosk.so' if Path('/usr/lib/genesys-da/libvosk.so').is_file() else HOME / 'python/vosk/libvosk.so'))
 
 LIGHT_CSS = b'''
-window.julia-window { background: #f6f4f3; color: #242124; }
-.julia-header { background: #300a24; padding: 18px 20px; }
-.julia-brand { color: #ffffff; font-size: 19px; font-weight: bold; }
-.julia-subtitle { color: #e4d3df; font-size: 11px; }
-.julia-badge { background: #77216f; color: white; border-radius: 18px; font-size: 17px; font-weight: bold; padding: 8px 13px; }
-.julia-status { background: #f1e9ed; color: #4a3543; padding: 8px 18px; font-size: 11px; }
-.julia-actions { padding: 10px 14px; background: #ffffff; border-bottom: 1px solid #e8e2e5; }
-.julia-chip { background: #f7f2f4; color: #4b3042; border: 1px solid #eadfe4; border-radius: 16px; padding: 5px 10px; }
-.julia-chip:hover { background: #efdee8; }
-.julia-history { background: #f6f4f3; }
-.julia-message { border-radius: 14px; padding: 11px 14px; }
-.julia-message-user { background: #77216f; color: #ffffff; }
-.julia-message-assistant { background: #ffffff; color: #292329; border: 1px solid #e8e2e5; }
-.julia-message-tool { background: #fff3e9; color: #33271f; border: 1px solid #f1d8c6; }
-.julia-message-error { background: #fff0ef; color: #8a1b18; border: 1px solid #edc9c7; }
-.julia-code { background: #f3eef1; color: #2a2028; border: 1px solid #e0d5dc; border-radius: 8px; padding: 8px 10px; }
-.julia-meta { color: #746870; font-size: 10px; padding: 3px 4px; }
-.julia-empty-title { color: #33252e; font-weight: bold; font-size: 18px; }
-.julia-empty-subtitle { color: #746870; font-size: 12px; }
-.julia-composer { padding: 12px 14px 14px; background: #ffffff; border-top: 1px solid #e8e2e5; }
-.julia-entry { border: 1px solid #d5cbd0; border-radius: 10px; background: #ffffff; padding: 6px; }
-.julia-entry text { background: #ffffff; color: #242124; }
-.julia-send { background: #e95420; color: #ffffff; border: 0; border-radius: 9px; font-weight: bold; padding: 9px 16px; }
-.julia-send:hover { background: #c94318; }
-.julia-voice { border-radius: 9px; padding: 8px 10px; }
-.julia-map { background: #ffffff; border-left: 1px solid #e8e2e5; }
-.julia-map-header { padding: 8px 10px; background: #f1e9ed; border-bottom: 1px solid #e8e2e5; }
-.julia-save-script { background: #f7f2f4; color: #4b3042; border: 1px solid #eadfe4; border-radius: 10px; padding: 4px 8px; font-size: 10px; }
+window.genesys-da-window { background: #f6f4f3; color: #242124; }
+.genesys-da-header { background: #300a24; padding: 18px 20px; }
+.genesys-da-brand { color: #ffffff; font-size: 19px; font-weight: bold; }
+.genesys-da-subtitle { color: #e4d3df; font-size: 11px; }
+.genesys-da-badge { background: #77216f; color: white; border-radius: 18px; font-size: 17px; font-weight: bold; padding: 8px 13px; }
+.genesys-da-status { background: #f1e9ed; color: #4a3543; padding: 8px 18px; font-size: 11px; }
+.genesys-da-actions { padding: 10px 14px; background: #ffffff; border-bottom: 1px solid #e8e2e5; }
+.genesys-da-chip { background: #f7f2f4; color: #4b3042; border: 1px solid #eadfe4; border-radius: 16px; padding: 5px 10px; }
+.genesys-da-chip:hover { background: #efdee8; }
+.genesys-da-history { background: #f6f4f3; }
+.genesys-da-message { border-radius: 14px; padding: 11px 14px; }
+.genesys-da-message-user { background: #77216f; color: #ffffff; }
+.genesys-da-message-assistant { background: #ffffff; color: #292329; border: 1px solid #e8e2e5; }
+.genesys-da-message-tool { background: #fff3e9; color: #33271f; border: 1px solid #f1d8c6; }
+.genesys-da-message-error { background: #fff0ef; color: #8a1b18; border: 1px solid #edc9c7; }
+.genesys-da-code { background: #f3eef1; color: #2a2028; border: 1px solid #e0d5dc; border-radius: 8px; padding: 8px 10px; }
+.genesys-da-meta { color: #746870; font-size: 10px; padding: 3px 4px; }
+.genesys-da-empty-title { color: #33252e; font-weight: bold; font-size: 18px; }
+.genesys-da-empty-subtitle { color: #746870; font-size: 12px; }
+.genesys-da-composer { padding: 12px 14px 14px; background: #ffffff; border-top: 1px solid #e8e2e5; }
+.genesys-da-entry { border: 1px solid #d5cbd0; border-radius: 10px; background: #ffffff; padding: 6px; }
+.genesys-da-entry text { background: #ffffff; color: #242124; }
+.genesys-da-send { background: #e95420; color: #ffffff; border: 0; border-radius: 9px; font-weight: bold; padding: 9px 16px; }
+.genesys-da-send:hover { background: #c94318; }
+.genesys-da-voice { border-radius: 9px; padding: 8px 10px; }
+.genesys-da-map { background: #ffffff; border-left: 1px solid #e8e2e5; }
+.genesys-da-map-header { padding: 8px 10px; background: #f1e9ed; border-bottom: 1px solid #e8e2e5; }
+.genesys-da-save-script { background: #f7f2f4; color: #4b3042; border: 1px solid #eadfe4; border-radius: 10px; padding: 4px 8px; font-size: 10px; }
 '''
 
 DARK_CSS = b'''
-window.julia-window { background: #1f1d1e; color: #f2eef0; }
-.julia-header { background: #2a0a22; padding: 18px 20px; }
-.julia-brand { color: #ffffff; font-size: 19px; font-weight: bold; }
-.julia-subtitle { color: #e4d3df; font-size: 11px; }
-.julia-badge { background: #8e2d86; color: white; border-radius: 18px; font-size: 17px; font-weight: bold; padding: 8px 13px; }
-.julia-status { background: #2c2529; color: #d9cdd4; padding: 8px 18px; font-size: 11px; }
-.julia-actions { padding: 10px 14px; background: #262224; border-bottom: 1px solid #3c3439; }
-.julia-chip { background: #332b30; color: #eadfe8; border: 1px solid #4a3d44; border-radius: 16px; padding: 5px 10px; }
-.julia-chip:hover { background: #43363d; }
-.julia-history { background: #1f1d1e; }
-.julia-message { border-radius: 14px; padding: 11px 14px; }
-.julia-message-user { background: #8e2d86; color: #ffffff; }
-.julia-message-assistant { background: #2a2729; color: #f2eef0; border: 1px solid #3c3439; }
-.julia-message-tool { background: #352a22; color: #f3ddc9; border: 1px solid #5a4432; }
-.julia-message-error { background: #3b2221; color: #ffb4ae; border: 1px solid #6d3836; }
-.julia-code { background: #171516; color: #e8e2e5; border: 1px solid #3c3439; border-radius: 8px; padding: 8px 10px; }
-.julia-meta { color: #b3a5ad; font-size: 10px; padding: 3px 4px; }
-.julia-empty-title { color: #f2eaf0; font-weight: bold; font-size: 18px; }
-.julia-empty-subtitle { color: #b3a5ad; font-size: 12px; }
-.julia-composer { padding: 12px 14px 14px; background: #262224; border-top: 1px solid #3c3439; }
-.julia-entry { border: 1px solid #4a3d44; border-radius: 10px; background: #1f1d1e; padding: 6px; }
-.julia-entry text { background: #1f1d1e; color: #f2eef0; }
-.julia-send { background: #e95420; color: #ffffff; border: 0; border-radius: 9px; font-weight: bold; padding: 9px 16px; }
-.julia-send:hover { background: #f06a3a; }
-.julia-voice { border-radius: 9px; padding: 8px 10px; }
-.julia-map { background: #1f1d1e; border-left: 1px solid #3c3439; }
-.julia-map-header { padding: 8px 10px; background: #2c2529; border-bottom: 1px solid #3c3439; }
-.julia-save-script { background: #332b30; color: #eadfe8; border: 1px solid #4a3d44; border-radius: 10px; padding: 4px 8px; font-size: 10px; }
+window.genesys-da-window { background: #1f1d1e; color: #f2eef0; }
+.genesys-da-header { background: #2a0a22; padding: 18px 20px; }
+.genesys-da-brand { color: #ffffff; font-size: 19px; font-weight: bold; }
+.genesys-da-subtitle { color: #e4d3df; font-size: 11px; }
+.genesys-da-badge { background: #8e2d86; color: white; border-radius: 18px; font-size: 17px; font-weight: bold; padding: 8px 13px; }
+.genesys-da-status { background: #2c2529; color: #d9cdd4; padding: 8px 18px; font-size: 11px; }
+.genesys-da-actions { padding: 10px 14px; background: #262224; border-bottom: 1px solid #3c3439; }
+.genesys-da-chip { background: #332b30; color: #eadfe8; border: 1px solid #4a3d44; border-radius: 16px; padding: 5px 10px; }
+.genesys-da-chip:hover { background: #43363d; }
+.genesys-da-history { background: #1f1d1e; }
+.genesys-da-message { border-radius: 14px; padding: 11px 14px; }
+.genesys-da-message-user { background: #8e2d86; color: #ffffff; }
+.genesys-da-message-assistant { background: #2a2729; color: #f2eef0; border: 1px solid #3c3439; }
+.genesys-da-message-tool { background: #352a22; color: #f3ddc9; border: 1px solid #5a4432; }
+.genesys-da-message-error { background: #3b2221; color: #ffb4ae; border: 1px solid #6d3836; }
+.genesys-da-code { background: #171516; color: #e8e2e5; border: 1px solid #3c3439; border-radius: 8px; padding: 8px 10px; }
+.genesys-da-meta { color: #b3a5ad; font-size: 10px; padding: 3px 4px; }
+.genesys-da-empty-title { color: #f2eaf0; font-weight: bold; font-size: 18px; }
+.genesys-da-empty-subtitle { color: #b3a5ad; font-size: 12px; }
+.genesys-da-composer { padding: 12px 14px 14px; background: #262224; border-top: 1px solid #3c3439; }
+.genesys-da-entry { border: 1px solid #4a3d44; border-radius: 10px; background: #1f1d1e; padding: 6px; }
+.genesys-da-entry text { background: #1f1d1e; color: #f2eef0; }
+.genesys-da-send { background: #e95420; color: #ffffff; border: 0; border-radius: 9px; font-weight: bold; padding: 9px 16px; }
+.genesys-da-send:hover { background: #f06a3a; }
+.genesys-da-voice { border-radius: 9px; padding: 8px 10px; }
+.genesys-da-map { background: #1f1d1e; border-left: 1px solid #3c3439; }
+.genesys-da-map-header { padding: 8px 10px; background: #2c2529; border-bottom: 1px solid #3c3439; }
+.genesys-da-save-script { background: #332b30; color: #eadfe8; border: 1px solid #4a3d44; border-radius: 10px; padding: 4px 8px; font-size: 10px; }
 '''
 
 
@@ -473,12 +473,12 @@ def navigate_history(history, index, draft, direction, current=''):
 
 def conversation_text(messages, title=''):
     """Full transcript for copying/exporting, not just the last message."""
-    roles = {'user': 'Tú', 'assistant': 'JULIA', 'tool': 'Herramienta', 'error': 'Aviso'}
+    roles = {'user': 'Tú', 'assistant': 'Genesys Desktop Agent', 'tool': 'Herramienta', 'error': 'Aviso'}
     lines = []
     if title:
         lines.extend([title, ''])
     for message in messages:
-        role = roles.get(message.get('role'), 'JULIA')
+        role = roles.get(message.get('role'), 'Genesys Desktop Agent')
         stamp = message.get('timestamp', '')
         try:
             from datetime import datetime
@@ -491,14 +491,14 @@ def conversation_text(messages, title=''):
     return '\n'.join(lines).strip() + '\n'
 
 
-def process_is_julia(pid):
+def process_is_genesys(pid):
     """Avoid signalling an unrelated process if a stale PID was reused."""
     try:
         cmdline = Path(f'/proc/{pid}/cmdline').read_bytes()
     except OSError:
         return False
     command = cmdline.replace(b'\0', b' ').decode('utf-8', errors='replace')
-    return 'julia.py' in command or '/julia-voz' in command
+    return 'genesys_da.py' in command or '/genesys-da-voz' in command
 
 
 def indicator(menu):
@@ -512,12 +512,12 @@ def indicator(menu):
     capsule_pointer = ctypes.pythonapi.PyCapsule_GetPointer
     capsule_pointer.argtypes = [ctypes.py_object, ctypes.c_char_p]
     capsule_pointer.restype = ctypes.c_void_p
-    obj = lib.app_indicator_new(b'julia-voice', b'audio-input-microphone-symbolic', 0)
+    obj = lib.app_indicator_new(b'genesys-da-voice', b'audio-input-microphone-symbolic', 0)
     if not obj:
-        raise RuntimeError('No se pudo crear el indicador de JULIA')
+        raise RuntimeError('No se pudo crear el indicador de Genesys Desktop Agent')
     lib.app_indicator_set_menu(obj, capsule_pointer(menu.__gpointer__, None))
-    lib.app_indicator_set_title(obj, b'JULIA')
-    lib.app_indicator_set_label(obj, b'JULIA', b'JULIA')
+    lib.app_indicator_set_title(obj, b'Genesys Desktop Agent')
+    lib.app_indicator_set_label(obj, b'Genesys Desktop Agent', b'Genesys Desktop Agent')
     lib.app_indicator_set_status(obj, 1)
     return lib, obj
 
@@ -530,7 +530,7 @@ def label(text, style=None, xalign=0):
     return widget
 
 
-class Julia:
+class GenesysDesktopAgent:
     def __init__(self):
         self.process = None
         self.backend = choose_backend()
@@ -601,8 +601,8 @@ class Julia:
         return False
 
     def _build_window(self):
-        self.window = Gtk.Window(title='JULIA')
-        self.window.get_style_context().add_class('julia-window')
+        self.window = Gtk.Window(title='Genesys Desktop Agent')
+        self.window.get_style_context().add_class('genesys-da-window')
         self.window.set_default_size(540, 720)
         self.window.set_size_request(400, 460)
         self.window.connect('delete-event', self._hide_window)
@@ -611,11 +611,11 @@ class Julia:
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.pack_start(root, True, True, 0)
         self.map_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        self.map_panel.get_style_context().add_class('julia-map')
+        self.map_panel.get_style_context().add_class('genesys-da-map')
         self.map_panel.set_size_request(430, -1)
         map_header = Gtk.Box(spacing=8)
-        map_header.get_style_context().add_class('julia-map-header')
-        self.map_title = label('Mapa', 'julia-meta')
+        map_header.get_style_context().add_class('genesys-da-map-header')
+        self.map_title = label('Mapa', 'genesys-da-meta')
         self.map_title.set_ellipsize(Pango.EllipsizeMode.END)
         map_header.pack_start(self.map_title, True, True, 0)
         map_close = Gtk.Button(label='✕')
@@ -626,7 +626,7 @@ class Julia:
         self.map_content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.map_content.set_hexpand(True)
         self.map_content.set_vexpand(True)
-        self.map_error = label('WebKit2GTK no está disponible. Instala gir1.2-webkit2-4.1.', 'julia-meta')
+        self.map_error = label('WebKit2GTK no está disponible. Instala gir1.2-webkit2-4.1.', 'genesys-da-meta')
         self.map_error.set_line_wrap(True)
         self.map_error.set_selectable(True)
         self.map_content.pack_start(self.map_error, False, False, 0)
@@ -635,14 +635,14 @@ class Julia:
         self.map_panel.hide()
 
         header = Gtk.Box(spacing=12)
-        header.get_style_context().add_class('julia-header')
+        header.get_style_context().add_class('genesys-da-header')
         root.pack_start(header, False, False, 0)
-        mark = label('J', 'julia-badge', 0.5)
+        mark = label('G', 'genesys-da-badge', 0.5)
         header.pack_start(mark, False, False, 0)
         heading = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        heading.pack_start(label('JULIA', 'julia-brand'), False, False, 0)
+        heading.pack_start(label('Genesys Desktop Agent', 'genesys-da-brand'), False, False, 0)
         self.conversation_label = label(self.store.title if self.store else 'Nueva conversación',
-                                        'julia-subtitle')
+                                        'genesys-da-subtitle')
         self.conversation_label.set_ellipsize(Pango.EllipsizeMode.END)
         self.conversation_label.set_max_width_chars(32)
         heading.pack_start(self.conversation_label, False, False, 0)
@@ -672,15 +672,15 @@ class Julia:
         header.pack_end(self.copy_button, False, False, 0)
 
         status_row = Gtk.Box(spacing=8)
-        self.status_label = label('Iniciando…', 'julia-status')
+        self.status_label = label('Iniciando…', 'genesys-da-status')
         self.status_label.set_line_wrap(True)
         status_row.pack_start(self.status_label, True, True, 0)
-        self.metrics_label = label('Contexto: — · tok/s: —', 'julia-meta')
+        self.metrics_label = label('Contexto: — · tok/s: —', 'genesys-da-meta')
         self.metrics_label.set_xalign(1)
         status_row.pack_end(self.metrics_label, False, False, 0)
         root.pack_start(status_row, False, False, 0)
         actions = Gtk.Box(spacing=6)
-        actions.get_style_context().add_class('julia-actions')
+        actions.get_style_context().add_class('genesys-da-actions')
         root.pack_start(actions, False, False, 0)
         self.tool_buttons = []
         for title, text in [('🌡 Temperatura', '¿Qué temperatura tiene mi ordenador?'),
@@ -690,12 +690,12 @@ class Julia:
                             ('Red', '¿Cuál es mi dirección IP local?'),
                             ('Hora', '¿Qué hora es?')]:
             button = Gtk.Button(label=title)
-            button.get_style_context().add_class('julia-chip')
+            button.get_style_context().add_class('genesys-da-chip')
             button.connect('clicked', lambda _button, question=text: self.submit_text(question, force_fast=True))
             actions.pack_start(button, False, False, 0)
             self.tool_buttons.append(button)
         self.project_button = Gtk.Button(label='Proyecto')
-        self.project_button.get_style_context().add_class('julia-chip')
+        self.project_button.get_style_context().add_class('genesys-da-chip')
         self.project_button.connect('clicked', self.project)
         actions.pack_end(self.project_button, False, False, 0)
         self.restart_button = Gtk.Button(label='Reintentar motor')
@@ -710,7 +710,7 @@ class Julia:
 
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        self.scroll.get_style_context().add_class('julia-history')
+        self.scroll.get_style_context().add_class('genesys-da-history')
         root.pack_start(self.scroll, True, True, 0)
         self.messages_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.messages_box.set_margin_top(18)
@@ -722,7 +722,7 @@ class Julia:
         self.messages_box.pack_start(self.empty_box, False, False, 0)
 
         composer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        composer.get_style_context().add_class('julia-composer')
+        composer.get_style_context().add_class('genesys-da-composer')
         root.pack_end(composer, False, False, 0)
         entry_row = Gtk.Box(spacing=8)
         composer.pack_start(entry_row, False, False, 0)
@@ -730,20 +730,20 @@ class Julia:
         self.input.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
         self.input.set_size_request(-1, 56)
         self.input.set_tooltip_text('Escribe un mensaje. Intro para enviar; Mayús+Intro para nueva línea.')
-        self.input.get_style_context().add_class('julia-entry')
+        self.input.get_style_context().add_class('genesys-da-entry')
         self.input.connect('key-press-event', self._input_key)
         entry_row.pack_start(self.input, True, True, 0)
         self.send_button = Gtk.Button(label='Enviar')
-        self.send_button.get_style_context().add_class('julia-send')
+        self.send_button.get_style_context().add_class('genesys-da-send')
         self.send_button.connect('clicked', self._send_from_input)
         entry_row.pack_end(self.send_button, False, False, 0)
         bottom = Gtk.Box(spacing=8)
         composer.pack_start(bottom, False, False, 0)
         self.voice_button = Gtk.Button(label='🎙 Hablar')
-        self.voice_button.get_style_context().add_class('julia-voice')
+        self.voice_button.get_style_context().add_class('genesys-da-voice')
         self.voice_button.connect('clicked', self.toggle_voice)
         bottom.pack_start(self.voice_button, False, False, 0)
-        hint = label('Intro para enviar · Mayús+Intro para una línea nueva', 'julia-meta')
+        hint = label('Intro para enviar · Mayús+Intro para una línea nueva', 'genesys-da-meta')
         bottom.pack_end(hint, False, False, 0)
         self.window.show_all()
         self.map_panel.hide()
@@ -751,10 +751,10 @@ class Julia:
     def _make_empty_state(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         box.set_margin_top(80)
-        box.pack_start(label('Hola, soy JULIA', 'julia-empty-title', 0.5), False, False, 0)
+        box.pack_start(label('Hola, soy Genesys Desktop Agent', 'genesys-da-empty-title', 0.5), False, False, 0)
         welcome = label('Pregunta por temperatura, memoria, disco, CPU o red.\n'
                         'Activa 🛠 para tareas con archivos, comandos o web. '
-                        'Escribe «ayuda» para ver todo.', 'julia-empty-subtitle', 0.5)
+                        'Escribe «ayuda» para ver todo.', 'genesys-da-empty-subtitle', 0.5)
         welcome.set_line_wrap(True)
         box.pack_start(welcome, False, False, 0)
         return box
@@ -783,7 +783,7 @@ class Julia:
 
     def _build_indicator(self):
         self.menu = Gtk.Menu()
-        self.menu_status = Gtk.MenuItem(label='Iniciando JULIA…')
+        self.menu_status = Gtk.MenuItem(label='Iniciando Genesys Desktop Agent…')
         self.menu_status.set_sensitive(False)
         self.menu.append(self.menu_status)
         for title, action in [('Abrir chat', self.open_chat),
@@ -806,7 +806,7 @@ class Julia:
     def _panel_message(self, _connection, message, incoming, _data):
         if (incoming and message.get_interface() == 'com.canonical.dbusmenu'
                 and message.get_member() == 'Event'
-                and (message.get_path() or '').endswith('/julia_voice/Menu')):
+                and (message.get_path() or '').endswith('/genesys_da_voice/Menu')):
             try:
                 arguments = message.get_body().unpack()
                 if arguments[0] == 0 and arguments[1] == 'opened':
@@ -986,7 +986,7 @@ class Julia:
     def _maybe_offer_cuda(self):
         if getattr(self, 'cuda_offered', False):
             return False
-        if os.environ.get('JULIA_CUDA_PROMPT') == '0':
+        if os.environ.get('GENESYS_CUDA_PROMPT') == '0':
             self.cuda_offered = True
             return False
         if cuda_prompt_declined():
@@ -1089,7 +1089,7 @@ class Julia:
         models = load_models_catalog()
         current_model = current_model_id(models, config)
         current_name = config.get('model', {}).get('name') if isinstance(config.get('model'), dict) else ''
-        dialog = Gtk.Dialog(title='Configuración de JULIA', parent=self.window, modal=True)
+        dialog = Gtk.Dialog(title='Configuración de Genesys Desktop Agent', parent=self.window, modal=True)
         dialog.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Guardar', Gtk.ResponseType.OK)
         box = dialog.get_content_area()
         box.set_spacing(10)
@@ -1097,7 +1097,7 @@ class Julia:
         box.set_margin_bottom(16)
         box.set_margin_start(18)
         box.set_margin_end(18)
-        box.pack_start(label('Modelo de lenguaje', 'julia-empty-title'), False, False, 0)
+        box.pack_start(label('Modelo de lenguaje', 'genesys-da-empty-title'), False, False, 0)
         model_combo = None
         if models:
             model_combo = Gtk.ComboBoxText()
@@ -1111,7 +1111,7 @@ class Julia:
                 model_combo.append(entry['id'], f"{entry['name']} · {status}")
             model_combo.set_active_id(current_model or '')
             box.pack_start(model_combo, False, False, 0)
-            model_detail = label('', 'julia-meta')
+            model_detail = label('', 'genesys-da-meta')
             model_detail.set_line_wrap(True)
             box.pack_start(model_detail, False, False, 0)
 
@@ -1132,15 +1132,15 @@ class Julia:
             model_note = label(
                 'Cambiar de modelo reinicia el motor. Los modelos grandes pueden no caber '
                 'en la RAM o en la VRAM de la GPU; el tamaño se muestra en la lista.',
-                'julia-meta')
+                'genesys-da-meta')
             model_note.set_line_wrap(True)
             box.pack_start(model_note, False, False, 0)
         else:
-            missing = label('No se encontró models_catalog.json; reinstala JULIA.', 'julia-meta')
+            missing = label('No se encontró models_catalog.json; reinstala Genesys Desktop Agent.', 'genesys-da-meta')
             missing.set_line_wrap(True)
             box.pack_start(missing, False, False, 0)
-        box.pack_start(label('Procesamiento', 'julia-empty-title'), False, False, 0)
-        detail = label(f'GPU detectada: {info}' if info else 'No se detecta una GPU NVIDIA.', 'julia-meta')
+        box.pack_start(label('Procesamiento', 'genesys-da-empty-title'), False, False, 0)
+        detail = label(f'GPU detectada: {info}' if info else 'No se detecta una GPU NVIDIA.', 'genesys-da-meta')
         detail.set_line_wrap(True)
         box.pack_start(detail, False, False, 0)
         cpu = Gtk.RadioButton.new_with_label(None, 'CPU (siempre disponible)')
@@ -1158,7 +1158,7 @@ class Julia:
                 reason = 'Falta el backend CUDA en este paquete.'
             else:
                 reason = 'No hay GPU NVIDIA disponible.'
-            note = label(reason, 'julia-meta')
+            note = label(reason, 'genesys-da-meta')
             note.set_line_wrap(True)
             box.pack_start(note, False, False, 0)
             if info and cuda and cuda_install_argv(missing):
@@ -1167,11 +1167,11 @@ class Julia:
                 packages = sorted({package for _, package, installable in missing
                                    if installable})
                 if packages:
-                    command = label('sudo apt install ' + ' '.join(packages), 'julia-meta')
+                    command = label('sudo apt install ' + ' '.join(packages), 'genesys-da-meta')
                     command.set_selectable(True)
                     box.pack_start(command, False, False, 0)
         else:
-            box.pack_start(label(f'Backend GPU: {cuda.name}', 'julia-meta'), False, False, 0)
+            box.pack_start(label(f'Backend GPU: {cuda.name}', 'genesys-da-meta'), False, False, 0)
         if current == 'cuda' and available:
             gpu.set_active(True)
         else:
@@ -1179,7 +1179,7 @@ class Julia:
         advanced = Gtk.Expander(label='Inferencia: contexto, lote y capas GPU')
         grid = Gtk.Grid(column_spacing=12, row_spacing=6)
         model_config = config.get('model', {})
-        desktop_config = config.get('julia_inference', {})
+        desktop_config = config.get('genesys_da_inference', {})
         controls = []
         for row, (title, low, high, value) in enumerate((
                 ('Contexto (tokens)', 128, 1048576, model_config.get('n_ctx', 4096)),
@@ -1187,21 +1187,21 @@ class Julia:
                 ('Capas GPU solicitadas', 0, 999, model_config.get('n_gpu_layers', 999)))):
             control = Gtk.SpinButton.new_with_range(low, high, 1)
             control.set_value(value)
-            grid.attach(label(title, 'julia-meta'), 0, row, 1, 1)
+            grid.attach(label(title, 'genesys-da-meta'), 0, row, 1, 1)
             grid.attach(control, 1, row, 1, 1)
             controls.append(control)
         explanation = label('Se aplican al reiniciar. En CPU se usan 0 capas GPU. '
-                            'Las variables MODEL_CTX, ATEN_N_BATCH y JULIA_N_GPU_LAYERS '
-                            'del entorno tienen prioridad. Un contexto mayor requiere más memoria.', 'julia-meta')
+                            'Las variables MODEL_CTX, ATEN_N_BATCH y GENESYS_N_GPU_LAYERS '
+                            'del entorno tienen prioridad. Un contexto mayor requiere más memoria.', 'genesys-da-meta')
         explanation.set_line_wrap(True)
         grid.attach(explanation, 0, 3, 2, 1)
         advanced.add(grid)
         box.pack_start(advanced, False, False, 0)
-        box.pack_start(label('Mapas', 'julia-empty-title'), False, False, 0)
+        box.pack_start(label('Mapas', 'genesys-da-empty-title'), False, False, 0)
         map_note = label(
             'Proveedor del mapa incrustado. OpenStreetMap no necesita clave; '
             'Google Maps usa su página de mapas. La elección se guarda y se aplica al siguiente mapa.',
-            'julia-meta')
+            'genesys-da-meta')
         map_note.set_line_wrap(True)
         box.pack_start(map_note, False, False, 0)
         provider = Gtk.ComboBoxText()
@@ -1427,30 +1427,30 @@ class Julia:
         row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         row.set_halign(Gtk.Align.END if role == 'user' else Gtk.Align.START)
         row.set_size_request(-1, -1)
-        title = {'user': 'Tú', 'assistant': 'JULIA', 'tool': 'Herramienta', 'error': 'Aviso'}.get(role, 'JULIA')
+        title = {'user': 'Tú', 'assistant': 'Genesys Desktop Agent', 'tool': 'Herramienta', 'error': 'Aviso'}.get(role, 'Genesys Desktop Agent')
         stamp = message.get('timestamp', '')
         try:
             from datetime import datetime
             stamp = datetime.fromisoformat(stamp).astimezone().strftime('%H:%M')
         except (ValueError, TypeError):
             stamp = ''
-        meta = label(title + (' · ' + stamp if stamp else ''), 'julia-meta', 1 if role == 'user' else 0)
+        meta = label(title + (' · ' + stamp if stamp else ''), 'genesys-da-meta', 1 if role == 'user' else 0)
         row.pack_start(meta, False, False, 0)
         bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        bubble.get_style_context().add_class('julia-message')
-        bubble.get_style_context().add_class('julia-message-' + (role if role in ('user', 'assistant', 'tool', 'error') else 'assistant'))
+        bubble.get_style_context().add_class('genesys-da-message')
+        bubble.get_style_context().add_class('genesys-da-message-' + (role if role in ('user', 'assistant', 'tool', 'error') else 'assistant'))
         for is_code, chunk, language in split_code(message.get('text', '')):
             body = Gtk.Label(label=chunk)
             body.set_selectable(True)
             if is_code:
                 body.set_xalign(0)
-                body.get_style_context().add_class('julia-code')
+                body.get_style_context().add_class('genesys-da-code')
                 scroller = Gtk.ScrolledWindow()
                 scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
                 scroller.add(body)
                 bubble.pack_start(scroller, False, False, 0)
                 save = Gtk.Button(label='⤓ Descargar script')
-                save.get_style_context().add_class('julia-save-script')
+                save.get_style_context().add_class('genesys-da-save-script')
                 save.set_tooltip_text('Guardar este código en un archivo')
                 save.connect('clicked', lambda _button, code=chunk, lang=language:
                              self._save_script(code, lang))
@@ -1769,7 +1769,7 @@ class Julia:
     def _generate_title(self, conversation_id, user_text, assistant_text):
         request_id = uuid.uuid4().hex
         self.title_requests[request_id] = conversation_id
-        prompt = f'Usuario: {user_text[:1000]}\nJULIA: {(assistant_text or "(sin respuesta textual)")[:1500]}'
+        prompt = f'Usuario: {user_text[:1000]}\nGenesys Desktop Agent: {(assistant_text or "(sin respuesta textual)")[:1500]}'
         try:
             self._write_backend({'action': 'title', 'id': request_id, 'text': prompt})
         except (OSError, RuntimeError, ValueError):
@@ -2583,7 +2583,7 @@ class Julia:
         if self.busy or not self.store:
             return
         if not VOSK_MODEL.is_dir() or not VOSK_LIB.is_file():
-            self.set_status('Falta el modelo de voz. Reinstala JULIA o ejecuta preparar-voz.sh.')
+            self.set_status('Falta el modelo de voz. Reinstala Genesys Desktop Agent o ejecuta preparar-voz.sh.')
             return
         try:
             result = subprocess.run(['pactl', 'list', 'short', 'sources'], capture_output=True, text=True, check=True)
@@ -2687,18 +2687,18 @@ if __name__ == '__main__':
         try:
             lock.seek(0)
             pid = int(lock.read().strip())
-            if not process_is_julia(pid):
+            if not process_is_genesys(pid):
                 raise OSError('PID obsoleto')
             os.kill(pid, signal.SIGUSR1)
         except (OSError, ValueError):
-            subprocess.run(['notify-send', '-i', 'audio-input-microphone', 'JULIA',
-                            'JULIA ya está abierta. Pulsa JULIA en la barra superior.'], check=False)
+            subprocess.run(['notify-send', '-i', 'audio-input-microphone', 'Genesys Desktop Agent',
+                            'Genesys Desktop Agent ya está abierta. Pulsa Genesys Desktop Agent en la barra superior.'], check=False)
         sys.exit(0)
     signal.signal(signal.SIGUSR1, signal.SIG_IGN)
     lock.seek(0)
     lock.truncate()
     lock.write(str(os.getpid()))
     lock.flush()
-    app = Julia()
+    app = GenesysDesktopAgent()
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, app.toggle_chat)
     Gtk.main()

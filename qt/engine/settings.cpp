@@ -25,20 +25,20 @@ bool loadEngineSettings(const QProcessEnvironment &env, EngineSettings *settings
     if (!settings || !error) return false;
     *settings = EngineSettings{};
     error->clear();
-    settings->knowledgeDir = env.value("JULIA_CPP_KNOWLEDGE_DIR");
-    settings->indexDir = env.value("JULIA_CPP_INDEX_DIR");
+    settings->knowledgeDir = env.value("GENESYS_CPP_KNOWLEDGE_DIR");
+    settings->indexDir = env.value("GENESYS_CPP_INDEX_DIR");
     if (settings->knowledgeDir.isEmpty()) settings->knowledgeDir = settings->indexDir;
-    const auto overrideModel = env.value("JULIA_CPP_MODEL");
-    auto base = env.value("JULIA_HOME");
-    if (base.isEmpty()) base = QDir::homePath() + "/.local/share/julia";
+    const auto overrideModel = env.value("GENESYS_CPP_MODEL");
+    auto base = env.value("GENESYS_HOME");
+    if (base.isEmpty()) base = QDir::homePath() + "/.local/share/genesys-da";
     const auto configPath = QDir(base).filePath("config.json");
-    const bool preserve = env.value("JULIA_CPP_PRESERVE_CONFIG") == "1" && QFile::exists(configPath);
+    const bool preserve = env.value("GENESYS_CPP_PRESERVE_CONFIG") == "1" && QFile::exists(configPath);
     if (!overrideModel.isEmpty() && !preserve) {
         settings->modelPath = overrideModel;
     } else {
         QFile config(configPath);
         if (!config.open(QIODevice::ReadOnly)) {
-            *error = "No se puede leer config.json; configura JULIA_CPP_MODEL con un GGUF local.";
+            *error = "No se puede leer config.json; configura GENESYS_CPP_MODEL con un GGUF local.";
             return false;
         }
         if (config.size() > 1024 * 1024) { *error = "config.json supera el tamaño permitido."; return false; }
@@ -105,7 +105,7 @@ bool loadEngineSettings(const QProcessEnvironment &env, EngineSettings *settings
             }
             *item.second = number;
         }
-        const auto inference = root.value("julia_inference").toObject();
+        const auto inference = root.value("genesys_da_inference").toObject();
         if (inference.contains("n_batch")) {
             const auto batch = inference.value("n_batch");
             if (!batch.isDouble() || batch.toDouble() != batch.toInt() || batch.toInt() < 1 || batch.toInt() > 2048) {
@@ -115,9 +115,9 @@ bool loadEngineSettings(const QProcessEnvironment &env, EngineSettings *settings
         }
         if (!overrideModel.isEmpty()) settings->modelPath = overrideModel;
     }
-    return overrideInt(env, "JULIA_CPP_CONTEXT", 256, 32768, &settings->context, error)
-        && overrideInt(env, "JULIA_CPP_MAX_TOKENS", 1, 2048, &settings->maxTokens, error)
-        && overrideInt(env, "JULIA_N_GPU_LAYERS", 0, 999, &settings->gpuLayers, error)
+    return overrideInt(env, "GENESYS_CPP_CONTEXT", 256, 32768, &settings->context, error)
+        && overrideInt(env, "GENESYS_CPP_MAX_TOKENS", 1, 2048, &settings->maxTokens, error)
+        && overrideInt(env, "GENESYS_N_GPU_LAYERS", 0, 999, &settings->gpuLayers, error)
         && overrideInt(env, "ATEN_N_BATCH", 1, 2048, &settings->batch, error)
         && overrideInt(env, "ATEN_THREADS", 1, 64, &settings->threads, error);
 }

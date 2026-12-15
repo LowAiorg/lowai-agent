@@ -18,7 +18,7 @@ fn event(value: Value) {
     let _ = io::stdout().flush();
 }
 
-const CODE_PROMPT: &str = "Eres un asistente de programación de JULIA. Escribe código completo, ejecutable y correcto en un bloque con el lenguaje indicado. Incluye todos los imports necesarios. No necesitas acceso físico ni interactuar con hardware para escribir código. Si el usuario pide un programa interactivo o dice «que pregunte»/«por consola», usa input() para pedir los datos y muestra un ejemplo de entrada y salida. Para calcular edades usa esta fórmula: edad = hoy.year - nacimiento.year - ((hoy.month, hoy.day) < (nacimiento.month, nacimiento.day)). Si pide ejecutarlo, indícale que active el modo agente (🛠) o que lo pida en el sandbox. Responde en español, con una explicación breve.";
+const CODE_PROMPT: &str = "Eres un asistente de programación de Genesys Desktop Agent. Escribe código completo, ejecutable y correcto en un bloque con el lenguaje indicado. Incluye todos los imports necesarios. No necesitas acceso físico ni interactuar con hardware para escribir código. Si el usuario pide un programa interactivo o dice «que pregunte»/«por consola», usa input() para pedir los datos y muestra un ejemplo de entrada y salida. Para calcular edades usa esta fórmula: edad = hoy.year - nacimiento.year - ((hoy.month, hoy.day) < (nacimiento.month, nacimiento.day)). Si pide ejecutarlo, indícale que active el modo agente (🛠) o que lo pida en el sandbox. Responde en español, con una explicación breve.";
 
 const TITLE_PROMPT: &str = "Resume la conversación en un título de 2 a 5 palabras. No uses preguntas, cifras, comillas, markdown ni explicaciones. Ejemplo: pregunta por la temperatura del PC -> Temperatura del ordenador. Ejemplo: función Python para calcular la edad -> Función Python para edad. Responde solo con el título.";
 
@@ -400,10 +400,11 @@ fn migrate_catalog_template(config: &mut Config) {
 
 fn run() -> Result<()> {
     shutdown::install_handlers();
-    let base = std::env::var_os("JULIA_HOME")
+    let base = std::env::var_os("GENESYS_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share/julia")
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+                .join(".local/share/genesys-da")
         });
     std::fs::create_dir_all(&base)?;
     let config_path = base.join("config.json");
@@ -425,11 +426,11 @@ fn run() -> Result<()> {
         c.model.n_ctx = 4096;
         c.generation.max_tokens = 256;
         c.generation.temp = 0.6;
-        c.developer_prompt = Some("Eres JULIA, una asistente local. Responde en español, de forma clara y concisa. Si no sabes algo, dilo.".into());
+        c.developer_prompt = Some("Eres Genesys Desktop Agent, una asistente local. Responde en español, de forma clara y concisa. Si no sabes algo, dilo.".into());
         c.save_to_path(&config_path)?;
         Config::load_or_create_with_path(&config_path)?
     };
-    if let Ok(value) = std::env::var("JULIA_N_GPU_LAYERS")
+    if let Ok(value) = std::env::var("GENESYS_N_GPU_LAYERS")
         && let Ok(layers) = value.parse::<u32>()
     {
         config.model.n_gpu_layers = layers;
@@ -756,7 +757,7 @@ mod tests {
 
     #[test]
     fn project_skips_hidden_build_trees_and_symlinks() {
-        let root = std::env::temp_dir().join(format!("julia-project-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("genesys-da-project-{}", std::process::id()));
         std::fs::create_dir_all(root.join("src")).unwrap();
         std::fs::create_dir_all(root.join("target")).unwrap();
         std::fs::create_dir_all(root.join(".git")).unwrap();

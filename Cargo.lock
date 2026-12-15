@@ -1263,7 +1263,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "julia-backend"
+name = "genesys-da-backend"
 version = "0.1.8"
 dependencies = [
  "anyhow",

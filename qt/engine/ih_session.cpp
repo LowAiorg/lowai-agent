@@ -41,7 +41,7 @@
 #include "tokenizer.hpp"
 #include "weights.hpp"
 
-namespace julia_ih {
+namespace genesys_da_ih {
 namespace {
 
 constexpr uint64_t kSeed = 0x9e3779b97f4a7c15ULL;
@@ -753,7 +753,7 @@ struct Session::Impl {
     void ensureEmbeddingCache() {
         if (embeddingCache || embeddingCacheDisabled) return;
         ensureEmbeddingModel();
-        const char * home = std::getenv("JULIA_HOME");
+        const char * home = std::getenv("GENESYS_HOME");
         if (home == nullptr || *home == '\0') {
             embeddingCacheDisabled = true;
             return;
@@ -1025,19 +1025,19 @@ struct Session::Impl {
             if (backend == "opencl_gen9") {
                 const auto selected = ih::select_opencl_device(deviceFilter);
                 device = selected.name;
-                // Julia's default mirrors the promotion benchmark: profiling
+                // Genesys Desktop Agent's default mirrors the promotion benchmark: profiling
                 // events and per-launch waits are disabled, and decode uses the
                 // subgroup GEMV when the device advertises it. Both can be
                 // overridden for diagnostics.
-                gpuProfiling = envFlag("JULIA_OPENCL_PROFILING", false);
-                decodeVariant = envString("JULIA_OPENCL_DECODE_VARIANT", "sg");
+                gpuProfiling = envFlag("GENESYS_OPENCL_PROFILING", false);
+                decodeVariant = envString("GENESYS_OPENCL_DECODE_VARIANT", "sg");
                 if (decodeVariant != "sg" && decodeVariant != "vec" &&
                     decodeVariant != "scalar")
                     decodeVariant = "sg";
                 const bool vec = decodeVariant != "scalar";
                 const bool sg = decodeVariant == "sg";
-                const bool fuseKv = envFlag("JULIA_OPENCL_FUSE_KV", false);
-                kvType = envString("JULIA_OPENCL_KV_TYPE", "f32");
+                const bool fuseKv = envFlag("GENESYS_OPENCL_FUSE_KV", false);
+                kvType = envString("GENESYS_OPENCL_KV_TYPE", "f32");
                 if (kvType != "f16" && kvType != "f32" && kvType != "q8_0" &&
                     kvType != "q4_0")
                     kvType = "f32";
@@ -1045,8 +1045,8 @@ struct Session::Impl {
                                 : kvType == "q8_0" ? ih::KvType::q8_0
                                 : kvType == "q4_0" ? ih::KvType::q4_0
                                                    : ih::KvType::f32;
-                moeIntel = envFlag("JULIA_OPENCL_MOE_INTEL", false);
-                const auto reuse = envString("JULIA_OPENCL_MOE_REUSE", "4");
+                moeIntel = envFlag("GENESYS_OPENCL_MOE_INTEL", false);
+                const auto reuse = envString("GENESYS_OPENCL_MOE_REUSE", "4");
                 moeReuse = reuse == "8" ? 8 : (reuse == "1" ? 1 : 4);
                 gpu = std::make_unique<ih::OpenCLModel>(
                     *model, spec, context, deviceFilter, gpuProfiling, true, true,
@@ -1620,4 +1620,4 @@ const std::string &Session::kvType() const { return impl_->kvType; }
 bool Session::moeIntel() const { return impl_->moeIntel; }
 int Session::moeReuse() const { return impl_->moeReuse; }
 
-}  // namespace julia_ih
+}  // namespace genesys_da_ih

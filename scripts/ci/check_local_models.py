@@ -53,7 +53,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--dest-dir", type=Path,
-        default=Path.home() / ".local/share/julia/models",
+        default=Path.home() / ".local/share/genesys-da/models",
     )
     parser.add_argument("--output", type=Path,
                         help="escribe el informe JSON en esta ruta")

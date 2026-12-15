@@ -1,4 +1,4 @@
-"""Run with JULIA_TEST_BACKEND and JULIA_TEST_MODEL to exercise real inference."""
+"""Run with GENESYS_TEST_BACKEND and GENESYS_TEST_MODEL to exercise real inference."""
 import http.server
 import json
 import os
@@ -10,8 +10,8 @@ import threading
 import time
 import unittest
 
-BACKEND = os.environ.get('JULIA_TEST_BACKEND')
-MODEL = os.environ.get('JULIA_TEST_MODEL')
+BACKEND = os.environ.get('GENESYS_TEST_BACKEND')
+MODEL = os.environ.get('GENESYS_TEST_MODEL')
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -28,7 +28,7 @@ class ResourceHandler(http.server.BaseHTTPRequestHandler):
         pass
 
 
-@unittest.skipUnless(BACKEND and MODEL, 'Set JULIA_TEST_BACKEND and JULIA_TEST_MODEL')
+@unittest.skipUnless(BACKEND and MODEL, 'Set GENESYS_TEST_BACKEND and GENESYS_TEST_MODEL')
 class RealBackendTests(unittest.TestCase):
     def test_learn_before_answer_and_index_project(self):
         server = http.server.HTTPServer(('127.0.0.1', 0), ResourceHandler)
@@ -54,7 +54,7 @@ class RealBackendTests(unittest.TestCase):
             url = f'http://127.0.0.1:{server.server_port}/guide'
             catalog = [{'key': name, 'name': name.title(), 'resources': [{'title': 'Guía', 'url': url}]} for name in ('c', 'python')]
             (memory / 'languages_catalog.json').write_text(json.dumps(catalog))
-            env = dict(os.environ, JULIA_HOME=str(base), ATEN_THREADS='4')
+            env = dict(os.environ, GENESYS_HOME=str(base), ATEN_THREADS='4')
             proc = subprocess.Popen([BACKEND], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1, env=env)
             def cleanup_process():
                 if proc.poll() is None:

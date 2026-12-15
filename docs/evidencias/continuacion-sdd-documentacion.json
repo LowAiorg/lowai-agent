@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-12-08T09:53:40.770125+00:00",
-  "platform": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+  "created_at": "2026-12-15T02:11:18.737405+00:00",
+  "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
   "status": "passed",
   "checks": [
     {
@@ -31,7 +31,7 @@
     {
       "name": "evidence_hashes",
       "passed": true,
-      "output": "  ok    7 logs íntegros, 22 modelos validados, 22 licencias contrastadas y 22 documentadas, 22 archivos locales verificados, 3 casos de almacenamiento, 19 evidencias T3, 60 archivos de evidencia y 36 fuentes con hash; 10 casos de integración y 9 fallos inyectados rechazados; smoke de Gemma 3 coherente\n"
+      "output": "  ok    7 logs íntegros, 23 modelos validados, 23 licencias contrastadas y 23 documentadas, 23 archivos locales verificados, 3 casos de almacenamiento, 19 evidencias T3, 106 archivos de evidencia y 36 fuentes con hash; 11 casos de integración y 10 fallos inyectados rechazados; smoke de Gemma 3 coherente\n"
     },
     {
       "name": "packaging_syntax_and_diff",
@@ -39,30 +39,23 @@
       "output": "  ok    Sintaxis bash y diff sin errores\n"
     }
   ],
-  "scope": "Archivos requeridos, enlaces locales, configuración de ejemplo, secretos en archivos versionados, parseo YAML y pasos JULIA, integridad de evidencias SDD, smoke coherente con el catálogo y sintaxis de empaquetado. No es una ejecución remota de CI ni una auditoría de secretos.",
+  "scope": "Archivos requeridos, enlaces locales, configuración de ejemplo, secretos en archivos versionados, parseo YAML y pasos Genesys Desktop Agent, integridad de evidencias SDD, smoke coherente con el catálogo y sintaxis de empaquetado. No es una ejecución remota de CI ni una auditoría de secretos.",
   "source_sha256": {
-    "README.md": "87d07594333790f797cdc947b4a8c4e305701f5a3a529ddc6d520ba080983d57",
-    "docs/README.md": "cd9a96948aca286d53dc2e10b804d50d31bb5a7d6a75b8f88b1dc6e64814a64d",
-    "docs/GUIA-USUARIO.md": "6be422aa8a78643b82f519b0da957fd145f8987f8fb5d9d3abd2546f514ce8e0",
-    "docs/ARQUITECTURA.md": "e30e9c6bcbb0536e3fb066d2463db0c2d41d886538ac55f72dc38fb9fda6fe0a",
-    "docs/DESARROLLO.md": "e504d026248f808d459bdb36deac33b3434a0982a9a6d0dfaf86a19d2dd3483a",
-    "docs/CONTEXTO-MODELO.md": "7df8a9bd7d62329bac7dcc63274fe84cd69f7162af7e2ecf4f69fb74af9d883c",
-    "docs/SDD-COMPATIBILIDAD-Y-BENCHMARK.md": "e9a0dfb621af5951ba04f15107a509ddae88b7ea519be2a4f1db779a715da1cc",
-    "docs/PLAN-PRUEBAS-Y-TRAZABILIDAD.md": "25d3c0beab21ded8d359ce8a66a51b4a109964f9434cefd81feaf167ff3be647",
-    "docs/LICENCIAS-MODELOS.md": "1652ff5b58caf2e1140523bdc0e673503be5be43e151e9ba96834644c704f7e6",
-    "scripts/ci/check_docs.py": "9361f6b7b0cb9471b0020d930a35a38bc8b09b1b87551d1fa57153c0d09b5d46",
-    "scripts/ci/check_sdd.py": "d992045222dfdce403395a4c142988058babd48606f4fd1c9441c77083d44120",
-    "scripts/ci/check_deb_sdd.py": "501e0aadd51b88b0d633a641febe44a28c74bdf63d66785773d791969fcdeaf4",
-    "scripts/ci/check_catalog_hf.py": "57a6be8437ea79e1f0428a2425ef939f8df7f3a0802572865067230e892347b9",
-    "scripts/ci/check_local_models.py": "6acaf89aef4c6e23812fce735d8ba0c9bb5d3bd37bf2d65fe573224cedf1e823",
-    "scripts/ci/storage_failures.py": "db332e4c93f1a414b34769b858b64bb18573f9fae5c25bf5315662441aa615fd",
-    "scripts/ci/download_catalog_model.py": "28e11181c1099f354cc8497c20eab550b0f9a2aff46d2e94ef733b0aa3bfda5f",
-    "scripts/ci/run_model_smoke.py": "cc100e5a63de18453805fa99c8a0e28013d943aa61391cb1a686b47890418808",
-    "scripts/ci/record_julia_evidence.py": "9986e89409c0a78fdbe4ec354f146fa72dbd3365bd569099b3d7ced8b3246846",
+    "docs/SDD-MAESTRO.md": "4cadc72d761e95cd134bf7129fe58ca2ae6b7025c1a980d3ebd5b268f2d64bac",
+    "docs/REGISTRO-HISTORICO.md": "84537b328449c05ccea8e9152dbd700a7be08d65cb7e3f33f24b6961e93c1e63",
+    "scripts/ci/check_docs.py": "946f0c65a8eb74a849e2140a7ab05ec4a7af7ae2e810749d60808810c5b598b4",
+    "scripts/ci/check_sdd.py": "2e3402ba350da08750c39dbb0cf7755b3a5caaade122f47c5e18d0fc5ba75121",
+    "scripts/ci/check_deb_sdd.py": "08a792c42351e3ea798845952b762de81a53f148c0c135ced0807cb080a405ee",
+    "scripts/ci/check_catalog_hf.py": "06e16e58a67484b5e1ccf4749a04f74381481f1e4ca25e94fee451c598eb95a4",
+    "scripts/ci/check_local_models.py": "9ef9af8f43e1fb67275d75740263c63f5bd5380d7f94def5b9e6a6a40364f3f8",
+    "scripts/ci/storage_failures.py": "7ca230fcaf2d995f6161b0f472fd90916ae43e95a959009a883c32cda1b75245",
+    "scripts/ci/download_catalog_model.py": "a3b116d0e6561ad28277694dd4de1c1d8d3b17c6766bb785d170cdd9ecd40ced",
+    "scripts/ci/run_model_smoke.py": "3e0d1ccc5cda0de3ed5be374ac3c9a003f980a54743ab5a68a2154fa2be67ece",
+    "scripts/ci/record_genesys_evidence.py": "adee58648afba3d33494480dfab537c9e7b0bdebd310f5ef5627618c88edbf9e",
     "scripts/ci/check-docs.sh": "b54efb1c89455181e58619dbcdb710e40139583b9ac096aa47f06b306c5633c6",
-    "scripts/ci/verify.sh": "d5cd7e76b9bbb6a3ad2d0b6a60dc65a73aa9746ba2f457bea315e71aeec96533",
-    "scripts/export-context.sh": "915bcf9cb539bdbdd59d6e46e0ed1c8e33c6673e5688db03e51117016f8fb62e",
-    "crear-deb.sh": "826a20fc3b32369c309f17d801c5b3261c572c486a06d364bb1065e0abf1a76a",
-    "descargar-modelo.sh": "7e9bfbd96999f4c0cebd8abe64548db42f62c65c9885e40ae6d48e1c5049ff37"
+    "scripts/ci/verify.sh": "cc335412c12b0cc57134853ede6f09d0ac9198eafb220c485b293896266714bf",
+    "scripts/export-context.sh": "2d550863d6620a77d9fca23559439f65e866358ee454da9a2d160913b4421df8",
+    "crear-deb.sh": "12e7b66a48ae6a38b6cf0f6b70828824e885f9b02b5c916a6743d3e7cf873878",
+    "descargar-modelo.sh": "c59c6c954af9181b971467adc7a6cad5861b7e21231f2cae02d485192f3ff8c0"
   }
 }

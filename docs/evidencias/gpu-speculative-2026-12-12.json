@@ -28,7 +28,7 @@
   }
  },
  "engine": {
-  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "path": ".build/qt-sdd/engine/genesys-da-inference-engine",
   "sha256": "bb26375022f44f397892694fd8ff7af05ea419941d651aff878404fb803a148e"
  },
  "source_sha256": {
@@ -42,7 +42,7 @@
   "max_tokens": 32,
   "temperature": 0.0,
   "backend": "opencl_gen9",
-  "env": "JULIA_SPECULATIVE_MODEL=230M; JULIA_SPECULATIVE_TOKENS=K",
+  "env": "GENESYS_SPECULATIVE_MODEL=230M; GENESYS_SPECULATIVE_TOKENS=K",
   "verification": "el objetivo verifica un bloque de K tokens y restaura su instantánea si hay rechazo",
   "prompt": "Explica en dos frases por qué el cielo es azul."
  },
@@ -84,7 +84,7 @@
  "correctness": {
   "same_text": true,
   "prompts": 2,
-  "test_command": "JULIA_TEST_MODEL=1.2B JULIA_TEST_DRAFT_MODEL=230M python3 qt/tests/speculative.py ..."
+  "test_command": "GENESYS_TEST_MODEL=1.2B GENESYS_TEST_DRAFT_MODEL=230M python3 qt/tests/speculative.py ..."
  },
  "suite": {
   "ctest": "26/26",
@@ -110,7 +110,7 @@
    "speculative_seconds": 6.886,
    "proposed": 56,
    "accepted": 18,
-   "text": "Claro, Julia. Aquí tienes tres consejos rápidos:  \n1. Organiza tu tiempo bien.  \n2. Toma notas claras"
+   "text": "Claro, Genesys Desktop Agent. Aquí tienes tres consejos rápidos:  \n1. Organiza tu tiempo bien.  \n2. Toma notas claras"
   }
  ]
 }

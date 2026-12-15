@@ -48,7 +48,7 @@ IH_OPENCL_HALF_STORAGE=1 ihengine run --model /ruta/modelo.gguf \
 Para reconstruir el paquete: `tools/build_deb.sh` (Docker Ubuntu 20.04). El
 análisis completo y la matriz de dependencias están en
 [`docs/ANALISIS_Y_EMPAQUETADO_20261203.md`](docs/ANALISIS_Y_EMPAQUETADO_20261203.md).
-El [diseño de inferencia de Julia](../../../docs/SDD-MAESTRO.md) describe la
+El [diseño de inferencia de Genesys Desktop Agent](../../../docs/SDD-MAESTRO.md) describe la
 integración en Qt y las mediciones de latencia por turno.
 
 > **Nota sobre `workspace/`:** los enlaces a `../workspace/...` de este README

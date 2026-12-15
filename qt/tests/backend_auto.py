@@ -15,10 +15,10 @@ import tempfile
 
 
 def probe(engine, model, backend, timeout=120):
-    with tempfile.TemporaryDirectory(prefix="julia-auto-") as home:
-        env = dict(os.environ, JULIA_HOME=home, JULIA_CPP_MODEL=model,
-                   JULIA_CPP_CONTEXT="256", JULIA_CPP_MAX_TOKENS="2",
-                   JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
+    with tempfile.TemporaryDirectory(prefix="genesys-da-auto-") as home:
+        env = dict(os.environ, GENESYS_HOME=home, GENESYS_CPP_MODEL=model,
+                   GENESYS_CPP_CONTEXT="256", GENESYS_CPP_MAX_TOKENS="2",
+                   GENESYS_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
         process = subprocess.Popen(
             [engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, bufsize=1)
@@ -43,11 +43,11 @@ def probe(engine, model, backend, timeout=120):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine")
-    parser.add_argument("--lfm", default=os.environ.get("JULIA_TEST_MODEL"))
-    parser.add_argument("--dense", default=os.environ.get("JULIA_TEST_DENSE_MODEL"))
+    parser.add_argument("--lfm", default=os.environ.get("GENESYS_TEST_MODEL"))
+    parser.add_argument("--dense", default=os.environ.get("GENESYS_TEST_DENSE_MODEL"))
     args = parser.parse_args()
     if not args.lfm or not args.dense:
-        print("auto backend: se omite, configura JULIA_TEST_MODEL y JULIA_TEST_DENSE_MODEL")
+        print("auto backend: se omite, configura GENESYS_TEST_MODEL y GENESYS_TEST_DENSE_MODEL")
         sys.exit(0)
     engine = str(Path(args.engine).resolve())
 

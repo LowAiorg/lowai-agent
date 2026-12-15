@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static documentation checks for JULIA.
+"""Static documentation checks for Genesys Desktop Agent.
 
 - required files exist
 - local Markdown links resolve
@@ -34,7 +34,7 @@ REQUIRED = [
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
-    "julia.py",
+    "genesys_da.py",
     "system_tools.py",
     "agent_loop.py",
     "conversation_store.py",
@@ -49,7 +49,7 @@ REQUIRED = [
     "qt/tests/inference_engine_smoke.py",
     "scripts/ci/check_sdd.py",
     "scripts/ci/check_deb_sdd.py",
-    "scripts/ci/record_julia_evidence.py",
+    "scripts/ci/record_genesys_evidence.py",
     "scripts/ci/verify.sh",
     "scripts/ci/check-docs.sh",
     "scripts/ci/check-qt-deb.sh",
@@ -70,11 +70,11 @@ WORKFLOWS = {
     ".github/workflows/verify.yml": ["scripts/ci/verify.sh"],
     ".gitea/workflows/verify.yml": ["scripts/ci/verify.sh"],
     ".github/workflows/package.yml": [
-        "JULIA_ENABLE_DEB=ON", "cpack", "check-qt-deb.sh", "upload-artifact",
+        "GENESYS_ENABLE_DEB=ON", "cpack", "check-qt-deb.sh", "upload-artifact",
         "softprops/action-gh-release",
     ],
     ".gitea/workflows/package.yml": [
-        "JULIA_ENABLE_DEB=ON", "cpack", "check-qt-deb.sh", "upload-artifact",
+        "GENESYS_ENABLE_DEB=ON", "cpack", "check-qt-deb.sh", "upload-artifact",
     ],
 }
 

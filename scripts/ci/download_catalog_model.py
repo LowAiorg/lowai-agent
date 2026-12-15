@@ -64,7 +64,7 @@ def main():
     parser.add_argument("ids", nargs="+", help="identificadores del catálogo")
     parser.add_argument(
         "--dest-dir", type=Path,
-        default=Path.home() / ".local/share/julia/models",
+        default=Path.home() / ".local/share/genesys-da/models",
     )
     args = parser.parse_args()
     catalog = {entry["id"]: entry for entry in json.loads(CATALOG.read_text())}

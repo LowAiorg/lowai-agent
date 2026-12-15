@@ -18,7 +18,7 @@
   "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
  },
  "engine": {
-  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "path": ".build/qt-sdd/engine/genesys-da-inference-engine",
   "sha256": "f22350d456a066a3ef914dd2ba972c0cc58f8c978ce315368872d02b65668b21"
  },
  "source_sha256": {
@@ -47,7 +47,7 @@
   "index": "hechos por conversación con valor y updated",
   "forget": "tombstone por campo; filtra índice e historial anterior"
  },
- "command": "taskset -c 4-7 python3 qt/tests/memory_recall.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu|opencl_gen9",
+ "command": "taskset -c 4-7 python3 qt/tests/memory_recall.py .build/qt-sdd/engine/genesys-da-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --backend cpu|opencl_gen9",
  "scenarios": [
   {
    "name": "indice_persistido",

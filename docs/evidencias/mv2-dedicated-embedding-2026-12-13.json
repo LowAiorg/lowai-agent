@@ -1,15 +1,15 @@
 {
   "kind": "mv2_dedicated_embedding_model",
   "created_at": "2026-12-13",
-  "engine": ".build/qt-sdd/engine/julia-inference-engine",
+  "engine": ".build/qt-sdd/engine/genesys-da-inference-engine",
   "chat_model": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
   "embedding_model": "LFM2.5-230M-Q4_K_M.gguf",
   "configuration": {
-    "env": "JULIA_EMBEDDING_MODEL=/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
+    "env": "GENESYS_EMBEDDING_MODEL=/tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf",
     "embedding_backend": "cpu",
     "embedding_context": 512
   },
-  "command": "JULIA_EMBEDDING_MODEL=LFM2.5-230M python3 qt/tests/mv2_rank.py .build/qt-sdd/engine/julia-inference-engine qwen2.5-0.5b.gguf --backend cpu",
+  "command": "GENESYS_EMBEDDING_MODEL=LFM2.5-230M python3 qt/tests/mv2_rank.py .build/qt-sdd/engine/genesys-da-inference-engine qwen2.5-0.5b.gguf --backend cpu",
   "ready": {
     "embedding_model_reported": true,
     "chat_backend": "cpu"
@@ -27,7 +27,7 @@
     "chat_cache_preserved": true
   },
   "notes": [
-    "The dedicated model is optional; without JULIA_EMBEDDING_MODEL the chat model is used.",
+    "The dedicated model is optional; without GENESYS_EMBEDDING_MODEL the chat model is used.",
     "The embedding model runs on the CPU reference path and is reset per text, so it never touches the chat KV cache.",
     "A failed dedicated model falls back to the chat model and uses the chat model identity for the cache."
   ]

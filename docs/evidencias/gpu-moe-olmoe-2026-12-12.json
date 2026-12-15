@@ -18,7 +18,7 @@
   "active_experts": 8
  },
  "engine": {
-  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "path": ".build/qt-sdd/engine/genesys-da-inference-engine",
   "sha256": "f326a61edb46ab2fe0672622519a49a0ccfd5032b028529d0996d5adcb97cd11"
  },
  "source_sha256": {
@@ -32,7 +32,7 @@
   "backend": "opencl_gen9",
   "prompt": "Hola. Responde en una frase: ¿qué es el mar?",
   "runs_per_case": 2,
-  "grouped_control": "JULIA_OPENCL_MOE_GROUPED=0"
+  "grouped_control": "GENESYS_OPENCL_MOE_GROUPED=0"
  },
  "results": {
   "grouped": [

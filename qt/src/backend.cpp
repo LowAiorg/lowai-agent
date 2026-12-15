@@ -59,13 +59,13 @@ void Backend::start(const QString &program) {
     readyStatus_.clear();
     startupError_.clear();
     auto environment = QProcessEnvironment::systemEnvironment();
-    if (!indexDirectory_.isEmpty() && !environment.contains("JULIA_CPP_INDEX_DIR"))
-        environment.insert("JULIA_CPP_INDEX_DIR", indexDirectory_);
-    if (!modelOverride_.isEmpty()) environment.insert("JULIA_CPP_MODEL", modelOverride_);
-    if (!preferredBackend_.isEmpty()) environment.insert("JULIA_INFERENCE_BACKEND", preferredBackend_);
+    if (!indexDirectory_.isEmpty() && !environment.contains("GENESYS_CPP_INDEX_DIR"))
+        environment.insert("GENESYS_CPP_INDEX_DIR", indexDirectory_);
+    if (!modelOverride_.isEmpty()) environment.insert("GENESYS_CPP_MODEL", modelOverride_);
+    if (!preferredBackend_.isEmpty()) environment.insert("GENESYS_INFERENCE_BACKEND", preferredBackend_);
     if (preserveConfig_) {
-        environment.insert("JULIA_CPP_PRESERVE_CONFIG", "1");
-        environment.insert("JULIA_N_GPU_LAYERS", QString::number(gpuLayers_));
+        environment.insert("GENESYS_CPP_PRESERVE_CONFIG", "1");
+        environment.insert("GENESYS_N_GPU_LAYERS", QString::number(gpuLayers_));
     }
     process_.setProcessEnvironment(environment);
     emit stateChanged();
@@ -117,7 +117,7 @@ bool Backend::switchModel(const QString &modelPath) {
     }
     if (!supportsModelSelection() || process_.state() != QProcess::Running) return false;
     preserveConfig_ = preserveConfig_ ||
-        (modelOverride_.isEmpty() && qEnvironmentVariableIsEmpty("JULIA_CPP_MODEL"));
+        (modelOverride_.isEmpty() && qEnvironmentVariableIsEmpty("GENESYS_CPP_MODEL"));
     modelOverride_ = modelPath;
     restartRunning(tr("Cambiando de modelo…"));
     return true;
@@ -291,7 +291,7 @@ void Backend::handleLine(const QByteArray &line) {
         ready_ = true;
         readyStatus_ = text.isEmpty() ? tr("Lista") : text;
         starting_ = false;
-        cppEngine_ = event.value("engine").toString() == "julia-cpp";
+        cppEngine_ = event.value("engine").toString() == "genesys-da-cpp";
         speculative_ = event.value("speculative").toBool();
         if (cppEngine_) gpuLayers_ = event.value("gpu_layers_requested").toInt();
         if (!pending_.isEmpty()) {

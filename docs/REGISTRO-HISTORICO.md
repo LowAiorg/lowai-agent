@@ -30,7 +30,7 @@ Estos requisitos conservan los criterios anteriores de trazabilidad. El estado d
 | RF-08 | Benchmark | Aislar datos, fijar parámetros, registrar identidad de binario/modelo, hardware, repeticiones, respuestas y fallos. Implementado en script; aislamiento de carga externa y medición de memoria pico pendientes. |
 | RF-09 | Muestreo y métricas | A temperatura cero, usar greedy; contar tokens emitidos y definir cada tasa. Implementado; falta medir por separado prefill, primer token y decodificación. |
 | RF-10 | Compatibilidad completa | Probar las 22 combinaciones exactas, por revisión/hash y backend en una máquina con recursos suficientes; conservar resultado y logs. **Pendiente.** |
-| RF-11 | No pérdida de datos | Las pruebas de modelo/benchmark no modifican configuración ni conversaciones de producción. El script usa `JULIA_HOME` temporal y rutas GGUF de solo lectura. |
+| RF-11 | No pérdida de datos | Las pruebas de modelo/benchmark no modifican configuración ni conversaciones de producción. El script usa `GENESYS_HOME` temporal y rutas GGUF de solo lectura. |
 
 El inventario de licencias por modelo está en
 [el inventario](#inventario-histórico-de-licencias-de-los-pesos). Es el metadato declarado en Hugging
@@ -115,7 +115,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 | `qwen2.5-coder-7b` | Qwen2.5-Coder-7B-Instruct | Apache-2.0 | [Abrir](https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF) | Pendiente de confirmar uso/redistribución |
 | `qwen3-8b` | Qwen3-8B-Instruct | Apache-2.0 | [Abrir](https://huggingface.co/Qwen/Qwen3-8B-GGUF) | Pendiente de confirmar uso/redistribución |
 | `lfm2.5-8b-a1b` | LFM2.5-8B-A1B | other (revisar) | [Abrir](https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF) | Pendiente; revisar LFM Open License 1.0 |
-| `lfm2.5-230m` | LFM2.5-230M | other (revisar) | [Ficha del modelo](https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF) | Pesos separados de Julia |
+| `lfm2.5-230m` | LFM2.5-230M | other (revisar) | [Ficha del modelo](https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF) | Pesos separados de Genesys Desktop Agent |
 | `mistral-7b` | Mistral-7B-Instruct-v0.3 | No declarada | [Abrir](https://huggingface.co/MaziyarPanahi/Mistral-7B-Instruct-v0.3-GGUF) | Pendiente; revisar términos |
 | `codellama-7b` | CodeLlama-7B-Instruct | Llama 2 | [Abrir](https://huggingface.co/TheBloke/CodeLlama-7B-Instruct-GGUF) | Pendiente de confirmar uso/redistribución |
 | `phi4-14b` | Phi-4-14B | MIT | [Abrir](https://huggingface.co/bartowski/phi-4-GGUF) | Pendiente de confirmar uso/redistribución |
@@ -140,8 +140,8 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 - [backend-auto-2026-12-13.json](evidencias/backend-auto-2026-12-13.json)
 - [continuacion-gemma3-cpu-turbo3.json](evidencias/continuacion-gemma3-cpu-turbo3.json)
 - [diff-check.log](evidencias/continuacion-sdd/diff-check.log)
-- [julia-fmt.log](evidencias/continuacion-sdd/julia-fmt.log)
-- [julia-tests.log](evidencias/continuacion-sdd/julia-tests.log)
+- [genesys-fmt.log](evidencias/continuacion-sdd/genesys-fmt.log)
+- [genesys-tests.log](evidencias/continuacion-sdd/genesys-tests.log)
 - [motor-clippy.log](evidencias/continuacion-sdd/motor-clippy.log)
 - [motor-fmt.log](evidencias/continuacion-sdd/motor-fmt.log)
 - [motor-tests.log](evidencias/continuacion-sdd/motor-tests.log)

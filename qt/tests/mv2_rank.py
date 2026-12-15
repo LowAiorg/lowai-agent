@@ -31,12 +31,12 @@ class Engine:
     def __init__(self, engine, model, backend, home=None):
         self._temp = None
         if home is None:
-            self._temp = tempfile.TemporaryDirectory(prefix="julia-rank-")
+            self._temp = tempfile.TemporaryDirectory(prefix="genesys-da-rank-")
             home = self._temp.name
         self.home = home
-        env = dict(os.environ, JULIA_HOME=self.home, JULIA_CPP_MODEL=model,
-                   JULIA_CPP_CONTEXT="512", JULIA_CPP_MAX_TOKENS="16",
-                   JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
+        env = dict(os.environ, GENESYS_HOME=self.home, GENESYS_CPP_MODEL=model,
+                   GENESYS_CPP_CONTEXT="512", GENESYS_CPP_MAX_TOKENS="16",
+                   GENESYS_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
         self.process = subprocess.Popen(
             [engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             text=True, bufsize=1)
@@ -88,7 +88,7 @@ def turn(question, answer):
 
 
 def verify(engine, model, backend):
-    home = tempfile.mkdtemp(prefix="julia-rank-cache-")
+    home = tempfile.mkdtemp(prefix="genesys-da-rank-cache-")
     warm = Engine(engine, model, backend, home)
     try:
         ranked = warm.rank("¿Cómo se llama mi mascota que maúlla?", DOCUMENTS,
@@ -129,7 +129,7 @@ def verify(engine, model, backend):
         if repeated.get("cache_hits", 0) != len(DOCUMENTS) + 1:
             raise RuntimeError(
                 f"El índice persistente solo reutilizó {repeated.get('cache_hits', 0)} vectores")
-        if os.environ.get("JULIA_EMBEDDING_MODEL") and not warm.ready.get("embedding_model"):
+        if os.environ.get("GENESYS_EMBEDDING_MODEL") and not warm.ready.get("embedding_model"):
             raise RuntimeError("El modelo de embeddings dedicado no se cargó")
         if repeated.get("rank_seconds", 0.0) >= first_rank_seconds:
             raise RuntimeError(
@@ -165,9 +165,9 @@ if __name__ == "__main__":
     parser.add_argument("model", nargs="?")
     parser.add_argument("--backend", choices=("cpu", "opencl_gen9"), default="cpu")
     args = parser.parse_args()
-    model = args.model or os.environ.get("JULIA_TEST_MODEL")
+    model = args.model or os.environ.get("GENESYS_TEST_MODEL")
     if not model:
-        print("ranking MV2: se omite, configura JULIA_TEST_MODEL o pasa un GGUF")
+        print("ranking MV2: se omite, configura GENESYS_TEST_MODEL o pasa un GGUF")
         sys.exit(0)
     try:
         verify(str(Path(args.engine).resolve()), str(Path(model).resolve()),

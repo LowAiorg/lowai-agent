@@ -25,9 +25,9 @@ import time
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_BACKEND = Path("/usr/lib/julia/julia-backend-avx2")
+DEFAULT_BACKEND = Path("/usr/lib/genesys-da/genesys-da-backend-avx2")
 if not DEFAULT_BACKEND.is_file():
-    DEFAULT_BACKEND = ROOT / "target/debug/julia-backend"
+    DEFAULT_BACKEND = ROOT / "target/debug/genesys-da-backend"
 CONFIG_EXAMPLE = ROOT / "memvid-agent-core/config.example.json"
 
 
@@ -83,9 +83,9 @@ def write_config(home, model_path, url, checksum):
 def backend_env(home):
     env = os.environ.copy()
     for name in ("MODEL_PATH", "MODEL_NAME", "MODEL_CTX", "MODEL_URL",
-                 "JULIA_N_GPU_LAYERS", "ATEN_N_BATCH"):
+                 "GENESYS_N_GPU_LAYERS", "ATEN_N_BATCH"):
         env.pop(name, None)
-    env.update(JULIA_HOME=str(home), ATEN_THREADS="1")
+    env.update(GENESYS_HOME=str(home), ATEN_THREADS="1")
     return env
 
 

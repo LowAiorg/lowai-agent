@@ -1,2 +1,2 @@
 #pragma once
-static constexpr const char julia_catalog_json[] = R"JULIACATALOG(@JULIA_CATALOG_JSON@)JULIACATALOG";
+static constexpr const char genesys_da_catalog_json[] = R"GENESYSDACATALOG(@GENESYS_CATALOG_JSON@)GENESYSDACATALOG";

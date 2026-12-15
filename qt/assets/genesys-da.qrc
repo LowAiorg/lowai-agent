@@ -1,0 +1,17 @@
+<RCC>
+  <qresource prefix="/genesys-da">
+    <file alias="app">genesys-app.jpg</file>
+    <file alias="offline">genesys-offline.jpeg</file>
+    <file alias="thinking">genesys-thinking.jpeg</file>
+    <file alias="models">genesys-models.jpeg</file>
+    <file alias="working">genesys-working.jpeg</file>
+    <file alias="ready">genesys-ready.jpeg</file>
+    <file alias="reply">genesys-reply.png</file>
+    <file alias="listening">genesys-listening.png</file>
+    <file alias="avatar">genesys-avatar.png</file>
+    <file alias="avatar-thinking">genesys-avatar-thinking.png</file>
+    <file alias="states">genesys-states.png</file>
+    <file alias="welcome">genesys-welcome.png</file>
+    <file alias="memory">genesys-memory.png</file>
+  </qresource>
+</RCC>

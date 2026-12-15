@@ -3,13 +3,13 @@
  "base_commit": "8884e7d004b5a5d714b48a4f109b04f0b902a3a6",
  "packages": {
   "previous": {
-   "path": "dist/qt-deb/julia-qt_0.1.4_amd64.deb",
+   "path": "dist/qt-deb/genesys-da-qt_0.1.4_amd64.deb",
    "version": "0.1.4",
    "sha256": "943a0a9163bbcf884e40b6566f055937e3b2ffafecf561fb7e044ec93fa1884a",
    "bytes": 5768508
   },
   "new": {
-   "path": "dist/qt-deb-2/julia-qt_0.1.5_amd64.deb",
+   "path": "dist/qt-deb-2/genesys-da-qt_0.1.5_amd64.deb",
    "version": "0.1.5",
    "sha256": "b9ca8f73d30188bd47d64638976066038b4e102c5018ad52d8e37660ff6bbb58",
    "bytes": 5768512
@@ -25,12 +25,12 @@
   "no_files_after_uninstall": true
  },
  "command": [
-  "scripts/ci/check-qt-deb.sh dist/qt-deb-2/julia-qt_0.1.5_amd64.deb",
-  "scripts/ci/check-qt-deb-lifecycle.sh dist/qt-deb/julia-qt_0.1.4_amd64.deb dist/qt-deb-2/julia-qt_0.1.5_amd64.deb"
+  "scripts/ci/check-qt-deb.sh dist/qt-deb-2/genesys-da-qt_0.1.5_amd64.deb",
+  "scripts/ci/check-qt-deb-lifecycle.sh dist/qt-deb/genesys-da-qt_0.1.4_amd64.deb dist/qt-deb-2/genesys-da-qt_0.1.5_amd64.deb"
  ],
  "suite": {
   "ctest": "26/26",
   "check_docs": "OK"
  },
- "conclusion": "El paquete nuevo incluye interfaz, ambos motores, descargador, inspector MV2 y los dos SDD; no incluye pesos, Python ni julia-backend. La actualización 0.1.4→0.1.5 mantiene la misma lista de 102 archivos y la desinstalación no deja ficheros. El smoke del motor empaquetado responde en CPU."
+ "conclusion": "El paquete nuevo incluye interfaz, ambos motores, descargador, inspector MV2 y los dos SDD; no incluye pesos, Python ni genesys-da-backend. La actualización 0.1.4→0.1.5 mantiene la misma lista de 102 archivos y la desinstalación no deja ficheros. El smoke del motor empaquetado responde en CPU."
 }

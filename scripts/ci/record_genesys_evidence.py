@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate JULIA SDD evidence logs, the verification manifest and reports.
+"""Regenerate Genesys Desktop Agent SDD evidence logs, the verification manifest and reports.
 
 This is a maintainer tool, not part of the CI gate: it runs the Rust and Python
 suites and writes tracked evidence. Use ``--reports-only`` to regenerate the
@@ -35,7 +35,7 @@ SOURCES = [
     "memvid-agent-core/src/models_catalog.json",
     "memvid-agent-core/src/prompt.rs",
     "src/main.rs",
-    "julia.py",
+    "genesys_da.py",
     "system_tools.py",
     "agent_loop.py",
     "benchmark_models.py",
@@ -140,7 +140,7 @@ DOC_SOURCES = [
     "scripts/ci/storage_failures.py",
     "scripts/ci/download_catalog_model.py",
     "scripts/ci/run_model_smoke.py",
-    "scripts/ci/record_julia_evidence.py",
+    "scripts/ci/record_genesys_evidence.py",
     "scripts/ci/check-docs.sh",
     "scripts/ci/verify.sh",
     "scripts/export-context.sh",
@@ -192,7 +192,7 @@ def write_docs_evidence():
         "checks": checks,
         "scope": (
             "Archivos requeridos, enlaces locales, configuración de ejemplo, "
-            "secretos en archivos versionados, parseo YAML y pasos JULIA, "
+            "secretos en archivos versionados, parseo YAML y pasos Genesys Desktop Agent, "
             "integridad de evidencias SDD, smoke coherente con el catálogo y "
             "sintaxis de empaquetado. No es una ejecución remota de CI ni una "
             "auditoría de secretos."
@@ -212,10 +212,10 @@ def run_suites():
     libs = llama_libs()
     checks = []
     commands = [
-        ("julia-tests", ".", ["cargo", "test", "--locked", "--", "--test-threads=1"], None),
+        ("genesys-tests", ".", ["cargo", "test", "--locked", "--", "--test-threads=1"], None),
         ("python-tests", ".", [python_binary(), "-m", "unittest", "discover", "-s", "tests", "-v"], None),
         ("motor-fmt", "memvid-agent-core", ["cargo", "fmt", "--all", "--", "--check"], None),
-        ("julia-fmt", ".", ["cargo", "fmt", "--all", "--", "--check"], None),
+        ("genesys-fmt", ".", ["cargo", "fmt", "--all", "--", "--check"], None),
         ("motor-clippy", "memvid-agent-core", ["cargo", "clippy", "--locked", "--lib"], None),
         ("diff-check", ".", ["git", "diff", "--check"], None),
     ]

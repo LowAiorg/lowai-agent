@@ -2,7 +2,7 @@
 
 El servidor `ihengine serve` procesa lotes y expone una API compatible con
 OpenAI sobre sockets POSIX, sin dependencias HTTP externas. El [SDD de
-Julia](../../../../docs/SDD-MAESTRO.md) mide la ruta de chat de escritorio.
+Genesys Desktop Agent](../../../../docs/SDD-MAESTRO.md) mide la ruta de chat de escritorio.
 
 ## Arranque
 

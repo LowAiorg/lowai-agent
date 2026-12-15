@@ -47,7 +47,7 @@ QString asHtml(const QJsonArray &blocks) {
             // Image data is displayed only as a locally registered resource.
             const auto id = block.value("id").toString();
             if (QRegularExpression("^[0-9a-f-]{36}$").match(id).hasMatch())
-                html += "<p><img src='julia-image:" + id + "' width='320'></p>";
+                html += "<p><img src='genesys-da-image:" + id + "' width='320'></p>";
         } else {
             html += "<p style='color:#aaa'>[Contenido no compatible con esta versión]</p>";
         }

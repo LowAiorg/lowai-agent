@@ -1,4 +1,4 @@
-"""Exercise the packaged Julia engine using a tiny, deterministic GGUF v3."""
+"""Exercise the packaged Genesys Desktop Agent engine using a tiny, deterministic GGUF v3."""
 
 import argparse
 import json
@@ -58,12 +58,12 @@ def miniature_gguf():
 
 
 def verify(engine, backend):
-    with TemporaryDirectory(prefix="julia-engine-") as home:
+    with TemporaryDirectory(prefix="genesys-da-engine-") as home:
         model = Path(home) / "mini.gguf"
         model.write_bytes(miniature_gguf())
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("JULIA_", "IH_", "ATEN_"))}
-        env.update(JULIA_HOME=home, JULIA_CPP_MODEL=str(model), IH_CPU_THREADS="1",
-                   JULIA_CPP_MAX_TOKENS="2", JULIA_INFERENCE_BACKEND=backend)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GENESYS_", "IH_", "ATEN_"))}
+        env.update(GENESYS_HOME=home, GENESYS_CPP_MODEL=str(model), IH_CPU_THREADS="1",
+                   GENESYS_CPP_MAX_TOKENS="2", GENESYS_INFERENCE_BACKEND=backend)
         requests = [dict(action="chat", stream=True, text=token, history=[]) for token in "AB"]
         requests.append(dict(action="quit"))
         process = subprocess.run(
@@ -90,7 +90,7 @@ def verify(engine, backend):
         streamed = "".join(e["text"] for e in events if e["type"] == "delta")
         if replies != ["AA", "BB"] or streamed != "AABB":
             raise RuntimeError(f"Unexpected responses: {events}")
-        print(f"julia-inference-engine ({backend}) OK")
+        print(f"genesys-da-inference-engine ({backend}) OK")
 
 
 if __name__ == "__main__":

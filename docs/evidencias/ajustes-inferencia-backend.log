@@ -3,11 +3,11 @@ warning: aten-ia@0.3.12: copied libllama-common.a (12652314 bytes)
 warning: aten-ia@0.3.12: copied libllama.a (8634200 bytes)
 warning: aten-ia@0.3.12: copied libggml-cpu.a (1453468 bytes)
 warning: aten-ia@0.3.12: copied libggml.a (61948 bytes)
-warning: aten-ia@0.3.12: using local prebuilt llama libs from /home/x/proyectos/aten-ia/JULIA/.build/libs-avx2
+warning: aten-ia@0.3.12: using local prebuilt llama libs from /home/x/proyectos/aten-ia/GENESYS/.build/libs-avx2
    Compiling aten-ia v0.3.12 (/home/x/proyectos/aten-ia/memvid-agent-core)
-   Compiling julia-backend v0.1.0 (/home/x/proyectos/aten-ia/JULIA)
+   Compiling genesys-da-backend v0.1.0 (/home/x/proyectos/aten-ia/GENESYS)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 3.32s
-     Running unittests src/main.rs (target/debug/build/julia-backend/e34df731295824aa/out/julia_backend-e34df731295824aa)
+     Running unittests src/main.rs (target/debug/build/genesys-da-backend/e34df731295824aa/out/genesys-da_backend-e34df731295824aa)
 
 running 4 tests
 test tests::detects_explicit_learning_requests ... ok

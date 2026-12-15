@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace julia_ih {
+namespace genesys_da_ih {
 
 // Greedy speculative decoding with a smaller draft model. The target and draft
 // must share the same tokenizer and vocabulary. The target verifies a block of
@@ -44,4 +44,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace julia_ih
+}  // namespace genesys_da_ih

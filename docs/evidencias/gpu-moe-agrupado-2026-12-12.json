@@ -173,12 +173,12 @@
   "status": "opt-in y más lento",
   "t4_prefill_median": 2.93,
   "t8_prefill_median": 3.2,
-  "note": "JULIA_OPENCL_MOE_T8=1; no se activa por defecto"
+  "note": "GENESYS_OPENCL_MOE_T8=1; no se activa por defecto"
  },
  "t8_split": {
   "status": "opt-in y más lento",
   "t4_prefill_median": 2.72,
   "t8_split_prefill_median": 3.6,
-  "note": "JULIA_OPENCL_MOE_T8_SPLIT=1; no se activa por defecto"
+  "note": "GENESYS_OPENCL_MOE_T8_SPLIT=1; no se activa por defecto"
  }
 }

@@ -6,9 +6,9 @@
 #include <string>
 #include <vector>
 
-// Adaptador sin Qt entre JULIA y el motor inference-engine. Mantiene el
+// Adaptador sin Qt entre Genesys Desktop Agent y el motor inference-engine. Mantiene el
 // modelo cargado, la caché de prefijo del chat y la selección CPU/OpenCL.
-namespace julia_ih {
+namespace genesys_da_ih {
 
 struct SessionOptions {
     std::string modelPath;
@@ -20,7 +20,7 @@ struct SessionOptions {
     int64_t context = 2048;
     int64_t maxTokens = 256;
     // Chat answers directly by default using the model template's own
-    // no-thinking mode when available. Set JULIA_ENABLE_THINKING=1 to allow
+    // no-thinking mode when available. Set GENESYS_ENABLE_THINKING=1 to allow
     // internal reasoning, optionally bounded by reasoningBudget.
     // -1 derives a budget from maxTokens; 0 forces the closing tag.
     bool enableThinking = false;
@@ -127,7 +127,7 @@ public:
                const std::string &conversation, GenerationOutput *output);
     // Mean-pooled hidden-state embeddings and cosine ranking. The chat cache is
     // restored after the embedding pass. Embeddings are cached by text hash and
-    // model identity under JULIA_HOME.
+    // model identity under GENESYS_HOME.
     bool rank(const std::string &query, const std::vector<std::string> &documents,
               std::vector<float> *scores, RankStats *stats = nullptr,
               const RankOptions &options = RankOptions());
@@ -156,4 +156,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace julia_ih
+}  // namespace genesys_da_ih

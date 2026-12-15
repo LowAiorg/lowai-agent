@@ -97,7 +97,7 @@ def _args_text(spec):
 
 def system_prompt(project, tools):
     lines = [
-        'Eres el planificador de JULIA. Elige una herramienta o da una respuesta final.',
+        'Eres el planificador de Genesys Desktop Agent. Elige una herramienta o da una respuesta final.',
         'Responde SIEMPRE con un único objeto JSON, sin markdown ni explicaciones.',
         'Para usar una herramienta: {"tool":"nombre","args":{...}}',
         'Para responder al usuario: {"final":"texto"}',

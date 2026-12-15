@@ -26,7 +26,7 @@
 #include "tokenizer.hpp"
 #include "weights.hpp"
 
-namespace julia_ih {
+namespace genesys_da_ih {
 namespace {
 
 constexpr int64_t kHistoryMessages = 40;
@@ -281,7 +281,7 @@ struct SpeculativeSession::Impl {
                                                         true);
             }
             std::string preference = "cpu";
-            if (const char * value = std::getenv("JULIA_DSPARK_BACKEND")) {
+            if (const char * value = std::getenv("GENESYS_DSPARK_BACKEND")) {
                 preference = value;
             }
             if (preference != "cpu") {
@@ -776,4 +776,4 @@ int64_t SpeculativeSession::context() const { return impl_->context; }
 int64_t SpeculativeSession::draftTokens() const { return impl_->draftTokens; }
 bool SpeculativeSession::opencl() const { return impl_->opencl; }
 
-}  // namespace julia_ih
+}  // namespace genesys_da_ih

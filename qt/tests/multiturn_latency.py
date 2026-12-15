@@ -75,15 +75,15 @@ def measure(args, home, reference=None):
                                          for i, m in enumerate(messages[:needed])):
             raise ValueError("Se necesitan preguntas consecutivas con sus respuestas previas")
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("JULIA_", "IH_", "ATEN_"))}
-    env.update(JULIA_HOME=home, JULIA_CPP_MODEL=str(args.model),
-               JULIA_CPP_CONTEXT="2048", JULIA_CPP_MAX_TOKENS="256",
-               JULIA_INFERENCE_BACKEND="cpu", IH_CPU_THREADS="4", ATEN_THREADS="4",
+           if not k.startswith(("GENESYS_", "IH_", "ATEN_"))}
+    env.update(GENESYS_HOME=home, GENESYS_CPP_MODEL=str(args.model),
+               GENESYS_CPP_CONTEXT="2048", GENESYS_CPP_MAX_TOKENS="256",
+               GENESYS_INFERENCE_BACKEND="cpu", IH_CPU_THREADS="4", ATEN_THREADS="4",
                ATEN_N_BATCH="256")
     if args.index_dir:
         if not (args.index_dir / "knowledge_index.jsonl").is_file():
             raise ValueError("Falta knowledge_index.jsonl")
-        env["JULIA_CPP_INDEX_DIR"] = str(args.index_dir)
+        env["GENESYS_CPP_INDEX_DIR"] = str(args.index_dir)
     meta = dict(engine_sha256=digest(args.engine), model_sha256=digest(args.model),
                 indexed=bool(args.index_dir), fixed_history=bool(messages),
                 max_tokens=256, batch=256)
@@ -149,7 +149,7 @@ if __name__ == "__main__":
     parser.add_argument("engine", type=Path)
     parser.add_argument("model", type=Path)
     parser.add_argument("--conversation", type=Path, help="Historial Qt fijo para cada pregunta")
-    parser.add_argument("--index-dir", type=Path, help="Directorio del índice de Julia")
+    parser.add_argument("--index-dir", type=Path, help="Directorio del índice de Genesys Desktop Agent")
     parser.add_argument("--reference-unindexed", type=Path,
                         help="Comparar con otro motor sin índice en consultas sin documentos relevantes")
     parser.add_argument("--turns", type=int, default=4, help="Ampliar la serie con un historial local")

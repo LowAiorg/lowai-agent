@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-julia_dir="$(cd "$(dirname "$0")" && pwd)"
-build="${JULIA_QT_BUILD:-$julia_dir/.build/qt-cpp}"
-cmake -S "$julia_dir/qt" -B "$build" \
+genesys_dir="$(cd "$(dirname "$0")" && pwd)"
+build="${GENESYS_QT_BUILD:-$genesys_dir/.build/qt-cpp}"
+cmake -S "$genesys_dir/qt" -B "$build" \
     -DCMAKE_BUILD_TYPE=Release
-cmake --build "$build" --target julia-qt --parallel "${JULIA_BUILD_JOBS:-4}"
-exec "$build/julia" "$@"
+cmake --build "$build" --target genesys-da-qt --parallel "${GENESYS_BUILD_JOBS:-4}"
+exec "$build/genesys-da" "$@"

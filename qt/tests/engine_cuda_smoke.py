@@ -17,9 +17,9 @@ def main():
         raise SystemExit("Uso: engine_cuda_smoke.py MOTOR GGUF")
     engine, model = (str(Path(value).resolve()) for value in sys.argv[1:])
     env = os.environ.copy()
-    env.update(JULIA_CPP_MODEL=model, JULIA_CPP_CONTEXT="1024", JULIA_CPP_MAX_TOKENS="32", JULIA_N_GPU_LAYERS="1", ATEN_THREADS="4")
-    env.pop("JULIA_CPP_KNOWLEDGE_DIR", None)
-    env.pop("JULIA_CPP_INDEX_DIR", None)
+    env.update(GENESYS_CPP_MODEL=model, GENESYS_CPP_CONTEXT="1024", GENESYS_CPP_MAX_TOKENS="32", GENESYS_N_GPU_LAYERS="1", ATEN_THREADS="4")
+    env.pop("GENESYS_CPP_KNOWLEDGE_DIR", None)
+    env.pop("GENESYS_CPP_INDEX_DIR", None)
     with tempfile.TemporaryFile(mode="w+") as errors:
         process = subprocess.Popen([engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=errors, text=True, bufsize=1)

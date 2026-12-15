@@ -34,8 +34,8 @@ def measure(binary, model, dest, env):
 def compare(args, directory):
     model_hash = digest(args.model)
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("JULIA_", "IH_", "ATEN_"))}
-    env.update(IH_CPU_THREADS="4", JULIA_HOME=str(directory))
+           if not k.startswith(("GENESYS_", "IH_", "ATEN_"))}
+    env.update(IH_CPU_THREADS="4", GENESYS_HOME=str(directory))
     builds = [("base", args.base), ("opt", args.candidate)]
     reference = None
     for pair in range(1, args.pairs + 1):

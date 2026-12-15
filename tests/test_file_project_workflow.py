@@ -27,7 +27,7 @@ def scripted(responses):
 
 class FileProjectWorkflowTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='julia-files-')
+        self.tmp = tempfile.TemporaryDirectory(prefix='genesys-da-files-')
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         (self.root / 'src').mkdir()

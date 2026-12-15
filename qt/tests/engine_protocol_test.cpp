@@ -16,15 +16,15 @@ void EngineProtocolTest::missingModelReportsJsonError() {
     auto env = QProcessEnvironment::systemEnvironment();
     QTemporaryDir isolated;
     QVERIFY(isolated.isValid());
-    env.insert("JULIA_HOME", isolated.path());
-    env.remove("JULIA_CPP_MODEL");
+    env.insert("GENESYS_HOME", isolated.path());
+    env.remove("GENESYS_CPP_MODEL");
     process.setProcessEnvironment(env);
     process.start(QCoreApplication::arguments().at(1), {});
     QVERIFY(process.waitForFinished(10000));
     QCOMPARE(process.exitCode(), 1);
     const auto event = QJsonDocument::fromJson(process.readAllStandardOutput()).object();
     QCOMPARE(event.value("type").toString(), QString("error"));
-    QVERIFY(event.value("text").toString().contains("JULIA_CPP_MODEL"));
+    QVERIFY(event.value("text").toString().contains("GENESYS_CPP_MODEL"));
 }
 
 int main(int argc, char **argv) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-julia_home="${JULIA_HOME:-$HOME/.local/share/julia}"
-model_dir="$julia_home/models"
+genesys_home="${GENESYS_HOME:-$HOME/.local/share/genesys-da}"
+model_dir="$genesys_home/models"
 mkdir -p "$model_dir"
 model="$model_dir/qwen2.5-0.5b-instruct-q4_k_m.gguf"
 [[ -f "$model" ]] && exit 0

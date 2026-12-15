@@ -23,7 +23,7 @@ exit 0
 """
 
 FAKE_BACKEND = """#!/bin/sh
-printf '{"type":"ready","engine":"julia-cpp","text":"Listo","backend":"cpu","model_family":"lfm2","n_ctx":512}\\n'
+printf '{"type":"ready","engine":"genesys-da-cpp","text":"Listo","backend":"cpu","model_family":"lfm2","n_ctx":512}\\n'
 while IFS= read -r line; do case "$line" in *quit*) exit 0;; esac; done
 """
 
@@ -32,7 +32,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="julia-auto-model-") as root:
+    with tempfile.TemporaryDirectory(prefix="genesys-da-auto-model-") as root:
         root = Path(root)
         downloader = root / "download"
         backend = root / "backend"
@@ -42,13 +42,13 @@ if __name__ == "__main__":
         backend.chmod(0o755)
         models = root / "models"
         data = root / "data"
-        env = dict(os.environ, JULIA_QT_HOME=str(data),
-                   JULIA_MODEL_DIR=str(models),
-                   JULIA_MODEL_DOWNLOADER=str(downloader),
-                   JULIA_BACKEND=str(backend),
+        env = dict(os.environ, GENESYS_QT_HOME=str(data),
+                   GENESYS_MODEL_DIR=str(models),
+                   GENESYS_MODEL_DOWNLOADER=str(downloader),
+                   GENESYS_BACKEND=str(backend),
                    QT_QPA_PLATFORM="offscreen")
-        env.pop("JULIA_AUTO_MODEL", None)
-        env.pop("JULIA_CPP_MODEL", None)
+        env.pop("GENESYS_AUTO_MODEL", None)
+        env.pop("GENESYS_CPP_MODEL", None)
         process = subprocess.Popen([str(Path(args.app).resolve())], env=env,
                                    stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL)

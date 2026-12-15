@@ -38,7 +38,7 @@ void EngineIndexerTest::neverAdoptsLegacyIndex() {
     QVERIFY(!result.ok);
     QVERIFY(existing.open(QIODevice::ReadOnly)); QCOMPARE(existing.readAll(), QByteArray("original"));
     QCOMPARE(QFile::permissions(index), permissions);
-    QVERIFY(!QFile::exists(index + "/.julia-cpp.lock"));
+    QVERIFY(!QFile::exists(index + "/.genesys-da-cpp.lock"));
 }
 
 QTEST_GUILESS_MAIN(EngineIndexerTest)

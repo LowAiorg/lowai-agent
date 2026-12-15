@@ -15,7 +15,7 @@ def main():
     if len(sys.argv) != 3:
         raise SystemExit("Uso: engine_real_smoke.py MOTOR GGUF")
     engine, model = map(lambda value: str(Path(value).resolve()), sys.argv[1:])
-    with tempfile.TemporaryDirectory(prefix="julia-cpp-smoke-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="genesys-da-cpp-smoke-") as temporary:
         root = Path(temporary)
         memory = root / "memory"
         memory.mkdir()
@@ -25,15 +25,15 @@ def main():
         index.write_text(original, encoding="utf-8")
         (memory / "knowledge_tombstones.jsonl").write_text('"prueba/borrado"\n', encoding="utf-8")
         config = {"version": 1, "model": {"path": model, "n_ctx": 2048, "chat_template": "auto", "kv_type_k": "f16", "kv_type_v": "f16"},
-                  "developer_mode": True, "developer_prompt": "Eres JULIA. Responde en español.",
+                  "developer_mode": True, "developer_prompt": "Eres Genesys Desktop Agent. Responde en español.",
                   "generation": {"max_tokens": 96, "temp": 0.0, "top_k": 40, "top_p": 0.95}}
         config_path = root / "config.json"
         config_path.write_text(json.dumps(config), encoding="utf-8")
         before = config_path.read_bytes()
         env = os.environ.copy()
-        for key in ("JULIA_CPP_MODEL", "JULIA_CPP_CONTEXT", "JULIA_CPP_MAX_TOKENS", "JULIA_N_GPU_LAYERS"):
+        for key in ("GENESYS_CPP_MODEL", "GENESYS_CPP_CONTEXT", "GENESYS_CPP_MAX_TOKENS", "GENESYS_N_GPU_LAYERS"):
             env.pop(key, None)
-        env.update(JULIA_HOME=str(root), JULIA_CPP_KNOWLEDGE_DIR=str(memory), JULIA_CPP_INDEX_DIR=str(root / "cpp-index"), ATEN_THREADS="4")
+        env.update(GENESYS_HOME=str(root), GENESYS_CPP_KNOWLEDGE_DIR=str(memory), GENESYS_CPP_INDEX_DIR=str(root / "cpp-index"), ATEN_THREADS="4")
         process = subprocess.Popen([engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL, text=True, bufsize=1)
         lines = queue.Queue()

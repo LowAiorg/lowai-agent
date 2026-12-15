@@ -2,14 +2,14 @@
   "schema_version": 1,
   "utc": "2026-12-08T09:42:10.099711+00:00",
   "scope": "SHA-256, tamaño y firma GGUF de los archivos locales del catálogo. No descarga pesos ni ejecuta inferencia.",
-  "dest_dir": "/home/x/.local/share/julia/models",
+  "dest_dir": "/home/x/.local/share/genesys-da/models",
   "checked": 23,
   "ok": 23,
   "status": "ok",
   "entries": [
     {
       "id": "smollm2-360m",
-      "path": "/home/x/.local/share/julia/models/smollm2-360m.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/smollm2-360m.gguf",
       "size_bytes": 270590880,
       "size_mb_catalog": 258,
       "size_mb_local": 258,
@@ -22,7 +22,7 @@
     },
     {
       "id": "qwen2.5-coder-0.5b",
-      "path": "/home/x/.local/share/julia/models/qwen2.5-coder-0.5b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/qwen2.5-coder-0.5b.gguf",
       "size_bytes": 397807456,
       "size_mb_catalog": 379,
       "size_mb_local": 379,
@@ -35,7 +35,7 @@
     },
     {
       "id": "qwen2.5-coder-1.5b",
-      "path": "/home/x/.local/share/julia/models/qwen2.5-coder-1.5b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/qwen2.5-coder-1.5b.gguf",
       "size_bytes": 986048800,
       "size_mb_catalog": 940,
       "size_mb_local": 940,
@@ -48,7 +48,7 @@
     },
     {
       "id": "qwen2.5-0.5b",
-      "path": "/home/x/.local/share/julia/models/qwen2.5-0.5b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/qwen2.5-0.5b.gguf",
       "size_bytes": 491400032,
       "size_mb_catalog": 469,
       "size_mb_local": 469,
@@ -61,7 +61,7 @@
     },
     {
       "id": "qwen2.5-1.5b",
-      "path": "/home/x/.local/share/julia/models/qwen2.5-1.5b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/qwen2.5-1.5b.gguf",
       "size_bytes": 986048768,
       "size_mb_catalog": 940,
       "size_mb_local": 940,
@@ -74,7 +74,7 @@
     },
     {
       "id": "qwen2.5-3b",
-      "path": "/home/x/.local/share/julia/models/qwen2.5-3b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/qwen2.5-3b.gguf",
       "size_bytes": 1929903264,
       "size_mb_catalog": 1840,
       "size_mb_local": 1840,
@@ -87,7 +87,7 @@
     },
     {
       "id": "smollm3-3b",
-      "path": "/home/x/.local/share/julia/models/smollm3-3b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/smollm3-3b.gguf",
       "size_bytes": 1915306528,
       "size_mb_catalog": 1827,
       "size_mb_local": 1827,
@@ -100,7 +100,7 @@
     },
     {
       "id": "phi4-mini",
-      "path": "/home/x/.local/share/julia/models/phi4-mini.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/phi4-mini.gguf",
       "size_bytes": 2491874688,
       "size_mb_catalog": 2376,
       "size_mb_local": 2376,
@@ -113,7 +113,7 @@
     },
     {
       "id": "qwen3-4b",
-      "path": "/home/x/.local/share/julia/models/qwen3-4b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/qwen3-4b.gguf",
       "size_bytes": 2497280736,
       "size_mb_catalog": 2382,
       "size_mb_local": 2382,
@@ -126,7 +126,7 @@
     },
     {
       "id": "qwen3.5-4b",
-      "path": "/home/x/.local/share/julia/models/qwen3.5-4b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/qwen3.5-4b.gguf",
       "size_bytes": 2740937888,
       "size_mb_catalog": 2614,
       "size_mb_local": 2614,
@@ -139,7 +139,7 @@
     },
     {
       "id": "gemma3-4b",
-      "path": "/home/x/.local/share/julia/models/gemma3-4b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/gemma3-4b.gguf",
       "size_bytes": 2489758112,
       "size_mb_catalog": 2374,
       "size_mb_local": 2374,
@@ -152,7 +152,7 @@
     },
     {
       "id": "llama-3.2-1b",
-      "path": "/home/x/.local/share/julia/models/llama-3.2-1b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/llama-3.2-1b.gguf",
       "size_bytes": 807690656,
       "size_mb_catalog": 770,
       "size_mb_local": 770,
@@ -165,7 +165,7 @@
     },
     {
       "id": "llama-3.2-3b",
-      "path": "/home/x/.local/share/julia/models/llama-3.2-3b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/llama-3.2-3b.gguf",
       "size_bytes": 2019377600,
       "size_mb_catalog": 1926,
       "size_mb_local": 1926,
@@ -178,7 +178,7 @@
     },
     {
       "id": "minicpm3-4b",
-      "path": "/home/x/.local/share/julia/models/minicpm3-4b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/minicpm3-4b.gguf",
       "size_bytes": 2469791584,
       "size_mb_catalog": 2355,
       "size_mb_local": 2355,
@@ -191,7 +191,7 @@
     },
     {
       "id": "deepseek-coder-6.7b",
-      "path": "/home/x/.local/share/julia/models/deepseek-coder-6.7b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/deepseek-coder-6.7b.gguf",
       "size_bytes": 4083015904,
       "size_mb_catalog": 3894,
       "size_mb_local": 3894,
@@ -204,7 +204,7 @@
     },
     {
       "id": "qwen2.5-coder-7b",
-      "path": "/home/x/.local/share/julia/models/qwen2.5-coder-7b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/qwen2.5-coder-7b.gguf",
       "size_bytes": 4683074336,
       "size_mb_catalog": 4466,
       "size_mb_local": 4466,
@@ -217,7 +217,7 @@
     },
     {
       "id": "qwen3-8b",
-      "path": "/home/x/.local/share/julia/models/qwen3-8b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/qwen3-8b.gguf",
       "size_bytes": 5027783488,
       "size_mb_catalog": 4795,
       "size_mb_local": 4795,
@@ -230,7 +230,7 @@
     },
     {
       "id": "lfm2.5-8b-a1b",
-      "path": "/home/x/.local/share/julia/models/lfm2.5-8b-a1b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/lfm2.5-8b-a1b.gguf",
       "size_bytes": 5155564768,
       "size_mb_catalog": 4917,
       "size_mb_local": 4917,
@@ -243,7 +243,7 @@
     },
     {
       "id": "mistral-7b",
-      "path": "/home/x/.local/share/julia/models/mistral-7b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/mistral-7b.gguf",
       "size_bytes": 4372811936,
       "size_mb_catalog": 4170,
       "size_mb_local": 4170,
@@ -256,7 +256,7 @@
     },
     {
       "id": "codellama-7b",
-      "path": "/home/x/.local/share/julia/models/codellama-7b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/codellama-7b.gguf",
       "size_bytes": 4081095360,
       "size_mb_catalog": 3892,
       "size_mb_local": 3892,
@@ -269,7 +269,7 @@
     },
     {
       "id": "phi4-14b",
-      "path": "/home/x/.local/share/julia/models/phi4-14b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/phi4-14b.gguf",
       "size_bytes": 9053114816,
       "size_mb_catalog": 8634,
       "size_mb_local": 8634,
@@ -282,7 +282,7 @@
     },
     {
       "id": "gemma2-9b",
-      "path": "/home/x/.local/share/julia/models/gemma2-9b.gguf",
+      "path": "/home/x/.local/share/genesys-da/models/gemma2-9b.gguf",
       "size_bytes": 5761057728,
       "size_mb_catalog": 5494,
       "size_mb_local": 5494,

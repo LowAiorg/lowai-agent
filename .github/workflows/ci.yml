@@ -18,7 +18,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  julia:
+  genesys-da:
     name: Backend, motor y pruebas Python
     runs-on: ubuntu-latest
     steps:
@@ -80,8 +80,8 @@ jobs:
       - name: Python tests
         run: /usr/bin/python3 -m unittest discover -s tests -v
 
-  julia-qt:
-    name: Julia Qt y motor C++
+  genesys-da-qt:
+    name: Genesys Desktop Agent Qt y motor C++
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -91,7 +91,7 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev libzstd-dev libicu-dev ocl-icd-opencl-dev python3
 
-      - name: Compilar Julia Qt
+      - name: Compilar Genesys Desktop Agent Qt
         run: |
           cmake -S qt -B .build/qt-ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_REQUIRE_FIND_PACKAGE_OpenCL=ON
           cmake --build .build/qt-ci --parallel 2

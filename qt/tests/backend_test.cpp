@@ -114,7 +114,7 @@ fi
 void BackendTest::indexesProjectAndWaitsForDone() {
     QTemporaryDir directory;
     QFile script(directory.filePath("backend")); QVERIFY(script.open(QIODevice::WriteOnly));
-    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"julia-cpp\"}\\n'\nIFS= read -r request\ncase \"$request\" in *'\"action\":\"project\"'*) printf '{\"type\":\"answer\",\"text\":\"ajena\"}\\n'; printf '{\"type\":\"done\",\"text\":\"Indexado\"}\\n';; *) printf '{\"type\":\"error\",\"text\":\"Solicitud incorrecta\"}\\n';; esac\n");
+    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"genesys-da-cpp\"}\\n'\nIFS= read -r request\ncase \"$request\" in *'\"action\":\"project\"'*) printf '{\"type\":\"answer\",\"text\":\"ajena\"}\\n'; printf '{\"type\":\"done\",\"text\":\"Indexado\"}\\n';; *) printf '{\"type\":\"error\",\"text\":\"Solicitud incorrecta\"}\\n';; esac\n");
     script.close(); QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
     Backend backend;
     QSignalSpy indexed(&backend, &Backend::indexCompleted);
@@ -131,15 +131,15 @@ void BackendTest::indexesProjectAndWaitsForDone() {
 void BackendTest::switchesVerifiedModelOnCppEngine() {
     QTemporaryDir directory;
     QFile script(directory.filePath("backend")); QVERIFY(script.open(QIODevice::WriteOnly));
-    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"julia-cpp\",\"text\":\"%s\",\"gpu_layers_requested\":0}\\n' \"${JULIA_CPP_MODEL:-inicial}\"\nwhile IFS= read -r line; do case \"$line\" in *quit*) break;; esac; done\n");
+    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"genesys-da-cpp\",\"text\":\"%s\",\"gpu_layers_requested\":0}\\n' \"${GENESYS_CPP_MODEL:-inicial}\"\nwhile IFS= read -r line; do case \"$line\" in *quit*) break;; esac; done\n");
     script.close(); QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
     Backend backend;
     QSignalSpy statuses(&backend, &Backend::statusChanged);
     backend.start(script.fileName());
     QTRY_VERIFY(backend.supportsModelSelection());
-    QVERIFY(backend.switchModel("/tmp/julia-modelo.gguf"));
+    QVERIFY(backend.switchModel("/tmp/genesys-da-modelo.gguf"));
     QVERIFY(!backend.canSend());
-    QTRY_VERIFY_WITH_TIMEOUT(!statuses.isEmpty() && statuses.last().first().toString() == "/tmp/julia-modelo.gguf", 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!statuses.isEmpty() && statuses.last().first().toString() == "/tmp/genesys-da-modelo.gguf", 10000);
     QVERIFY(backend.supportsModelSelection());
 }
 
@@ -150,7 +150,7 @@ void BackendTest::switchesEngineAndKeepsModel() {
         QFile script(directory.filePath(name));
         QVERIFY(script.open(QIODevice::WriteOnly));
         script.write(R"SH(#!/bin/sh
-printf '{"type":"ready","engine":"julia-cpp","text":"%s|%s"}\n' "${0##*/}" "$JULIA_CPP_MODEL"
+printf '{"type":"ready","engine":"genesys-da-cpp","text":"%s|%s"}\n' "${0##*/}" "$GENESYS_CPP_MODEL"
 while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
 )SH");
         script.close();
@@ -174,7 +174,7 @@ void BackendTest::switchesBackendAndKeepsModel() {
     QFile script(directory.filePath("backend"));
     QVERIFY(script.open(QIODevice::WriteOnly));
     script.write(R"SH(#!/bin/sh
-printf '{"type":"ready","engine":"julia-cpp","text":"%s|%s"}\n' "${JULIA_INFERENCE_BACKEND:-none}" "$JULIA_CPP_MODEL"
+printf '{"type":"ready","engine":"genesys-da-cpp","text":"%s|%s"}\n' "${GENESYS_INFERENCE_BACKEND:-none}" "$GENESYS_CPP_MODEL"
 while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
 )SH");
     script.close();
@@ -199,8 +199,8 @@ void BackendTest::choosesFirstModelAfterStartupFailure() {
     QFile script(directory.filePath("backend"));
     QVERIFY(script.open(QIODevice::WriteOnly));
     script.write(R"SH(#!/bin/sh
-[ "${JULIA_CPP_MODEL:-}" = "/tmp/primer-modelo.gguf" ] || exit 1
-printf '%s\n' '{"type":"ready","engine":"julia-cpp"}'
+[ "${GENESYS_CPP_MODEL:-}" = "/tmp/primer-modelo.gguf" ] || exit 1
+printf '%s\n' '{"type":"ready","engine":"genesys-da-cpp"}'
 while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
 )SH");
     script.close();
@@ -217,7 +217,7 @@ while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
 void BackendTest::passesPreferredBackendAndInitialModel() {
     QTemporaryDir directory;
     QFile script(directory.filePath("backend")); QVERIFY(script.open(QIODevice::WriteOnly));
-    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"julia-cpp\",\"text\":\"%s|%s\"}\\n' \"${JULIA_INFERENCE_BACKEND:-none}\" \"${JULIA_CPP_MODEL:-none}\"\nwhile IFS= read -r line; do case \"$line\" in *quit*) break;; esac; done\n");
+    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"engine\":\"genesys-da-cpp\",\"text\":\"%s|%s\"}\\n' \"${GENESYS_INFERENCE_BACKEND:-none}\" \"${GENESYS_CPP_MODEL:-none}\"\nwhile IFS= read -r line; do case \"$line\" in *quit*) break;; esac; done\n");
     script.close(); QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
     Backend backend;
     QSignalSpy statuses(&backend, &Backend::statusChanged);
@@ -300,7 +300,7 @@ void BackendTest::queuesDuringStartup() {
 void BackendTest::reportsStartFailure() {
     Backend backend;
     QSignalSpy statuses(&backend, &Backend::statusChanged);
-    backend.start("/no-existe/julia-backend");
+    backend.start("/no-existe/genesys-da-backend");
     QTRY_VERIFY(statuses.size() >= 2);
     QVERIFY(!backend.ready());
     QVERIFY(statuses.last().first().toString().contains("No se pudo iniciar"));

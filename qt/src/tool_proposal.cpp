@@ -102,7 +102,7 @@ Action fastRoute(const QString &request) {
 }
 
 QString systemPrompt() {
-    return QStringLiteral(R"(Eres el planificador de herramientas de JULIA. Responde con un único objeto JSON, sin markdown.
+    return QStringLiteral(R"(Eres el planificador de herramientas de Genesys Desktop Agent. Responde con un único objeto JSON, sin markdown.
 Herramientas disponibles dentro del proyecto seleccionado:
 {"tool":"fs.list","args":{"path":"."}}
 {"tool":"fs.read","args":{"path":"ruta/archivo.txt"}}

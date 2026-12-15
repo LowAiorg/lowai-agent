@@ -2,7 +2,7 @@
   "schema_version": 1,
   "utc": "2026-12-06T17:09:15.094136+00:00",
   "scope": "Smoke T3 por el protocolo JSON: dos turnos, UTF-8, proyecto/RAG, code, title y plan. Comprueba eventos y texto no vacío; no evalúa calidad, EOG ni contexto lleno.",
-  "backend": "julia-backend-avx2",
+  "backend": "genesys-da-backend-avx2",
   "backend_sha256": "f8325115f595e7742389d5679a73065a5b40e2e6b6e83becc3ba1ed1b7b3f79c",
   "model": "qwen2.5-1.5b.gguf",
   "model_sha256": "1adf0b11065d8ad2e8123ea110d1ec956dab4ab038eab665614adba04b6c3370",

@@ -179,7 +179,7 @@ int main() {
         Model model(llama_model_load_from_file(QFile::encodeName(settings.modelPath).constData(), params), llama_model_free);
         if (!model) { event({{"type", "error"}, {"text", "No se pudo cargar el modelo GGUF."}}); llama_backend_free(); return 1; }
         event({{"type", "ready"}, {"text", settings.gpuLayers > 0 ? "Lista · llama.cpp (GPU solicitada)" : "Lista · llama.cpp (CPU)"},
-               {"engine", "julia-cpp"}, {"inference_engine", "llama.cpp"}, {"n_ctx", settings.context}, {"gpu_layers_requested", settings.gpuLayers}, {"gpu_offload_supported", llama_supports_gpu_offload()}});
+               {"engine", "genesys-da-cpp"}, {"inference_engine", "llama.cpp"}, {"n_ctx", settings.context}, {"gpu_layers_requested", settings.gpuLayers}, {"gpu_offload_supported", llama_supports_gpu_offload()}});
         QTextStream input(stdin);
         while (!input.atEnd()) {
             const auto line = input.readLine();

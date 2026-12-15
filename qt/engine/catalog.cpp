@@ -10,7 +10,7 @@ namespace ModelCatalog {
 QJsonArray entries(QString *error) {
     if (error) error->clear();
     QJsonParseError parse;
-    const auto doc = QJsonDocument::fromJson(QByteArray(julia_catalog_json), &parse);
+    const auto doc = QJsonDocument::fromJson(QByteArray(genesys_da_catalog_json), &parse);
     if (parse.error != QJsonParseError::NoError || !doc.isArray()) { if (error) *error = "Catálogo de modelos no válido."; return {}; }
     QSet<QString> ids;
     const QRegularExpression idPattern("^[a-z0-9][a-z0-9.-]{0,80}$");

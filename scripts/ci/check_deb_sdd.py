@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the SDD payload of a JULIA .deb or of the installed package.
+"""Verify the SDD payload of a Genesys Desktop Agent .deb or of the installed package.
 
 It does not install anything, need sudo or load a model. In .deb mode it checks
 the sidecar SHA-256, extracts the package in a temporary directory and compares
@@ -17,34 +17,34 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def default_deb():
-    candidates = sorted((ROOT / "dist").glob("julia-voz_*_amd64.deb"))
+    candidates = sorted((ROOT / "dist").glob("genesys-da-voz_*_amd64.deb"))
     if candidates:
         return candidates[-1]
-    return ROOT / "dist/sdd-modelos-final/julia-voz_0.1.4_amd64.deb"
+    return ROOT / "dist/sdd-modelos-final/genesys-da-voz_0.1.4_amd64.deb"
 
 
 DEFAULT_DEB = default_deb()
 
 REQUIRED = [
-    "usr/share/doc/julia-voz/docs/evidencias/continuacion-sdd-verificacion.json",
-    "usr/share/doc/julia-voz/docs/evidencias/integracion-sdd-checks.json",
-    "usr/bin/julia-benchmark",
-    "usr/bin/julia-smoke",
-    "usr/lib/julia/julia.py",
-    "usr/lib/julia/models_catalog.json",
+    "usr/share/doc/genesys-da-voz/docs/evidencias/continuacion-sdd-verificacion.json",
+    "usr/share/doc/genesys-da-voz/docs/evidencias/integracion-sdd-checks.json",
+    "usr/bin/genesys-da-benchmark",
+    "usr/bin/genesys-da-smoke",
+    "usr/lib/genesys-da/genesys_da.py",
+    "usr/lib/genesys-da/models_catalog.json",
 ]
 
 COMPARE = [
-    ("usr/bin/julia-smoke", "scripts/ci/run_model_smoke.py"),
-    ("usr/lib/julia/julia.py", "julia.py"),
-    ("usr/lib/julia/models_catalog.json", "memvid-agent-core/src/models_catalog.json"),
-    ("usr/share/doc/julia-voz/docs/SDD-MAESTRO.md", "docs/SDD-MAESTRO.md"),
+    ("usr/bin/genesys-da-smoke", "scripts/ci/run_model_smoke.py"),
+    ("usr/lib/genesys-da/genesys_da.py", "genesys_da.py"),
+    ("usr/lib/genesys-da/models_catalog.json", "memvid-agent-core/src/models_catalog.json"),
+    ("usr/share/doc/genesys-da-voz/docs/SDD-MAESTRO.md", "docs/SDD-MAESTRO.md"),
 ]
 
 BACKENDS = [
-    ("usr/lib/julia/julia-backend-generic", ".build/julia-backend-generic"),
-    ("usr/lib/julia/julia-backend-avx2", ".build/julia-backend-avx2"),
-    ("usr/lib/julia/julia-backend-cuda", ".build/julia-backend-cuda"),
+    ("usr/lib/genesys-da/genesys-da-backend-generic", ".build/genesys-da-backend-generic"),
+    ("usr/lib/genesys-da/genesys-da-backend-avx2", ".build/genesys-da-backend-avx2"),
+    ("usr/lib/genesys-da/genesys-da-backend-cuda", ".build/genesys-da-backend-cuda"),
 ]
 
 
@@ -94,10 +94,10 @@ def compare_file(base, packaged, repo):
 
 
 def compare_docs(base, label):
-    packaged = base / "usr/share/doc/julia-voz/docs"
+    packaged = base / "usr/share/doc/genesys-da-voz/docs"
     repo = ROOT / "docs"
     if not packaged.is_dir():
-        fail(f"{label}: falta usr/share/doc/julia-voz/docs")
+        fail(f"{label}: falta usr/share/doc/genesys-da-voz/docs")
     count = 0
     for source in sorted(repo.rglob("*")):
         if not source.is_file():
@@ -131,8 +131,8 @@ def check_python(path):
         capture_output=True, text=True,
     )
     if result.returncode != 0:
-        fail(f"julia.py no compila: {result.stderr.strip()}")
-    print("  ok    julia.py compila")
+        fail(f"genesys_da.py no compila: {result.stderr.strip()}")
+    print("  ok    genesys_da.py compila")
 
 
 def verify(base, label):
@@ -141,7 +141,7 @@ def verify(base, label):
     for packaged, repo in COMPARE:
         compare_file(base, packaged, repo)
     compare_backends(base)
-    check_python(base / "usr/lib/julia/julia.py")
+    check_python(base / "usr/lib/genesys-da/genesys_da.py")
 
 
 def main():
@@ -152,7 +152,7 @@ def main():
                         help="comprueba /usr en lugar de extraer un .deb")
     args = parser.parse_args()
     if args.installed:
-        print("  checking installed JULIA package")
+        print("  checking installed Genesys Desktop Agent package")
         verify(Path("/"), "instalado")
         return 0
     deb = args.deb.expanduser().resolve()
@@ -161,7 +161,7 @@ def main():
     print(f"  checking {deb}")
     check_sidecar(deb)
     try:
-        with tempfile.TemporaryDirectory(prefix="julia-deb-check-") as tmp_name:
+        with tempfile.TemporaryDirectory(prefix="genesys-da-deb-check-") as tmp_name:
             tmp = Path(tmp_name)
             result = subprocess.run(
                 ["dpkg-deb", "-x", str(deb), str(tmp)],

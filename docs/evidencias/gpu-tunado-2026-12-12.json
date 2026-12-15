@@ -15,7 +15,7 @@
   "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
  },
  "engine": {
-  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "path": ".build/qt-sdd/engine/genesys-da-inference-engine",
   "sha256": "73c5a477e628fa87dce9279ea09f70022e38b2cb295d7e823b7904f599466710"
  },
  "source_sha256": {
@@ -112,7 +112,7 @@
    "peak_rss_kib_median": 425234
   }
  },
- "command": "taskset -c 4-7 python3 qt/tests/gpu_tuning.py .build/qt-sdd/engine/julia-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --runs 2",
+ "command": "taskset -c 4-7 python3 qt/tests/gpu_tuning.py .build/qt-sdd/engine/genesys-da-inference-engine /tmp/opencode/models/LFM2.5-230M-Q4_K_M.gguf --runs 2",
  "conclusion": "En prefill largo, base (f32, SG16, lote 128) dio la mediana más baja (14,76 s). KV f16 fue más lento (16,85 s) y ahorró ~17 MiB de RSS. SG8 fue más lento (17,95 s). Lote 32 fue claramente peor (18,24 s); lote 64 quedó en 15,61 s. El KV fusionado no mostró una ventaja estable. En contexto 512, f16 fue ~10-15 % más lento que f32. Se mantiene f32, SG16 y lote 128 como valores por defecto, con las variantes accesibles por entorno.",
  "suite": {
   "ctest": "25/25",

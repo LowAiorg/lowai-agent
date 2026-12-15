@@ -34,7 +34,7 @@
   ],
   "commands": {
     "unit": "IH_TEST_MODEL_DIR=/tmp/opencode/models IH_TEST_DSPARK_TARGET=... IH_TEST_DSPARK_DRAFT=... .build/qt-sdd/engine/ihengine/ihengine_tests",
-    "e2e": "python3 qt/tests/dspark.py .build/qt-sdd/engine/julia-inference-engine TARGET DRAFT --max-tokens 24 --draft-tokens 4"
+    "e2e": "python3 qt/tests/dspark.py .build/qt-sdd/engine/genesys-da-inference-engine TARGET DRAFT --max-tokens 24 --draft-tokens 4"
   },
   "unit_result": {
     "checks_passed": 751,

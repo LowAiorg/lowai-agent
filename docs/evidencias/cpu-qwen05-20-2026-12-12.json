@@ -13,7 +13,7 @@
   "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
  },
  "engine": {
-  "path": ".build/qt-sdd/engine/julia-inference-engine",
+  "path": ".build/qt-sdd/engine/genesys-da-inference-engine",
   "sha256": "7935fc83de9676891a1c4881394216b85a483df7cf050f0f22a5939b11dff303"
  },
  "configuration": {

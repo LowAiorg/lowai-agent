@@ -3,7 +3,7 @@ warning: aten-ia@0.3.12: copied libllama-common.a (12652314 bytes)
 warning: aten-ia@0.3.12: copied libllama.a (8634200 bytes)
 warning: aten-ia@0.3.12: copied libggml-cpu.a (1453468 bytes)
 warning: aten-ia@0.3.12: copied libggml.a (61948 bytes)
-warning: aten-ia@0.3.12: using local prebuilt llama libs from /home/x/proyectos/aten-ia/JULIA/.build/libs-avx2
+warning: aten-ia@0.3.12: using local prebuilt llama libs from /home/x/proyectos/aten-ia/GENESYS/.build/libs-avx2
    Compiling aten-ia v0.3.12 (/home/x/proyectos/aten-ia/memvid-agent-core)
 warning: unused variable: `index`
    --> src/generation.rs:198:13

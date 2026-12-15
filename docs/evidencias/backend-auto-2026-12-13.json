@@ -1,12 +1,12 @@
 {
   "kind": "backend_auto_policy",
   "created_at": "2026-12-13",
-  "engine": ".build/qt-sdd/engine/julia-inference-engine",
-  "command": "python3 qt/tests/backend_auto.py .build/qt-sdd/engine/julia-inference-engine --lfm LFM2.5-230M --dense qwen2.5-0.5b",
+  "engine": ".build/qt-sdd/engine/genesys-da-inference-engine",
+  "command": "python3 qt/tests/backend_auto.py .build/qt-sdd/engine/genesys-da-inference-engine --lfm LFM2.5-230M --dense qwen2.5-0.5b",
   "result": {
     "dense_auto": "cpu",
     "lfm_auto": "opencl_gen9",
     "dense_override": "opencl_gen9"
   },
-  "rationale": "Dense Qwen2.5 is faster on CPU in the twenty-session series. LFM2 and grouped/expert models keep the tuned OpenCL path. An explicit JULIA_INFERENCE_BACKEND=opencl_gen9 still wins over auto."
+  "rationale": "Dense Qwen2.5 is faster on CPU in the twenty-session series. LFM2 and grouped/expert models keep the tuned OpenCL path. An explicit GENESYS_INFERENCE_BACKEND=opencl_gen9 still wins over auto."
 }

@@ -4,7 +4,7 @@
 #include "file_tools.h"
 #include "tool_proposal.h"
 #include "model_dialog.h"
-#ifdef JULIA_UI_MV2
+#ifdef GENESYS_UI_MV2
 #include "mv2_writer.h"
 #include "mv2_preflight.h"
 #include "mv2_search.h"
@@ -81,7 +81,7 @@ protected:
 
 // QMenu supports action tooltips directly. The menu bar needs to look up
 // the title under the pointer and limit the tooltip to its rectangle.
-class JuliaMenuBar : public QMenuBar {
+class GenesysMenuBar : public QMenuBar {
 protected:
     bool event(QEvent *event) override {
         if (event->type() != QEvent::ToolTip) return QMenuBar::event(event);
@@ -99,14 +99,14 @@ protected:
 class ChatWindow : public QWidget {
 public:
     ChatWindow() {
-        setWindowTitle("Julia");
+        setWindowTitle("Genesys Desktop Agent");
         resize(900, 760);
         setMinimumSize(360, 460);
         setObjectName("window");
         auto *root = new QVBoxLayout(this);
         root->setContentsMargins(22, 22, 22, 22);
         root->setSpacing(14);
-        auto *menuBar = new JuliaMenuBar;
+        auto *menuBar = new GenesysMenuBar;
         root->setMenuBar(menuBar);
         auto addMenu = [](auto *parent, const QString &title, const QString &tip) {
             auto *menu = parent->addMenu(title);
@@ -114,11 +114,11 @@ public:
             menu->menuAction()->setToolTip(tip);
             return menu;
         };
-        auto *chatMenu = addMenu(menuBar, "&Conversación", "Gestiona tus chats y los datos que recuerda Julia.");
+        auto *chatMenu = addMenu(menuBar, "&Conversación", "Gestiona tus chats y los datos que recuerda Genesys Desktop Agent.");
         auto *engineMenu = addMenu(menuBar, "&Motor", "Elige el modelo y dónde se ejecuta.");
         auto *projectMenu = addMenu(menuBar, "&Proyecto", "Trabaja con archivos de una carpeta local.");
         auto *viewMenu = addMenu(menuBar, "&Vista y voz", "Configura cómo ver y escuchar las respuestas.");
-        auto *helpMenu = addMenu(menuBar, "&Ayuda", "Consulta los primeros pasos y la versión de Julia.");
+        auto *helpMenu = addMenu(menuBar, "&Ayuda", "Consulta los primeros pasos y la versión de Genesys Desktop Agent.");
         auto addAction = [this](QMenu *menu, const QString &label, QStyle::StandardPixmap icon,
                                 const QString &tip) {
             auto *action = menu->addAction(style()->standardIcon(icon), label);
@@ -131,14 +131,14 @@ public:
         renameConversation_ = addAction(chatMenu, "&Renombrar…", QStyle::SP_FileDialogDetailedView,
             "Cambia el nombre de la conversación actual.");
         importMvp_ = addAction(chatMenu, "&Importar conversaciones…", QStyle::SP_DialogOpenButton,
-            "Copia conversaciones de la versión anterior de Julia sin modificar los originales.");
+            "Copia conversaciones de la versión anterior de Genesys Desktop Agent sin modificar los originales.");
         chatMenu->addSeparator();
         forgetMemory_ = addAction(chatMenu, "&Olvidar memoria de este chat…", QStyle::SP_DialogResetButton,
             "Deja de usar los datos recordados de este chat. Los mensajes se conservan.");
         forgetMemory_->setObjectName("forget-memory");
         connect(forgetMemory_, &QAction::triggered, this, [this] { forgetConversationMemory(); });
         shareMemory_ = addAction(chatMenu, "Compartir &memoria entre chats", QStyle::SP_DriveNetIcon,
-            "Permite a Julia usar datos recordados en otros chats de este equipo.");
+            "Permite a Genesys Desktop Agent usar datos recordados en otros chats de este equipo.");
         shareMemory_->setObjectName("share-memory");
         shareMemory_->setCheckable(true);
         connect(shareMemory_, &QAction::toggled, this, [this](bool enabled) {
@@ -147,7 +147,7 @@ public:
             status_->setText(enabled ? "Memoria compartida entre conversaciones activada."
                                      : "Memoria compartida entre conversaciones desactivada.");
         });
-#ifdef JULIA_UI_MV2
+#ifdef GENESYS_UI_MV2
         chatMenu->addSeparator();
         importMv2_ = addAction(chatMenu, "Re&tomar chat desde MV2…", QStyle::SP_DialogOpenButton,
             "Abre una conversación guardada en un archivo de memoria MV2.");
@@ -173,7 +173,7 @@ public:
             if (engineExecutable(name).isEmpty()) continue;
             auto *action = addAction(engineMenu_, name, QStyle::SP_ComputerIcon,
                 name == "llama.cpp" ? "Ejecuta el modelo con la biblioteca llama.cpp."
-                                    : "Usa el motor de Julia y permite elegir el dispositivo de cálculo.");
+                                    : "Usa el motor de Genesys Desktop Agent y permite elegir el dispositivo de cálculo.");
             engines->addAction(action);
             action->setCheckable(true);
             action->setData(name);
@@ -189,7 +189,7 @@ public:
             updateEngineMenu();
         });
         deviceMenu_ = addMenu(engineMenu, "Di&spositivo",
-            "Elige CPU, GPU o selección automática para el motor propio de Julia.");
+            "Elige CPU, GPU o selección automática para el motor propio de Genesys Desktop Agent.");
         deviceMenu_->setObjectName("inference-device-menu");
         auto *devices = new QActionGroup(this);
         for (const auto &item : {std::tuple{"CPU cuantizada", "cpu", "backend-cpu",
@@ -197,7 +197,7 @@ public:
                                  std::tuple{"OpenCL (GPU Intel)", "opencl_gen9", "backend-opencl",
                                             "Usa la gráfica Intel. Requiere un controlador OpenCL compatible."},
                                  std::tuple{"Automático", "auto", "backend-auto",
-                                            "Deja que Julia elija según el modelo y los dispositivos disponibles."}}) {
+                                            "Deja que Genesys Desktop Agent elija según el modelo y los dispositivos disponibles."}}) {
             auto *action = deviceMenu_->addAction(std::get<0>(item));
             action->setObjectName(std::get<2>(item));
             action->setToolTip(std::get<3>(item));
@@ -239,7 +239,7 @@ public:
         indexButton_->setObjectName("index-project");
         projectMenu->addSeparator();
         agentButton_ = addAction(projectMenu, "&Modo herramientas", QStyle::SP_ComputerIcon,
-            "Permite que Julia proponga operaciones sobre archivos. Tú confirmas cada operación.");
+            "Permite que Genesys Desktop Agent proponga operaciones sobre archivos. Tú confirmas cada operación.");
         agentButton_->setObjectName("tool-mode");
         agentButton_->setCheckable(true);
         speechAction_ = addAction(viewMenu, "&Leer respuestas en voz alta", QStyle::SP_MediaVolume,
@@ -269,23 +269,23 @@ public:
         guide->setObjectName("quick-help");
         guide->setShortcut(QKeySequence::HelpContents);
         connect(guide, &QAction::triggered, this, [this] {
-            showInfo("Guía rápida de Julia",
-                "<p>Julia es un asistente de inteligencia artificial que responde en tu equipo.</p>"
+            showInfo("Guía rápida de Genesys Desktop Agent",
+                "<p>Genesys Desktop Agent es un asistente de inteligencia artificial que responde en tu equipo.</p>"
                 "<p><b>1. Elige un modelo.</b> En Motor → Modelos, abre un archivo GGUF o descarga "
                 "un modelo del catálogo. La descarga necesita conexión a internet.</p>"
                 "<p><b>2. Conversa.</b> Escribe una pregunta y pulsa Intro para enviarla. "
                 "Usa Mayús+Intro para cambiar de línea. En Conversación puedes empezar otro chat "
-                "y elegir si Julia comparte recuerdos entre chats.</p>"
+                "y elegir si Genesys Desktop Agent comparte recuerdos entre chats.</p>"
                 "<p><b>3. Consulta tus archivos.</b> En Proyecto, elige una carpeta y pulsa "
                 "Indexar proyecto. Después puedes preguntar por su contenido.</p>"
                 "<p>En Vista y voz puedes activar la lectura en voz alta.</p>");
         });
-        auto *about = addAction(helpMenu, "&Acerca de Julia", QStyle::SP_MessageBoxInformation,
+        auto *about = addAction(helpMenu, "&Acerca de Genesys Desktop Agent", QStyle::SP_MessageBoxInformation,
             "Consulta la versión de la aplicación.");
-        about->setObjectName("about-julia");
+        about->setObjectName("about-genesys-da");
         connect(about, &QAction::triggered, this, [this] {
-            showInfo("Acerca de Julia", QString("<h2>Julia</h2><p>Versión %1</p>"
-                "<p>Asistente de inteligencia artificial local.</p>").arg(JULIA_VERSION));
+            showInfo("Acerca de Genesys Desktop Agent", QString("<h2>Genesys Desktop Agent</h2><p>Versión %1</p>"
+                "<p>Asistente de inteligencia artificial local.</p>").arg(GENESYS_VERSION));
         });
 
         auto *heading = new QHBoxLayout;
@@ -294,8 +294,8 @@ public:
         avatar_->setAlignment(Qt::AlignCenter);
         avatar_->setFixedSize(108, 108);
         auto *titles = new QVBoxLayout;
-        auto *title = new QLabel("Julia"); title->setObjectName("title");
-        status_ = new QLabel("Preparando Julia…");
+        auto *title = new QLabel("Genesys Desktop Agent"); title->setObjectName("title");
+        status_ = new QLabel("Preparando Genesys Desktop Agent…");
         status_->setObjectName("status");
         status_->setTextFormat(Qt::PlainText);
         status_->setWordWrap(true);
@@ -319,12 +319,12 @@ public:
         history_ = new QTextBrowser;
         history_->setOpenLinks(false);
         connect(history_, &QTextBrowser::anchorClicked, this, [this](const QUrl &url) {
-            if (url.scheme() == "julia-live" && draftStart_ >= 0) {
+            if (url.scheme() == "genesys-da-live" && draftStart_ >= 0) {
                 liveExpanded_ = !liveExpanded_;
                 refreshDraft();
                 return;
             }
-            if (url.scheme() != "julia-thinking") return;
+            if (url.scheme() != "genesys-da-thinking") return;
             const auto id = url.path();
             if (!thinkingOverrides_.remove(id)) thinkingOverrides_.insert(id);
             render(true);
@@ -332,7 +332,7 @@ public:
         history_->setObjectName("history");
         history_->setAccessibleName("Conversación");
         root->addWidget(history_, 1);
-        const QImage states(":/julia/states");
+        const QImage states(":/genesys-da/states");
         const int side = states.width() / 2;
         for (int i = 0; i < 4; ++i) {
             const auto frame = states.copy((i % 2) * side, (i / 2) * side, side, side);
@@ -348,7 +348,7 @@ public:
             painter.fillPath(corners, Qt::transparent);
             painter.end();
             history_->document()->addResource(QTextDocument::ImageResource,
-                QUrl(QString("julia-state:%1").arg(i)), icon);
+                QUrl(QString("genesys-da-state:%1").arg(i)), icon);
         }
         // Coalesce fast streams. Avatars signal activity, never estimated progress.
         draftTimer_.setInterval(100);
@@ -362,7 +362,7 @@ public:
             if (firstVisibleMs_ >= 0 || QStringLiteral("<think>").startsWith(partialReply_.trimmed())) return;
             if (MessageContent::splitModelReply(partialReply_).answer.trimmed().isEmpty()) return;
             firstVisibleMs_ = turnTimer_.elapsed();
-            showAvatar("reply", "Julia está respondiendo");
+            showAvatar("reply", "Genesys Desktop Agent está respondiendo");
             refreshDraft();
         });
         auto *composer = new QHBoxLayout;
@@ -374,7 +374,7 @@ public:
         input_->setAccessibleName("Mensaje");
         input_->setMaximumHeight(100);
         send_ = new QPushButton("Enviar"); send_->setObjectName("send");
-        send_->setToolTip("Envía el mensaje a Julia con Intro.");
+        send_->setToolTip("Envía el mensaje a Genesys Desktop Agent con Intro.");
         imageButton_ = new QPushButton("Imagen");
         imageButton_->setToolTip("Añadir imagen a la conversación; el modelo actual no puede analizarla");
         dictationButton_ = new QPushButton(style()->standardIcon(QStyle::SP_MediaPlay), "Dictar");
@@ -444,9 +444,9 @@ public:
         )");
         connect(send_, &QPushButton::clicked, this, [this] { submit(); });
         connect(modelsButton_, &QAction::triggered, this, [this] {
-            auto base = qEnvironmentVariable("JULIA_HOME");
-            if (base.isEmpty()) base = QDir::homePath() + "/.local/share/julia";
-            auto directory = qEnvironmentVariable("JULIA_MODEL_DIR");
+            auto base = qEnvironmentVariable("GENESYS_HOME");
+            if (base.isEmpty()) base = QDir::homePath() + "/.local/share/genesys-da";
+            auto directory = qEnvironmentVariable("GENESYS_MODEL_DIR");
             if (directory.isEmpty()) directory = QDir(base).filePath("models");
             ModelDialog dialog(modelDownloaderPath(), directory, backend_.canChooseModel(),
                                backend_.preferredBackend(), this);
@@ -461,7 +461,7 @@ public:
                 updateDeviceMenu();
                 if (!backend_.switchModel(path)) status_->setText("No se pudo cambiar de modelo. Espera a que termine el arranque y vuelve a intentarlo.");
             });
-            showAvatar("models", "Julia señala los modelos disponibles");
+            showAvatar("models", "Genesys Desktop Agent señala los modelos disponibles");
             dialog.exec();
             if (!backend_.busy()) hideDraft();
             updateAvatar();
@@ -567,7 +567,7 @@ public:
             if (!store_->setMemory(memory, &error))
                 status_->setText("No se pudo guardar la memoria: " + error);
         });
-#ifdef JULIA_UI_MV2
+#ifdef GENESYS_UI_MV2
         connect(&backend_, &Backend::rankingReceived, this, [this](const QJsonArray &scores) {
             if (pendingMv2Conversations_.isEmpty()) return;
             const auto conversations = pendingMv2Conversations_;
@@ -619,7 +619,7 @@ public:
             primeActiveConversation();
         });
         connect(&backend_, &Backend::requestFailed, this, [this](const QString &text) {
-#ifdef JULIA_UI_MV2
+#ifdef GENESYS_UI_MV2
             pendingMv2Conversations_.clear();
 #endif
             primePending_ = false;
@@ -631,7 +631,7 @@ public:
         connect(&backend_, &Backend::planReceived, this, [this](const QString &text) { handlePlan(text); });
         connect(&backend_, &Backend::indexCompleted, this, [this](const QString &text) { append("tool", text); });
         QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
-        const auto requestedEngine = qEnvironmentVariable("JULIA_ENGINE",
+        const auto requestedEngine = qEnvironmentVariable("GENESYS_ENGINE",
             saved.value("engine/implementation", "inference-engine").toString());
         if (!engineExecutable(requestedEngine).isEmpty()) engineName_ = requestedEngine;
         load();
@@ -640,12 +640,12 @@ public:
             const QSignalBlocker blocker(shareMemory_);
             shareMemory_->setChecked(saved.value("memory/shared", false).toBool());
         }
-        const auto environmentBackend = qEnvironmentVariable("JULIA_INFERENCE_BACKEND", qEnvironmentVariable("JULIA_IH_BACKEND")).trimmed();
+        const auto environmentBackend = qEnvironmentVariable("GENESYS_INFERENCE_BACKEND", qEnvironmentVariable("GENESYS_IH_BACKEND")).trimmed();
         backend_.setPreferredBackend(environmentBackend.isEmpty()
                                          ? saved.value("engine/backend", "cpu").toString()
                                          : environmentBackend);
         updateDeviceMenu();
-        const auto environmentModel = qEnvironmentVariable("JULIA_CPP_MODEL");
+        const auto environmentModel = qEnvironmentVariable("GENESYS_CPP_MODEL");
         const auto savedModel = saved.value("engine/model").toString();
         if (environmentModel.isEmpty() && !savedModel.isEmpty() && QFileInfo::exists(savedModel))
             backend_.setInitialModel(savedModel);
@@ -674,7 +674,7 @@ private:
         auto *dialog = new QMessageBox(QMessageBox::Information, title, body, QMessageBox::Close, this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         dialog->setTextFormat(Qt::RichText);
-        dialog->setIconPixmap(QIcon(":/julia/app").pixmap(84, 84));
+        dialog->setIconPixmap(QIcon(":/genesys-da/app").pixmap(84, 84));
         dialog->open();
     }
     bool ensureProject() {
@@ -685,8 +685,8 @@ private:
     }
     static QString engineExecutable(const QString &name) {
         QString executable;
-        if (name == "inference-engine") executable = "julia-inference-engine";
-        else if (name == "llama.cpp") executable = "julia-engine-cpp";
+        if (name == "inference-engine") executable = "genesys-da-inference-engine";
+        else if (name == "llama.cpp") executable = "genesys-da-engine-cpp";
         else return {};
         const auto base = QCoreApplication::applicationDirPath();
         for (const auto &candidate : {base + "/engine/" + executable, base + "/" + executable})
@@ -694,18 +694,18 @@ private:
         return QStandardPaths::findExecutable(executable);
     }
     QString backendPath() const {
-        const auto configured = qEnvironmentVariable("JULIA_BACKEND");
+        const auto configured = qEnvironmentVariable("GENESYS_BACKEND");
         if (!configured.isEmpty()) return configured;
         const auto executable = engineExecutable(engineName_);
         if (!executable.isEmpty()) return executable;
-        return engineName_ == "llama.cpp" ? QStringLiteral("julia-engine-cpp")
-                                          : QStringLiteral("julia-inference-engine");
+        return engineName_ == "llama.cpp" ? QStringLiteral("genesys-da-engine-cpp")
+                                          : QStringLiteral("genesys-da-inference-engine");
     }
     void updateEngineMenu() {
         for (auto *action : engineMenu_->actions())
             action->setChecked(action->data().toString() == engineName_);
         engineMenu_->setEnabled(!engineMenu_->actions().isEmpty() &&
-                                qEnvironmentVariableIsEmpty("JULIA_BACKEND") &&
+                                qEnvironmentVariableIsEmpty("GENESYS_BACKEND") &&
                                 !agentActive_ && backend_.canChooseModel());
         updateDeviceMenu();
     }
@@ -714,21 +714,21 @@ private:
         for (auto *action : deviceMenu_->actions())
             action->setChecked(action->data().toString() == backend_.preferredBackend());
         deviceMenu_->setEnabled(engineName_ == "inference-engine" &&
-                                qEnvironmentVariableIsEmpty("JULIA_BACKEND") &&
+                                qEnvironmentVariableIsEmpty("GENESYS_BACKEND") &&
                                 !agentActive_ && backend_.canChooseModel());
     }
     static QString modelDownloaderPath() {
-        const auto configured = qEnvironmentVariable("JULIA_MODEL_DOWNLOADER");
+        const auto configured = qEnvironmentVariable("GENESYS_MODEL_DOWNLOADER");
         if (!configured.isEmpty()) return configured;
         const auto base = QCoreApplication::applicationDirPath();
-        for (const auto &candidate : {base + "/engine/julia-model-download", base + "/julia-model-download"})
+        for (const auto &candidate : {base + "/engine/genesys-da-model-download", base + "/genesys-da-model-download"})
             if (QFileInfo(candidate).isExecutable()) return candidate;
-        return QStringLiteral("julia-model-download");
+        return QStringLiteral("genesys-da-model-download");
     }
     static QString defaultModelDirectory() {
-        auto base = qEnvironmentVariable("JULIA_HOME");
-        if (base.isEmpty()) base = QDir::homePath() + "/.local/share/julia";
-        auto directory = qEnvironmentVariable("JULIA_MODEL_DIR");
+        auto base = qEnvironmentVariable("GENESYS_HOME");
+        if (base.isEmpty()) base = QDir::homePath() + "/.local/share/genesys-da";
+        auto directory = qEnvironmentVariable("GENESYS_MODEL_DIR");
         if (directory.isEmpty()) directory = QDir(base).filePath("models");
         return directory;
     }
@@ -739,7 +739,7 @@ private:
                            const QString &savedModel) {
         if (!environmentModel.isEmpty()) return false;
         if (!savedModel.isEmpty() && QFileInfo::exists(savedModel)) return false;
-        if (qEnvironmentVariable("JULIA_AUTO_MODEL") == "0") return false;
+        if (qEnvironmentVariable("GENESYS_AUTO_MODEL") == "0") return false;
         const auto directory = defaultModelDirectory();
         const auto path = QDir(directory).filePath("lfm2.5-230m.gguf");
         if (!QFileInfo::exists(path)) {
@@ -803,7 +803,7 @@ private:
     }
 
     static QString previewDirectory() {
-        auto dir = qEnvironmentVariable("JULIA_QT_HOME");
+        auto dir = qEnvironmentVariable("GENESYS_QT_HOME");
         if (!dir.isEmpty()) {
             QDir().mkpath(dir);
             QFile::setPermissions(dir, QFileDevice::ReadOwner |
@@ -813,8 +813,8 @@ private:
         }
         static QString cached;
         if (cached.isEmpty()) {
-            const auto base = QDir::homePath() + "/.local/share/julia/qt";
-            const auto old = QDir::homePath() + "/.local/share/julia-qt-preview";
+            const auto base = QDir::homePath() + "/.local/share/genesys-da/qt";
+            const auto old = QDir::homePath() + "/.local/share/genesys-da-qt-preview";
             if (!QDir(base).exists() && QDir(old).exists()) QDir().rename(old, base);
             cached = base;
         }
@@ -825,8 +825,8 @@ private:
         return cached;
     }
     static QString mvpConversationsDirectory() {
-        auto base = qEnvironmentVariable("JULIA_HOME");
-        if (base.isEmpty()) base = QDir::homePath() + "/.local/share/julia";
+        auto base = qEnvironmentVariable("GENESYS_HOME");
+        if (base.isEmpty()) base = QDir::homePath() + "/.local/share/genesys-da";
         return QDir(base).filePath("conversations");
     }
     void load() {
@@ -859,7 +859,7 @@ private:
         primePending_ = true;
         primeActiveConversation();
     }
-#ifdef JULIA_UI_MV2
+#ifdef GENESYS_UI_MV2
     bool importMv2Conversation(const Mv2Conversation &conversation) {
         QString error;
         if (!store_->importPreview(conversation.history, &error, conversation.title)) {
@@ -964,14 +964,14 @@ private:
             return;
         }
         const auto path = QFileDialog::getSaveFileName(this, "Crear directorio para la memoria MV2",
-                                                       QDir::home().filePath("julia-memory"));
+                                                       QDir::home().filePath("genesys-da-memory"));
         if (path.isEmpty()) return;
         const auto frame = [time = now.toSecsSinceEpoch()](const QJsonObject &payload, const QJsonArray &tags) {
             const auto bytes = QJsonDocument(payload).toJson(QJsonDocument::Compact);
             return QJsonObject{{"timestamp", time}, {"etiquetas", tags},
                                {"contenido_base64", QString::fromLatin1(bytes.toBase64())}};
         };
-        const auto core = frame({{"agent", "Julia"}, {"version", "1.0.0"}, {"created_at", timestamp}},
+        const auto core = frame({{"agent", "Genesys Desktop Agent"}, {"version", "1.0.0"}, {"created_at", timestamp}},
                                 {"type=core", "section=identity"});
         QJsonObject conversation{{"id", active.value("id")}, {"timestamp", timestamp},
                                  {"messages", messages}, {"model_used", QString()}, {"tokens_used", 0}};
@@ -1035,15 +1035,15 @@ private:
         if (messages.isEmpty()) {
             html += QStringLiteral(
                 "<div style='text-align:center;margin-top:24px'>"
-                "<img src=':/julia/welcome' width='%1' alt='Julia sonriendo frente al ordenador'>"
-                "<p style='color:#b4bdd5;margin-top:18px'>Hola, soy Julia. ¿En qué puedo ayudarte?</p>"
+                "<img src=':/genesys-da/welcome' width='%1' alt='Genesys Desktop Agent sonriendo frente al ordenador'>"
+                "<p style='color:#b4bdd5;margin-top:18px'>Hola, soy Genesys Desktop Agent. ¿En qué puedo ayudarte?</p>"
                 "<p style='color:#8792ad;font-size:12px'>Intro para enviar · Mayús+Intro para una línea nueva</p>"
                 "</div>").arg(qMin(450, width() - 112));
         }
         for (const auto &value : messages) {
             const auto item = value.toObject();
             const auto role = item.value("role").toString();
-            const auto name = role == "user" ? "Tú" : role == "error" ? "Aviso" : role == "tool" ? "Herramienta" : "Julia";
+            const auto name = role == "user" ? "Tú" : role == "error" ? "Aviso" : role == "tool" ? "Herramienta" : "Genesys Desktop Agent";
             const auto color = role == "user" ? "#ffab80" : role == "error" ? "#ff8b8b" : "#d8c8ff";
             const auto blocks = item.value("blocks").isArray() ? item.value("blocks").toArray() : MessageContent::fromText(item.value("text").toString());
             const auto stamp = QDateTime::fromString(item.value("timestamp").toString(), Qt::ISODate);
@@ -1058,7 +1058,7 @@ private:
                 if (type == "thinking") {
                     const auto id = item.value("id").toString();
                     const bool open = expandThinking_ != thinkingOverrides_.contains(id);
-                    reasoning += QString("<p><a style='color:#c6b7ff' href='julia-thinking:%1'>%2 razonamiento</a></p>")
+                    reasoning += QString("<p><a style='color:#c6b7ff' href='genesys-da-thinking:%1'>%2 razonamiento</a></p>")
                                 .arg(id.toHtmlEscaped(), open ? "▾ Ocultar" : "▸ Mostrar");
                     if (open) reasoning += "<p style='color:#b4bdd5'>" +
                         block.value("text").toString().toHtmlEscaped().replace('\n', "<br>") + "</p>";
@@ -1070,12 +1070,12 @@ private:
                 if (encoded.size() > 7 * 1024 * 1024) continue;
                 const auto image = decodeImage(QByteArray::fromBase64(encoded));
                 if (!image.isNull()) history_->document()->addResource(QTextDocument::ImageResource,
-                    QUrl("julia-image:" + block.value("id").toString()), image);
+                    QUrl("genesys-da-image:" + block.value("id").toString()), image);
             }
             const auto body = MessageContent::asHtml(visible);
             if (role == "assistant") {
                 html += QString("<table cellspacing='0' cellpadding='0' style='margin-top:16px'><tr>"
-                                "<td valign='top'><img src=':/julia/avatar' width='60' height='60' alt='Julia'></td>"
+                                "<td valign='top'><img src=':/genesys-da/avatar' width='60' height='60' alt='Genesys Desktop Agent'></td>"
                                 "<td style='padding-left:10px'>%1%2</td></tr></table>").arg(label, reasoning + body);
             } else {
                 html += QString("<p style='margin-top:16px'>%1</p>%2").arg(label, body);
@@ -1132,7 +1132,7 @@ private:
         }
         const auto choice = QMessageBox::question(
             this, "Olvidar memoria",
-            "Julia dejará de usar los datos recordados de esta conversación.\n"
+            "Genesys Desktop Agent dejará de usar los datos recordados de esta conversación.\n"
             "Los mensajes seguirán visibles, pero no se recuperarán como memoria.",
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         if (choice != QMessageBox::Yes) return;
@@ -1141,7 +1141,7 @@ private:
             QMessageBox::warning(this, "Olvidar memoria", error);
             return;
         }
-        status_->setText("Julia ha olvidado la memoria de esta conversación.");
+        status_->setText("Genesys Desktop Agent ha olvidado la memoria de esta conversación.");
         updateSend();
     }
 
@@ -1259,7 +1259,7 @@ private:
         }
         const auto path = proposal.args.value("path").toString();
         QMessageBox confirm(QMessageBox::Question, "Confirmar herramienta",
-                            "Julia propone «" + proposal.name + "».\nProyecto: " + projectRoot_ + "\nRuta: " + path,
+                            "Genesys Desktop Agent propone «" + proposal.name + "».\nProyecto: " + projectRoot_ + "\nRuta: " + path,
                             QMessageBox::Yes | QMessageBox::No, this);
         confirm.setDefaultButton(QMessageBox::No);
         if (proposal.name == "fs.create") confirm.setDetailedText(proposal.args.value("content").toString());
@@ -1291,26 +1291,26 @@ private:
             return;
         }
         status_->setText("Escuchando… Pulsa Terminar dictado cuando acabes.");
-        dictation_.start(QCoreApplication::applicationDirPath() + "/julia-dictate", QStringList{});
+        dictation_.start(QCoreApplication::applicationDirPath() + "/genesys-da-dictate", QStringList{});
     }
     void showAvatar(const QString &asset, const QString &description) {
         if (avatar_->property("asset").toString() == asset) return;
         avatar_->setProperty("asset", asset);
         avatar_->setAccessibleName(description);
         const auto ratio = avatar_->devicePixelRatioF();
-        auto image = QPixmap(QStringLiteral(":/julia/") + asset).scaled(avatar_->size() * ratio, Qt::KeepAspectRatio,
+        auto image = QPixmap(QStringLiteral(":/genesys-da/") + asset).scaled(avatar_->size() * ratio, Qt::KeepAspectRatio,
                                                        Qt::SmoothTransformation);
         image.setDevicePixelRatio(ratio);
         avatar_->setPixmap(image);
     }
     void updateAvatar() {
-        if (dictation_.state() == QProcess::Running) { showAvatar("listening", "Julia escucha el dictado"); return; }
+        if (dictation_.state() == QProcess::Running) { showAvatar("listening", "Genesys Desktop Agent escucha el dictado"); return; }
         switch (backend_.activity()) {
-        case Backend::Activity::Offline: showAvatar("offline", "Julia está desconectada"); break;
-        case Backend::Activity::Loading: showAvatar("app", "Julia está cargando"); break;
-        case Backend::Activity::Ready: showAvatar("ready", "Julia está lista"); break;
-        case Backend::Activity::Generating: showAvatar("thinking", "Julia está generando"); break;
-        case Backend::Activity::Indexing: showAvatar("working", "Julia está indexando el proyecto"); break;
+        case Backend::Activity::Offline: showAvatar("offline", "Genesys Desktop Agent está desconectada"); break;
+        case Backend::Activity::Loading: showAvatar("app", "Genesys Desktop Agent está cargando"); break;
+        case Backend::Activity::Ready: showAvatar("ready", "Genesys Desktop Agent está lista"); break;
+        case Backend::Activity::Generating: showAvatar("thinking", "Genesys Desktop Agent está generando"); break;
+        case Backend::Activity::Indexing: showAvatar("working", "Genesys Desktop Agent está indexando el proyecto"); break;
         }
     }
     void setMetrics(const QString &text) {
@@ -1342,11 +1342,11 @@ private:
         const auto reply = MessageContent::splitModelReply(partialReply_);
         const bool answering = firstVisibleMs_ >= 0;
         const auto stage = answering ? "Respondiendo" : reply.thinking.isEmpty() ? "Preparando respuesta…" : "Razonando…";
-        auto html = QString("<img src='julia-state:%1' width='60' height='60' style='vertical-align:middle'>"
-                            "&nbsp; <b style='color:#d8c8ff'>Julia</b> · <span style='color:#c6b7ff'>%2</span>")
+        auto html = QString("<img src='genesys-da-state:%1' width='60' height='60' style='vertical-align:middle'>"
+                            "&nbsp; <b style='color:#d8c8ff'>Genesys Desktop Agent</b> · <span style='color:#c6b7ff'>%2</span>")
                         .arg(draftFrame_).arg(stage);
         if (!reply.thinking.isEmpty()) {
-            html += QString("<p><a style='color:#c6b7ff' href='julia-live:thinking'>%1 razonamiento</a></p>")
+            html += QString("<p><a style='color:#c6b7ff' href='genesys-da-live:thinking'>%1 razonamiento</a></p>")
                         .arg(liveExpanded_ ? "▾ Ocultar" : "▸ Mostrar");
             if (liveExpanded_) html += "<p style='color:#b4bdd5'>" +
                 reply.thinking.toHtmlEscaped().replace('\n', "<br>") + "</p>";
@@ -1385,7 +1385,7 @@ private:
         updateEngineMenu();
         const bool available = store_ && !backend_.busy() && !agentActive_;
         const bool dictating = dictation_.state() != QProcess::NotRunning;
-#ifdef JULIA_UI_MV2
+#ifdef GENESYS_UI_MV2
         importMv2_->setEnabled(available && !dictating);
         searchMv2_->setEnabled(available && !dictating);
         exportMv2_->setEnabled(available && !dictating);
@@ -1431,7 +1431,7 @@ private:
     QString projectRoot_;
     QAction *agentButton_ = nullptr;
     QAction *cancelButton_ = nullptr;
-#ifdef JULIA_UI_MV2
+#ifdef GENESYS_UI_MV2
     QAction *importMv2_ = nullptr;
     QAction *searchMv2_ = nullptr;
     QAction *exportMv2_ = nullptr;
@@ -1467,9 +1467,9 @@ private:
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
-    QApplication::setApplicationName("Julia");
-    QApplication::setApplicationVersion(JULIA_VERSION);
-    QApplication::setWindowIcon(QIcon(":/julia/app"));
+    QApplication::setApplicationName("Genesys Desktop Agent");
+    QApplication::setApplicationVersion(GENESYS_VERSION);
+    QApplication::setWindowIcon(QIcon(":/genesys-da/app"));
     ChatWindow window;
     window.show();
     return app.exec();

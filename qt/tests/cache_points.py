@@ -16,11 +16,11 @@ import tempfile
 
 class Engine:
     def __init__(self, engine, model, backend, context):
-        self.home = tempfile.TemporaryDirectory(prefix="julia-cache-points-")
-        env = dict(os.environ, JULIA_HOME=self.home.name, JULIA_CPP_MODEL=model,
-                   JULIA_CPP_CONTEXT=str(context), JULIA_CPP_MAX_TOKENS="16",
-                   JULIA_CPP_TEMPERATURE="0",
-                   JULIA_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
+        self.home = tempfile.TemporaryDirectory(prefix="genesys-da-cache-points-")
+        env = dict(os.environ, GENESYS_HOME=self.home.name, GENESYS_CPP_MODEL=model,
+                   GENESYS_CPP_CONTEXT=str(context), GENESYS_CPP_MAX_TOKENS="16",
+                   GENESYS_CPP_TEMPERATURE="0",
+                   GENESYS_INFERENCE_BACKEND=backend, IH_CPU_THREADS="4")
         self.process = subprocess.Popen(
             [engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             text=True, bufsize=1)
@@ -104,9 +104,9 @@ if __name__ == "__main__":
     parser.add_argument("--turns", type=int, default=12)
     parser.add_argument("--context", type=int, default=512)
     args = parser.parse_args()
-    model = args.model or os.environ.get("JULIA_TEST_MODEL")
+    model = args.model or os.environ.get("GENESYS_TEST_MODEL")
     if not model:
-        print("cache points: se omite, configura JULIA_TEST_MODEL o pasa un GGUF")
+        print("cache points: se omite, configura GENESYS_TEST_MODEL o pasa un GGUF")
         sys.exit(0)
     try:
         verify(str(Path(args.engine).resolve()), str(Path(model).resolve()),

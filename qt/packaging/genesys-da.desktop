@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Julia
+Name=Genesys Desktop Agent
 Comment=Asistente local con inferencia en C++
-Exec=julia
-Icon=julia
+Exec=genesys-da
+Icon=genesys-da
 Terminal=false
 Categories=Utility;
