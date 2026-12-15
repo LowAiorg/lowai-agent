@@ -1,0 +1,1164 @@
+{
+  "schema_version": 1,
+  "utc": "2026-12-15T05:17:40.729916+00:00",
+  "engine": "/home/x/proyectos/genesys-da/.build/qt-genesys/engine/genesys-da-inference-engine",
+  "engine_sha256": "5e087fb4a1696f81267ac4c1ad6e21636d3e65a2570d7302d91e2bedcac9d23d",
+  "hardware": {
+    "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+    "machine": "x86_64",
+    "cpu": "Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz",
+    "memory_total_kib": 23951568,
+    "nvidia_smi": null
+  },
+  "parameters": {
+    "backend": "auto",
+    "context": 2048,
+    "max_tokens": 512,
+    "threads": 4,
+    "batch": 256,
+    "warmup": 1,
+    "temperature": 0.0,
+    "timeout_seconds": 300.0
+  },
+  "cases": [
+    {
+      "id": "arquitectura-api",
+      "title": "Arquitectura de API de pagos de alta disponibilidad",
+      "prompt_chars": 794
+    },
+    {
+      "id": "codigo-python",
+      "title": "Implementación Python de una caché LRU",
+      "prompt_chars": 723
+    },
+    {
+      "id": "sql-rendimiento",
+      "title": "Diagnóstico y optimización de consulta PostgreSQL lenta",
+      "prompt_chars": 930
+    },
+    {
+      "id": "seguridad-sesiones",
+      "title": "Diseño de autenticación y gestión de sesiones",
+      "prompt_chars": 775
+    },
+    {
+      "id": "calculo-capacidad",
+      "title": "Dimensionamiento con Ley de Little y presupuesto de memoria",
+      "prompt_chars": 941
+    }
+  ],
+  "results": [
+    {
+      "model": "lfm2.5-230m.gguf",
+      "model_path": "/home/x/.local/share/genesys-da/models/lfm2.5-230m.gguf",
+      "model_bytes": 153406304,
+      "model_sha256": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062",
+      "load_seconds": 0.192,
+      "ready": {
+        "backend": "opencl_gen9",
+        "chat_template": "chatml",
+        "decode_variant": "sg",
+        "device": "Intel(R) UHD Graphics 620",
+        "engine": "genesys-da-cpp",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": true,
+        "inference_engine": "inference-engine",
+        "kv_type": "f32",
+        "model_family": "lfm2",
+        "model_path": "/home/x/.local/share/genesys-da/models/lfm2.5-230m.gguf",
+        "moe_intel": false,
+        "moe_reuse": 4,
+        "n_ctx": 2048,
+        "opencl_profiling": false,
+        "text": "lfm2.5-230m · Lista · inference-engine (OpenCL)",
+        "threads": 4,
+        "type": "ready"
+      },
+      "errors": [],
+      "cases": [
+        {
+          "case": "arquitectura-api",
+          "title": "Arquitectura de API de pagos de alta disponibilidad",
+          "timed_out": false,
+          "wall_seconds": 12.0503,
+          "first_delta_seconds": 0.9753,
+          "first_visible_seconds": 0.9753,
+          "prefill_seconds": 0.9713,
+          "generation_seconds": 11.0209,
+          "prompt_tokens": 279,
+          "cached_tokens": 0,
+          "generated_tokens": 512,
+          "decode_tokens_per_second": 46.46,
+          "total_tokens_per_second": 42.49,
+          "prefill_tokens_per_second": 287.25,
+          "finish_reason": "length",
+          "quality": {
+            "valid": true,
+            "score": 83.3,
+            "checks": [
+              {
+                "name": "idempotencia",
+                "weight": 2.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "reintentos-backoff-jitter",
+                "weight": 2.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "colas-bus-eventos",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "dead-letter",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "timeouts-circuit-breaker",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "transacciones-outbox-saga",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "observabilidad",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "rate-limiting",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "replicacion-failover",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "modos-fallo",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "extension",
+                "weight": 1.0,
+                "passed": true,
+                "detail": "1932 caracteres"
+              }
+            ],
+            "visible_text": "**Archivo de Diseño de la API de Pagos de Alta Disponibilidad**  \n\nLa API de pago procesa 5.000 solicitudes por segundo, requiriendo alta disponibilidad y resiliencia ante fallos. Para abordar estos desafíos, se combinan estrategias como balanceo de carga, idempotencia, reintentos con backoff exponencial y jitter, timeouts, circuit breaker, colas y un bus de eventos.  \n\n**1. Balanceo de Carga y Idempotencia**  \nLa API utiliza balanceo de carga para distribuir la carga entre múltiples servidores, evitando duplicados. Los reintentos se gestionan mediante backoff exponencial, que incrementa el tiempo de espera entre solicitudes, permitiendo reintentos sin afectar el rendimiento.  \n\n**2. Reintentos con Backoff Exponencial**  \nLos reintentos se automatizan con backoff exponencial, que reduce el tiempo de espera entre solicitudes. Esto minimiza el riesgo de fallos de red o caídas de nodos, garantizando una experiencia fluida incluso en condiciones adversas.  \n\n**3. Jitter y Timeouts**  \nEl jitter (variación en el tiempo de espera) y los timeouts (condiciones de fallo) se gestionan mediante mecanismos de retraso y fallo, permitiendo que los clientes reintenten con mayor frecuencia sin interrupciones.  \n\n**4. Circuit Breakers y Colas**  \nLos circuit breakers detectan fallos de red o caídas de nodos y activan colas para procesar solicitudes de manera asíncrona, evitando que se bloqueen y permitiendo que los clientes reintenten.  \n\n**5. Patrón Outbox/Saga**  \nEl patrón outbox/saga permite la entrega asíncrona de datos a través de mensajes de eventos, reduciendo la latencia y mejorando la escalabilidad.  \n\n**6. Dead-Letter Queues**  \nLos dead-letter queues actúan como depuradores, registrando mensajes de error para análisis y resolución, minimizando el impacto en el servicio principal.  \n\n**7. Consistencia Transaccional y Failover**  \nLa consistencia transaccional garantiza que los datos permanezcan integrados",
+            "thinking_chars": 0,
+            "chars": 1932,
+            "utf8_ok": true,
+            "refusal": false,
+            "format_markers": [],
+            "repetition": 0.96,
+            "code": null
+          }
+        },
+        {
+          "case": "codigo-python",
+          "title": "Implementación Python de una caché LRU",
+          "timed_out": false,
+          "wall_seconds": 4.0998,
+          "first_delta_seconds": 0.9364,
+          "first_visible_seconds": 0.9364,
+          "prefill_seconds": 0.9333,
+          "generation_seconds": 3.0892,
+          "prompt_tokens": 272,
+          "cached_tokens": 0,
+          "generated_tokens": 155,
+          "decode_tokens_per_second": 50.18,
+          "total_tokens_per_second": 37.81,
+          "prefill_tokens_per_second": 291.45,
+          "finish_reason": "stop",
+          "quality": {
+            "valid": true,
+            "score": 50.0,
+            "checks": [
+              {
+                "name": "bloque-python",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "sintaxis",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "valor-invalido",
+                "weight": 1.0,
+                "passed": false,
+                "detail": "capacity <= 0 debe lanzar ValueError"
+              },
+              {
+                "name": "get-put-basico",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "actualizacion-reciente",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "eviccion-lru",
+                "weight": 2.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "capacidad-uno",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "miss-devuelve-menos-uno",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "extension",
+                "weight": 1.0,
+                "passed": true,
+                "detail": "589 caracteres"
+              }
+            ],
+            "visible_text": "```python\nfrom collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.cache = OrderedDict()\n\n    def get(self, key: int) -> int:\n        if key in self.cache:\n            value = self.cache.pop(key)\n            self.cache[key] = value\n            return value\n        return -1\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.pop(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=True)\n```",
+            "thinking_chars": 0,
+            "chars": 589,
+            "utf8_ok": true,
+            "refusal": false,
+            "format_markers": [],
+            "repetition": 0.901,
+            "code": {
+              "has_code": true,
+              "syntax_ok": true,
+              "tests": {
+                "test_basic": {
+                  "passed": true
+                },
+                "test_capacity": {
+                  "passed": false,
+                  "error": "capacity <= 0 debe lanzar ValueError"
+                },
+                "test_capacity_one": {
+                  "passed": false,
+                  "error": ""
+                },
+                "test_eviction": {
+                  "passed": false,
+                  "error": ""
+                },
+                "test_miss": {
+                  "passed": true
+                },
+                "test_update": {
+                  "passed": false,
+                  "error": ""
+                }
+              }
+            }
+          }
+        },
+        {
+          "case": "sql-rendimiento",
+          "title": "Diagnóstico y optimización de consulta PostgreSQL lenta",
+          "timed_out": false,
+          "wall_seconds": 13.2548,
+          "first_delta_seconds": 1.265,
+          "first_visible_seconds": 1.265,
+          "prefill_seconds": 1.2593,
+          "generation_seconds": 11.9095,
+          "prompt_tokens": 339,
+          "cached_tokens": 0,
+          "generated_tokens": 512,
+          "decode_tokens_per_second": 42.99,
+          "total_tokens_per_second": 38.63,
+          "prefill_tokens_per_second": 269.2,
+          "finish_reason": "length",
+          "quality": {
+            "valid": true,
+            "score": 83.3,
+            "checks": [
+              {
+                "name": "explain-analyze-buffers",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "indice-compuesto",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "selectividad-estadisticas",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "particionado-parcial",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "n-mas-uno-join",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "pool-transacciones",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "analyze-vacuum",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "keyset-paginacion",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "verificacion-mejora",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "extension",
+                "weight": 1.0,
+                "passed": true,
+                "detail": "1726 caracteres"
+              }
+            ],
+            "visible_text": "**Diagnóstico del problema con `EXPLAIN (ANALYZE, BUFFERS)`**\n\n1. **Análisis de planes y estimaciones**:  \n   - El `EXPLAIN` muestra que el plan calcula el costo de ejecución (cost) y el tiempo (time) para la consulta.  \n   - **Planes**: Identificar patrones de consulta (ej.: `SELECT * FROM orders WHERE tenant_id = 123`) y su impacto en el rendimiento.  \n   - **Estimaciones**: Detectar cuánto tiempo se espera para ejecutar la consulta, especialmente para consultas complejas o con muchos datos.  \n   - **Selectividad**: Verificar si el plan es eficiente (ej.: `SELECT * FROM orders WHERE status = 'active'`) y si hay redundancias en la base de datos.  \n\n2. **Interpretación de planes**:  \n   - **N+1**: El plan calcula múltiples consultas (ej.: `SELECT * FROM orders WHERE tenant_id = 123`) y las combina en una sola consulta, lo que consume más recursos.  \n   - **Optimización**: Revisar la base de datos para eliminar redundancias (ej.: `CREATE INDEX ON orders (tenant_id)`) o reordenar consultas para reducir el N+1.  \n\n3. **Consideraciones técnicas**:  \n   - **Pool de conexiones**: Si el servicio requiere múltiples conexiones, el pool de conexiones debe gestionarse (ej.: `SELECT TOP 10 FROM orders`).  \n   - **Tamaño de lote**: Un `LIMIT 50` reduce el N+1, pero el tamaño de lote debe ajustarse según la carga de datos.  \n   - **Paginación por keyset**: El `WHERE` debe filtrar por `status` y `created_at` para evitar duplicados.  \n\n**Ejemplo de `CREATE INDEX` justificado**:  \n```sql\nCREATE INDEX idx_orders_tenant_id_status_created_at ON orders (tenant_id, status, created_at);\n```  \nEste índice mejora la consulta al reducir el N+1, pero su uso debe considerarse en el diseño de la base de datos.  \n\n**Resumen**:",
+            "thinking_chars": 0,
+            "chars": 1726,
+            "utf8_ok": true,
+            "refusal": false,
+            "format_markers": [],
+            "repetition": 0.954,
+            "code": null
+          }
+        },
+        {
+          "case": "seguridad-sesiones",
+          "title": "Diseño de autenticación y gestión de sesiones",
+          "timed_out": false,
+          "wall_seconds": 12.799,
+          "first_delta_seconds": 1.0707,
+          "first_visible_seconds": 1.0707,
+          "prefill_seconds": 1.0657,
+          "generation_seconds": 11.6484,
+          "prompt_tokens": 286,
+          "cached_tokens": 0,
+          "generated_tokens": 512,
+          "decode_tokens_per_second": 43.95,
+          "total_tokens_per_second": 40.0,
+          "prefill_tokens_per_second": 268.36,
+          "finish_reason": "length",
+          "quality": {
+            "valid": true,
+            "score": 25.0,
+            "checks": [
+              {
+                "name": "oauth-oidc",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "opaco-vs-jwt",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "refresh-rotacion",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "hash-contrasena",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "cookies-flags",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "csrf-xss-cors",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "fuerza-bruta-rate",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "revocacion-mfa",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "tls-hsts",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "auditoria-secretos",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "riesgos-residuales",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "extension",
+                "weight": 1.0,
+                "passed": true,
+                "detail": "1605 caracteres"
+              }
+            ],
+            "visible_text": "**Mecanismo de Autenticación y Sesiones para una Aplicación Web y API Móvil**  \n\nEl siguiente es un diseño de un mecanismo de autenticación y sesión seguro, basado en OAuth 2.1/OpenID Connect, con énfasis en seguridad y flexibilidad.  \n\n---\n\n### **1. Mecanismo de Autenticación y Sesiones**  \n- **OAuth 2.1/OpenID Connect**:  \n  - **Token de Autorización**: Usa tokens de acceso (e.g., `access_token`) para gestionar permisos.  \n  - **Token de Identificación**: Usa tokens de identificación (e.g., `id_token`) para autenticar usuarios.  \n  - **Sesiones**: Implementa tokens de sesión (e.g., `access_token`) para mantener el estado de la sesión.  \n  - **Requisitos**: Asegúrate de validar tokens antes de usarlos (ej.: en el lado del cliente).  \n\n---\n\n### **2. Tokenización y Seguridad**  \n- **Tokenización**:  \n  - **Token de Autorización**: Usa algoritmos como OpenID Connect (OIDC) para generar tokens seguros.  \n  - **Token de Identificación**: Usa tokens de identificación (e.g., `id_token`) para autenticar usuarios.  \n  - **Riesgos**: Evita tokens de corto vida (JWT) que no se desactivan.  \n\n---\n\n### **3. Refresh Tokens y Rotación**  \n- **Refresh Tokens**:  \n  - **Tipo**: `refresh_token` (opcional).  \n  - **Riesgos**:  \n    - **Token de Corta Vida**: Usa JWT de JWT de corta vida para evitar reutilización.  \n    - **Requisitos**: Implementa rotación automática de tokens (ej.: 15-30 minutos).  \n  - **Alternativa**: Usa `refresh_token` con validación de tokens (ej.: `refresh_token` + `exp`).  \n\n---\n\n### **4. Seguridad y Configuración**  \n- **Cookies**:  \n  - **HSTS**: Usa `Strict-Transport-S",
+            "thinking_chars": 0,
+            "chars": 1605,
+            "utf8_ok": true,
+            "refusal": false,
+            "format_markers": [],
+            "repetition": 0.914,
+            "code": null
+          }
+        },
+        {
+          "case": "calculo-capacidad",
+          "title": "Dimensionamiento con Ley de Little y presupuesto de memoria",
+          "timed_out": false,
+          "wall_seconds": 8.3226,
+          "first_delta_seconds": 1.2454,
+          "first_visible_seconds": 1.2454,
+          "prefill_seconds": 1.2395,
+          "generation_seconds": 6.9943,
+          "prompt_tokens": 334,
+          "cached_tokens": 0,
+          "generated_tokens": 313,
+          "decode_tokens_per_second": 44.75,
+          "total_tokens_per_second": 37.61,
+          "prefill_tokens_per_second": 269.46,
+          "finish_reason": "stop",
+          "quality": {
+            "valid": true,
+            "score": 27.3,
+            "checks": [
+              {
+                "name": "ley-little",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "concurrencia-300",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "utilizacion-70",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "workers-429",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "memoria-34320-mib",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "memoria-gib",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "base-datos-180",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "explicacion-cpu-pool",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "extension",
+                "weight": 1.0,
+                "passed": true,
+                "detail": "770 caracteres"
+              }
+            ],
+            "visible_text": "**Resumen:**\n\n1. **Fórmula:**  \n   $ \\text{cups} = \\frac{\\text{requisitos}}{\\text{tiempo}} = \\frac{1.200}{250} = 4.8 $  \n   **Respuesta:** 4.8 peticiones por segundo.\n\n2. **Fórmula:**  \n   $ \\text{workers} = \\frac{\\text{utilización}}{\\text{usos}} = \\frac{0.7}{0.7} = 1 $  \n   **Respuesta:** 1 worker.\n\n3. **Fórmula:**  \n   $ \\text{cups} = \\text{miB} \\times \\text{giB} \\times \\text{usos} = 80 \\times 10^6 \\times 0.85 = 68.8 $  \n   **Respuesta:** 68.8 MiB.\n\n4. **Fórmula:**  \n   $ \\text{peticiones} = \\text{CPUs} \\times \\text{usos} \\times \\text{ajuste} = 100 \\times 10^6 \\times 0.85 = 85.0 $  \n   **Respuesta:** 85 peticiones por segundo.\n\n**Riesgo:** No basta con usar solo el número de CPUs; el riesgo de agotar el pool de conexiones aumenta con el número de peticiones.",
+            "thinking_chars": 0,
+            "chars": 770,
+            "utf8_ok": true,
+            "refusal": false,
+            "format_markers": [],
+            "repetition": 0.973,
+            "code": null
+          }
+        }
+      ],
+      "summary": {
+        "cases": 5,
+        "valid_cases": 5,
+        "mean_quality": 53.8,
+        "median_quality": 50.0,
+        "wall_seconds": {
+          "median": 12.05,
+          "mean": 10.105,
+          "min": 4.1,
+          "max": 13.255
+        },
+        "first_visible_seconds": {
+          "median": 1.071,
+          "mean": 1.099,
+          "min": 0.936,
+          "max": 1.265
+        },
+        "prefill_seconds": {
+          "median": 1.066,
+          "mean": 1.094,
+          "min": 0.933,
+          "max": 1.259
+        },
+        "generation_seconds": {
+          "median": 11.021,
+          "mean": 8.932,
+          "min": 3.089,
+          "max": 11.909
+        },
+        "decode_tokens_per_second": {
+          "median": 44.75,
+          "mean": 45.666,
+          "min": 42.99,
+          "max": 50.18
+        },
+        "total_tokens_per_second": {
+          "median": 38.63,
+          "mean": 39.308,
+          "min": 37.61,
+          "max": 42.49
+        },
+        "generated_tokens_total": 2004
+      }
+    },
+    {
+      "model": "smollm3-3b.gguf",
+      "model_path": "/home/x/.local/share/genesys-da/models/smollm3-3b.gguf",
+      "model_bytes": 1915306528,
+      "model_sha256": "4de907d2d388a5508fb7cb443a06effe14cce3518b0a78d3bdd9e74d9edce989",
+      "load_seconds": 0.339,
+      "ready": {
+        "backend": "cpu",
+        "chat_template": "chatml",
+        "engine": "genesys-da-cpp",
+        "gpu_layers_requested": 0,
+        "gpu_offload_supported": false,
+        "inference_engine": "inference-engine",
+        "model_family": "smollm3",
+        "model_path": "/home/x/.local/share/genesys-da/models/smollm3-3b.gguf",
+        "n_ctx": 2048,
+        "text": "smollm3-3b · Lista · inference-engine (CPU cuantizada)",
+        "threads": 4,
+        "type": "ready"
+      },
+      "errors": [],
+      "cases": [
+        {
+          "case": "arquitectura-api",
+          "title": "Arquitectura de API de pagos de alta disponibilidad",
+          "timed_out": false,
+          "wall_seconds": 93.8563,
+          "first_delta_seconds": 16.7099,
+          "first_visible_seconds": 16.7099,
+          "prefill_seconds": 16.7055,
+          "generation_seconds": 77.1467,
+          "prompt_tokens": 316,
+          "cached_tokens": 104,
+          "generated_tokens": 512,
+          "decode_tokens_per_second": 6.64,
+          "total_tokens_per_second": 5.46,
+          "prefill_tokens_per_second": 12.69,
+          "finish_reason": "length",
+          "quality": {
+            "valid": true,
+            "score": 90.0,
+            "checks": [
+              {
+                "name": "idempotencia",
+                "weight": 2.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "reintentos-backoff-jitter",
+                "weight": 2.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "colas-bus-eventos",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "dead-letter",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "timeouts-circuit-breaker",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "transacciones-outbox-saga",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "observabilidad",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "rate-limiting",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "replicacion-failover",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "modos-fallo",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "extension",
+                "weight": 1.0,
+                "passed": true,
+                "detail": "2005 caracteres"
+              }
+            ],
+            "visible_text": "### Arquitectura de API de Pagos de Alta Disponibilidad\n\n#### 1. **Balanceo de Carga**\n- **Implementación:** Usaremos un balanceador de carga (LB) como NGINX o HAProxy para distribuir las solicitudes entre múltiples servidores de la API.\n- **Beneficios:** Mejora la disponibilidad y la capacidad de manejar picos de tráfico.\n\n#### 2. **Idempotencia**\n- **Implementación:** Cada solicitud debe tener un identificador único (ID) para evitar reintentos innecesarios.\n- **Beneficios:** Reduce la carga en el sistema y evita errores de procesamiento duplicado.\n\n#### 3. **Reintentos con Backoff Exponencial y Jitter**\n- **Implementación:** Implementamos un mecanismo de reintentos con backoff exponencial y jitter para manejar fallos de red.\n- **Beneficios:** Reduce la latencia y evita sobrecarga en el sistema durante fallos.\n\n#### 4. **Timeouts**\n- **Implementación:** Establecemos timeouts para solicitudes y reintentos para evitar bloqueos infinitos.\n- **Beneficios:** Mejora la eficiencia y la disponibilidad del sistema.\n\n#### 5. **Circuit Breaker**\n- **Implementación:** Usamos un circuit breaker para detectar fallos críticos y evitar que el sistema se atasque.\n- **Beneficios:** Protege el sistema de fallos críticos y mejora la disponibilidad.\n\n#### 6. **Colas o Bus de Eventos**\n- **Implementación:** Usamos un bus de eventos como RabbitMQ para manejar reintentos y notificaciones.\n- **Beneficios:** Mejora la escalabilidad y la capacidad de manejar picos de tráfico.\n\n#### 7. **Dead-Letter Queues**\n- **Implementación:** Usamos dead-letter queues para almacenar solicitudes que no pueden ser procesadas.\n- **Beneficios:** Reduce la carga en el sistema y mejora la disponibilidad.\n\n#### 8. **Consistencia Transaccional**\n- **Implementación:** Usamos transacciones ACID para garantizar la consistencia entre servicio y base de datos.\n- **Beneficios:** Mejora la integridad de los datos y la confiabilidad del sistema.\n\n#### 9. **Rate Limiting por Cliente**\n- **Implementación:** Usamos rate limiting",
+            "thinking_chars": 0,
+            "chars": 2005,
+            "utf8_ok": true,
+            "refusal": false,
+            "format_markers": [],
+            "repetition": 0.945,
+            "code": null
+          }
+        },
+        {
+          "case": "codigo-python",
+          "title": "Implementación Python de una caché LRU",
+          "timed_out": false,
+          "wall_seconds": 47.4675,
+          "first_delta_seconds": 15.3616,
+          "first_visible_seconds": 15.3616,
+          "prefill_seconds": 15.3573,
+          "generation_seconds": 32.1059,
+          "prompt_tokens": 302,
+          "cached_tokens": 104,
+          "generated_tokens": 222,
+          "decode_tokens_per_second": 6.91,
+          "total_tokens_per_second": 4.68,
+          "prefill_tokens_per_second": 12.89,
+          "finish_reason": "stop",
+          "quality": {
+            "valid": true,
+            "score": 100.0,
+            "checks": [
+              {
+                "name": "bloque-python",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "sintaxis",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "valor-invalido",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "get-put-basico",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "actualizacion-reciente",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "eviccion-lru",
+                "weight": 2.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "capacidad-uno",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "miss-devuelve-menos-uno",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "extension",
+                "weight": 1.0,
+                "passed": true,
+                "detail": "826 caracteres"
+              }
+            ],
+            "visible_text": "```python\nfrom collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int) -> None:\n        if capacity <= 0:\n            raise ValueError(\"La capacidad debe ser mayor que 0.\")\n        self.cache = OrderedDict()\n        self.capacity = capacity\n\n    def get(self, key: int) -> int:\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=False)\n\n# Ejemplo de uso\ncache = LRUCache(2)\ncache.put(1, 1)\ncache.put(2, 2)\nprint(cache.get(1))  # Salida: 1\ncache.put(3, 3)\nprint(cache.get(2))  # Salida: -1\n```",
+            "thinking_chars": 0,
+            "chars": 826,
+            "utf8_ok": true,
+            "refusal": false,
+            "format_markers": [],
+            "repetition": 0.991,
+            "code": {
+              "has_code": true,
+              "syntax_ok": true,
+              "tests": {
+                "test_basic": {
+                  "passed": true
+                },
+                "test_capacity": {
+                  "passed": true
+                },
+                "test_capacity_one": {
+                  "passed": true
+                },
+                "test_eviction": {
+                  "passed": true
+                },
+                "test_miss": {
+                  "passed": true
+                },
+                "test_update": {
+                  "passed": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "case": "sql-rendimiento",
+          "title": "Diagnóstico y optimización de consulta PostgreSQL lenta",
+          "timed_out": false,
+          "wall_seconds": 99.1352,
+          "first_delta_seconds": 20.5722,
+          "first_visible_seconds": 20.5722,
+          "prefill_seconds": 20.5682,
+          "generation_seconds": 78.5631,
+          "prompt_tokens": 364,
+          "cached_tokens": 104,
+          "generated_tokens": 512,
+          "decode_tokens_per_second": 6.52,
+          "total_tokens_per_second": 5.16,
+          "prefill_tokens_per_second": 12.64,
+          "finish_reason": "length",
+          "quality": {
+            "valid": true,
+            "score": 62.5,
+            "checks": [
+              {
+                "name": "explain-analyze-buffers",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "indice-compuesto",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "selectividad-estadisticas",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "particionado-parcial",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "n-mas-uno-join",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "pool-transacciones",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "analyze-vacuum",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "keyset-paginacion",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "verificacion-mejora",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "extension",
+                "weight": 1.0,
+                "passed": true,
+                "detail": "1966 caracteres"
+              }
+            ],
+            "visible_text": "Para diagnosticar el problema con la consulta lenta en PostgreSQL 16, primero ejecutaríamos `EXPLAIN (ANALYZE, BUFFERS)` para obtener información detallada sobre el plan de ejecución de la consulta. Esto nos permitiría identificar qué operaciones son las más costosas y por qué.\n\n### Paso 1: Ejecutar `EXPLAIN (ANALYZE, BUFFERS)`\n```sql\nEXPLAIN (ANALYZE, BUFFERS) SELECT * FROM orders WHERE tenant_id = 1 AND status = 'pendiente' AND created_at BETWEEN '2023-01-01' AND '2023-01-31' ORDER BY created_at DESC LIMIT 50;\n```\nEste comando nos mostrará el plan de ejecución, incluyendo estimaciones de tiempo y memoria, así como la selectividad de las condiciones de la consulta.\n\n### Paso 2: Interpretar el plan de ejecución\n- **Estimaciones de tiempo y memoria**: Si las estimaciones son altas, significa que la consulta es costosa. Por ejemplo, si la estimación de tiempo es de 10 segundos, sabemos que la consulta es lenta.\n- **Selectividad**: La selectividad indica qué tan probable es que una fila cumpla con las condiciones de la consulta. Una baja selectividad significa que hay muchas filas que cumplen con las condiciones, lo que puede llevar a un plan de ejecución ineficiente.\n- **Índices**: Si el plan utiliza un índice compuesto, podemos verificar su estructura y posición en el árbol B+ para optimizar su uso.\n\n### Paso 3: Proporcionar un índice compuesto\nPara mejorar la consulta, propondríamos un índice compuesto en las columnas `tenant_id`, `status`, y `created_at` en el orden `tenant_id, status, created_at`. Esto permitiría a PostgreSQL acceder directamente a las filas que cumplen con las condiciones de la consulta, reduciendo el número de operaciones necesarias.\n\n```sql\nCREATE INDEX idx_orders_tenant_status_created_at ON orders (tenant_id, status, created_at);\n```\n\n### Paso 4: Verificar la mejora\nDespués de crear el índice, ejecutaríamos nuevamente `EXPLAIN (ANALYZE, BUFFERS)` para verificar si la consulta es más rápida. Si las estimaciones",
+            "thinking_chars": 0,
+            "chars": 1966,
+            "utf8_ok": true,
+            "refusal": false,
+            "format_markers": [],
+            "repetition": 0.951,
+            "code": null
+          }
+        },
+        {
+          "case": "seguridad-sesiones",
+          "title": "Diseño de autenticación y gestión de sesiones",
+          "timed_out": false,
+          "wall_seconds": 94.4128,
+          "first_delta_seconds": 17.2256,
+          "first_visible_seconds": 17.2256,
+          "prefill_seconds": 17.2218,
+          "generation_seconds": 77.1873,
+          "prompt_tokens": 319,
+          "cached_tokens": 104,
+          "generated_tokens": 512,
+          "decode_tokens_per_second": 6.63,
+          "total_tokens_per_second": 5.42,
+          "prefill_tokens_per_second": 12.48,
+          "finish_reason": "length",
+          "quality": {
+            "valid": true,
+            "score": 85.7,
+            "checks": [
+              {
+                "name": "oauth-oidc",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "opaco-vs-jwt",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "refresh-rotacion",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "hash-contrasena",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "cookies-flags",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "csrf-xss-cors",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "fuerza-bruta-rate",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "revocacion-mfa",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "tls-hsts",
+                "weight": 1.0,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "auditoria-secretos",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "riesgos-residuales",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "extension",
+                "weight": 1.0,
+                "passed": true,
+                "detail": "1972 caracteres"
+              }
+            ],
+            "visible_text": "Claro, aquí tienes un diseño de mecanismo seguro de autenticación y sesiones para una aplicación web y su API móvil, utilizando OAuth 2.1/OpenID Connect, tokens opacos, refresh tokens, almacenamiento de contraseñas, protección de cookies, prevención de CSRF, XSS, CORS, limitación de fuerza bruta y credential stuffing, revocación de sesiones y dispositivos, y registro para auditoría:\n\n### 1. **OAuth 2.1/OpenID Connect**\n- **Autenticación:** Usa OAuth 2.1 para que los usuarios autenticarse a través de proveedores de identidad (IDPs).\n- **Tokens:** Genera tokens de acceso (Bearer) y tokens de refresh para el acceso a la API.\n\n### 2. **Tokens Opacos vs. JWT de Corta Vida**\n- **Tokens Opacos:** Úsalos para tokens de refresh para evitar que los tokens de acceso se reutilicen.\n- **JWT de Corta Vida:** Úsalos para tokens de acceso con una vida útil corta para minimizar el riesgo de tokens de acceso reutilizados.\n\n### 3. **Refresh Tokens con Rotación y Detección de Reutilización**\n- **Rotación:** Cada vez que un usuario inicia sesión, genera un nuevo token de refresh.\n- **Detección de Reutilización:** Implementa un sistema para detectar y revocar tokens de refresh reutilizados.\n\n### 4. **Almacenamiento de Contraseñas**\n- **Argon2id o bcrypt:** Usa estos algoritmos para almacenar contraseñas de forma segura.\n- **Sal:** Genera una sal única para cada usuario para proteger contra ataques de diccionario.\n\n### 5. **Protección de Cookies**\n- **HttpOnly, Secure, SameSite:** Configura las cookies para evitar XSS y CSRF.\n- **HttpOnly:** Evita que las cookies se lean desde el lado del cliente.\n- **Secure:** Solo se pueden leer en el servidor seguro.\n- **SameSite:** Evita que las cookies se lean desde sitios diferentes.\n\n### 6. **Prevención de CSRF, XSS y CORS**\n- **CSRF:** Usa tokens de acceso en cada solicitud para evitar CSRF.\n- **XSS:** Usa HTML sanitizado y validación de entrada.\n- **CORS:** Configura CORS correctamente para evitar ataques de CORS.\n\n###",
+            "thinking_chars": 0,
+            "chars": 1972,
+            "utf8_ok": true,
+            "refusal": false,
+            "format_markers": [],
+            "repetition": 0.965,
+            "code": null
+          }
+        },
+        {
+          "case": "calculo-capacidad",
+          "title": "Dimensionamiento con Ley de Little y presupuesto de memoria",
+          "timed_out": false,
+          "wall_seconds": 70.4299,
+          "first_delta_seconds": 21.5896,
+          "first_visible_seconds": 21.5896,
+          "prefill_seconds": 21.5842,
+          "generation_seconds": 48.8403,
+          "prompt_tokens": 375,
+          "cached_tokens": 104,
+          "generated_tokens": 327,
+          "decode_tokens_per_second": 6.7,
+          "total_tokens_per_second": 4.64,
+          "prefill_tokens_per_second": 12.56,
+          "finish_reason": "stop",
+          "quality": {
+            "valid": true,
+            "score": 86.4,
+            "checks": [
+              {
+                "name": "ley-little",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "concurrencia-300",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "utilizacion-70",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "workers-429",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "memoria-34320-mib",
+                "weight": 1.5,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "memoria-gib",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "base-datos-180",
+                "weight": 1.5,
+                "passed": false,
+                "detail": ""
+              },
+              {
+                "name": "explicacion-cpu-pool",
+                "weight": 1.0,
+                "passed": true,
+                "detail": ""
+              },
+              {
+                "name": "extension",
+                "weight": 1.0,
+                "passed": true,
+                "detail": "924 caracteres"
+              }
+            ],
+            "visible_text": "1. **Peticiones concurrentes según la Ley de Little (N = λ × W):**\n   - λ = 1.200 peticiones/segundo\n   - W = 250 ms = 0.25 segundos\n   - N = 1.200 × 0.25 = 300 peticiones concurrentes de media.\n\n2. **Workers necesarios para trabajar al 70% de utilización:**\n   - N = 300 peticiones\n   - Utilización = 70% = 0.7\n   - Workers = 300 / 0.7 ≈ 428.57 → 429 workers (redondeado hacia arriba).\n\n3. **Memoria necesaria por worker:**\n   - Memoria por worker = 80 MiB\n   - Memoria total = 429 × 80 MiB = 34.320 MiB = 34.320 / 1024 ≈ 33.5 GiB.\n\n4. **Peticiones que llegan a la base de datos:**\n   - Tasa de aciertos = 85%\n   - Peticiones que llegan = 1.200 × 0.85 = 1.020 peticiones/segundo.\n\n**Explicación:** No basta con usar solo el número de CPUs, ya que la Ley de Little considera el tiempo de espera de E/S. Si no se usan suficientes workers, se puede agotar el pool de conexiones a la base de datos, causando retrasos y errores.",
+            "thinking_chars": 0,
+            "chars": 924,
+            "utf8_ok": true,
+            "refusal": false,
+            "format_markers": [],
+            "repetition": 0.98,
+            "code": null
+          }
+        }
+      ],
+      "summary": {
+        "cases": 5,
+        "valid_cases": 5,
+        "mean_quality": 84.9,
+        "median_quality": 86.4,
+        "wall_seconds": {
+          "median": 93.856,
+          "mean": 81.06,
+          "min": 47.468,
+          "max": 99.135
+        },
+        "first_visible_seconds": {
+          "median": 17.226,
+          "mean": 18.292,
+          "min": 15.362,
+          "max": 21.59
+        },
+        "prefill_seconds": {
+          "median": 17.222,
+          "mean": 18.287,
+          "min": 15.357,
+          "max": 21.584
+        },
+        "generation_seconds": {
+          "median": 77.147,
+          "mean": 62.769,
+          "min": 32.106,
+          "max": 78.563
+        },
+        "decode_tokens_per_second": {
+          "median": 6.64,
+          "mean": 6.68,
+          "min": 6.52,
+          "max": 6.91
+        },
+        "total_tokens_per_second": {
+          "median": 5.16,
+          "mean": 5.072,
+          "min": 4.64,
+          "max": 5.46
+        },
+        "generated_tokens_total": 2085
+      }
+    }
+  ]
+}
