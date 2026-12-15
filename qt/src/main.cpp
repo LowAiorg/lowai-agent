@@ -440,18 +440,24 @@ public:
             if (base.isEmpty()) base = QDir::homePath() + "/.local/share/genesys-da";
             auto directory = qEnvironmentVariable("GENESYS_MODEL_DIR");
             if (directory.isEmpty()) directory = QDir(base).filePath("models");
+            QSettings savedModel(previewDirectory() + "/settings.ini", QSettings::IniFormat);
+            auto currentModel = qEnvironmentVariable("GENESYS_CPP_MODEL");
+            if (currentModel.isEmpty()) currentModel = savedModel.value("engine/model").toString();
             ModelDialog dialog(modelDownloaderPath(), directory, backend_.canChooseModel(),
                                backend_.preferredBackend(), this);
+            dialog.setCurrentModelPath(currentModel);
             if (engineName_ != "inference-engine") dialog.useCpuOnly();
-            connect(&dialog, &ModelDialog::modelSelected, this, [this, &dialog](const QString &path) {
+            connect(&dialog, &ModelDialog::modelSelected, this, [this, &dialog, &savedModel](const QString &path) {
                 const auto backend = dialog.selectedBackend();
                 if (engineName_ == "inference-engine") backend_.setPreferredBackend(backend);
-                QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
-                if (engineName_ == "inference-engine") saved.setValue("engine/backend", backend);
-                saved.setValue("engine/model", path);
-                saved.sync();
+                if (!backend_.switchModel(path)) {
+                    status_->setText("No se pudo cambiar de modelo. Espera a que termine el arranque y vuelve a intentarlo.");
+                    return;
+                }
+                if (engineName_ == "inference-engine") savedModel.setValue("engine/backend", backend);
+                savedModel.setValue("engine/model", path);
+                savedModel.sync();
                 updateDeviceMenu();
-                if (!backend_.switchModel(path)) status_->setText("No se pudo cambiar de modelo. Espera a que termine el arranque y vuelve a intentarlo.");
             });
             showAvatar("waiting", "Genesys Desktop Agent está en espera");
             dialog.exec();

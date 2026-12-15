@@ -16,6 +16,7 @@ public:
                 const QString &backend = QStringLiteral("cpu"), QWidget *parent = nullptr);
     QString selectedBackend() const;
     void useCpuOnly();
+    void setCurrentModelPath(const QString &path);
 signals:
     void modelSelected(const QString &path);
 protected:
@@ -26,7 +27,10 @@ private:
     void updateUi();
     void finished(int exitCode, QProcess::ExitStatus exitStatus);
     void cancelProcess();
+    void refreshModelLabels();
     QString modelPath() const;
+    QString modelPathFor(int index) const;
+    QString currentModelPath_;
     QString downloader_;
     QString directory_;
     QString mode_;

@@ -132,10 +132,37 @@ QString ModelDialog::selectedBackend() const {
     return backendBox_ ? backendBox_->currentData().toString() : QStringLiteral("cpu");
 }
 
-QString ModelDialog::modelPath() const {
-    const auto index = modelsBox_->currentIndex();
+void ModelDialog::setCurrentModelPath(const QString &path) {
+    currentModelPath_ = QFileInfo(path).absoluteFilePath();
+    refreshModelLabels();
+}
+
+QString ModelDialog::modelPathFor(int index) const {
     if (index < 0 || index >= models_.size()) return {};
-    return QDir(directory_).filePath(models_[index].toObject().value("id").toString() + ".gguf");
+    return QFileInfo(QDir(directory_).filePath(
+        models_[index].toObject().value("id").toString() + ".gguf")).absoluteFilePath();
+}
+
+QString ModelDialog::modelPath() const {
+    return modelPathFor(modelsBox_->currentIndex());
+}
+
+void ModelDialog::refreshModelLabels() {
+    if (!modelsBox_) return;
+    const auto current = currentModelPath_.isEmpty() ? QString()
+        : QFileInfo(currentModelPath_).canonicalFilePath();
+    for (int i = 0; i < models_.size() && i < modelsBox_->count(); ++i) {
+        const auto model = models_[i].toObject();
+        const auto path = modelPathFor(i);
+        const auto canonical = QFileInfo(path).canonicalFilePath();
+        const bool isCurrent = !current.isEmpty() && canonical == current;
+        const bool installed = QFileInfo(path).isFile();
+        auto text = model.value("name").toString();
+        if (isCurrent) text += " · en uso";
+        else if (installed) text += " · instalado";
+        else text += QString(" · descarga ~%1 MiB").arg(model.value("size_mb").toInt());
+        modelsBox_->setItemText(i, text);
+    }
 }
 
 void ModelDialog::startOperation(bool verify) {
@@ -182,11 +209,34 @@ void ModelDialog::finished(int exitCode, QProcess::ExitStatus exitStatus) {
                 const auto model = value.toObject();
                 modelsBox_->addItem(model.value("name").toString(), model.value("id").toString());
             }
-            status_->setText("Selecciona un modelo. Las descargas se verifican antes de guardarse.");
+            refreshModelLabels();
+            int selected = -1;
+            const auto current = currentModelPath_.isEmpty() ? QString()
+                : QFileInfo(currentModelPath_).canonicalFilePath();
+            for (int i = 0; i < models_.size(); ++i) {
+                if (!current.isEmpty() && QFileInfo(modelPathFor(i)).canonicalFilePath() == current) {
+                    selected = i;
+                    break;
+                }
+            }
+            if (selected < 0) {
+                for (int i = 0; i < models_.size(); ++i) {
+                    if (QFileInfo(modelPathFor(i)).isFile()) { selected = i; break; }
+                }
+            }
+            if (selected >= 0) modelsBox_->setCurrentIndex(selected);
+            status_->setText(current.isEmpty()
+                ? "Selecciona un modelo. Las descargas se verifican antes de guardarse."
+                : "Elige un modelo y pulsa «Verificar y usar» para activarlo.");
         }
     } else if (mode == "download") {
         progress_->setValue(100);
-        status_->setText("Descarga verificada. Ya puedes usar el modelo.");
+        if (canActivate_) {
+            status_->setText("Descarga completada. Verificando y activando el modelo…");
+            QTimer::singleShot(0, this, [this] { startOperation(true); });
+            return;
+        }
+        status_->setText("Descarga verificada. Pulsa «Verificar y usar» para activar el modelo.");
     } else if (mode == "verify") {
         emit modelSelected(modelPath());
         accept();
@@ -200,7 +250,12 @@ void ModelDialog::updateUi() {
     const auto index = modelsBox_->currentIndex();
     const bool selected = index >= 0 && index < models_.size();
     const auto model = selected ? models_[index].toObject() : QJsonObject();
-    details_->setText(selected ? model.value("description").toString() + "\nTamaño aproximado: " + QString::number(model.value("size_mb").toInt()) + " MiB" : QString());
+    refreshModelLabels();
+    QString detail = selected ? model.value("description").toString() + "\nTamaño aproximado: " + QString::number(model.value("size_mb").toInt()) + " MiB" : QString();
+    if (selected && !currentModelPath_.isEmpty() &&
+        QFileInfo(modelPath()).canonicalFilePath() == QFileInfo(currentModelPath_).canonicalFilePath())
+        detail = "Modelo en uso actualmente.\n" + detail;
+    details_->setText(detail);
     directoryLabel_->setText("Carpeta: " + directory_);
     const bool exists = selected && QFileInfo::exists(modelPath());
     modelsBox_->setEnabled(!running && selected); browse_->setEnabled(!running);

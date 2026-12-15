@@ -4,6 +4,7 @@
 // inferencia vive en ih_session.*, sin Qt, para poder probarla por separado.
 #include <QByteArray>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -374,12 +375,16 @@ int main() {
         speculative ? speculative->chatTemplate() : session->chatTemplate();
     const auto deviceName = speculative ? speculative->device() : session->device();
     const int contextSize = int(speculative ? speculative->context() : session->context());
+    const auto engineStatus = speculative
+        ? (opencl ? QStringLiteral("Lista · inference-engine (OpenCL especulativo)")
+                  : QStringLiteral("Lista · inference-engine (CPU especulativo)"))
+        : (opencl ? QStringLiteral("Lista · inference-engine (OpenCL)")
+                  : QStringLiteral("Lista · inference-engine (CPU cuantizada)"));
+    const auto modelName = QFileInfo(settings.modelPath).completeBaseName();
     QJsonObject ready{{"type", "ready"},
-                      {"text", speculative
-                                   ? (opencl ? "Lista · inference-engine (OpenCL especulativo)"
-                                             : "Lista · inference-engine (CPU especulativo)")
-                                   : (opencl ? "Lista · inference-engine (OpenCL)"
-                                             : "Lista · inference-engine (CPU cuantizada)")},
+                      {"text", modelName.isEmpty() ? engineStatus
+                                                   : modelName + " · " + engineStatus},
+                      {"model_path", settings.modelPath},
                       {"engine", "genesys-da-cpp"},
                       {"inference_engine", "inference-engine"},
                       {"backend", fromUtf8(backendName)},
