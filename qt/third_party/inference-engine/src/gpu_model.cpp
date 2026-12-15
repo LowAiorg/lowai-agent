@@ -255,6 +255,12 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
             decode_sg_ = false;
         }
     }
+    // Keep an in-binary control for numerical and throughput comparisons.
+    const char * fast = std::getenv("IH_OPENCL_SMOLLM3");
+    const char * ilp = std::getenv("IH_DECODE_SG8_ILP");
+    smollm3_fast_ = spec_.architecture == "smollm3" && model.alignment() >= 4 && decode_sg_ &&
+                    runtime_.device().supports_intel_sg8_blocks() &&
+                    !(fast && fast[0] == '0') && !(ilp && ilp[0] == '1');
     max_batch_ = std::min<int64_t>(context_length_, kMaxGpuBatch);
     {
         const uint64_t weights_override =
@@ -299,8 +305,19 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
         max_kv_heads_ = std::max(max_kv_heads_, n_kv);
     }
 
-    const KernelBuildInfo build =
-        runtime_.build(kLlamaOpsSource, runtime_.device().half_storage ? "-DENABLE_FP16" : "");
+    const std::string options = runtime_.device().half_storage ? "-DENABLE_FP16" : "";
+    KernelBuildInfo build;
+    try {
+        build = runtime_.build(kLlamaOpsSource, smollm3_fast_ ? options + " -DIH_SMOLLM3_INTEL"
+                                                             : options);
+    } catch (const DeviceUnavailableError & error) {
+        if (!smollm3_fast_) throw;
+        // Some ICDs advertise the extensions but reject the block intrinsics.
+        // Retry the portable OpenCL source and report the effective path.
+        smollm3_fast_ = false;
+        build = runtime_.build(kLlamaOpsSource, options);
+        build.build_log = std::string(error.what()) + "\n" + build.build_log;
+    }
     build_seconds_ = build.build_seconds;
     build_log_ = build.build_log;
     if (!runtime_.device().half_storage) {
@@ -1272,7 +1289,10 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
             {static_cast<size_t>(weights.rows), static_cast<size_t>(tokens)}, args);
         return;
     }
+    // The t4 tail reads and writes four rows. Very small, unaligned contexts
+    // can end before the padded row, so use the bounded batch kernels there.
     if (decode_sg_ && tokens > 1 && input_row == 0 &&
+        (tokens == 2 || ((tokens + 3) / 4) * 4 <= max_batch_) &&
         (weights.type == "Q4_K" || weights.type == "Q6_K" || weights.type == "Q8_0")) {
         const char * suffix = weights.type == "Q4_K" ? "q4k"
                                : weights.type == "Q6_K" ? "q6k"
@@ -1311,14 +1331,22 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
                     ((row_total + static_cast<size_t>(local_size) - 1) /
                      static_cast<size_t>(local_size)) *
                     static_cast<size_t>(local_size);
-                for (; offset + 8 <= tokens; offset += 8) {
+                // Submit complete eight-token tiles together. The tail still
+                // uses the same four-token kernel and its original offsets.
+                const int32_t tiles = smollm3_fast_ ? static_cast<int32_t>(tokens / 8) : 1;
+                for (; offset + 8 <= tokens; offset += tiles * 8) {
                     const std::vector<KernelArg> args = {
                         KernelArg::buffer_arg(weights.buffer),
                         KernelArg::buffer_arg(input), KernelArg::buffer_arg(output),
                         KernelArg::int_arg(static_cast<int32_t>(weights.cols)),
                         KernelArg::int_arg(static_cast<int32_t>(weights.rows)),
                         KernelArg::int_arg(offset), KernelArg::int_arg(offset)};
-                    run(t8_kernel, {row_global}, {static_cast<size_t>(local_size)}, args);
+                    if (tiles > 1) {
+                        run(t8_kernel, {row_global, static_cast<size_t>(tiles)},
+                            {static_cast<size_t>(local_size), 1}, args);
+                    } else {
+                        run(t8_kernel, {row_global}, {static_cast<size_t>(local_size)}, args);
+                    }
                 }
             }
             if (offset < tokens) {
@@ -1368,6 +1396,11 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
             // 620, so they are opt-in only: IH_DECODE_SG8_ILP=1.
             const char * ilp_env = std::getenv("IH_DECODE_SG8_ILP");
             const bool ilp = k_quant && ilp_env != nullptr && ilp_env[0] == '1';
+            if (smollm3_fast_ && !ilp && weights.type == "Q4_K" && weights.rows % 2 == 0) {
+                run("matvec_q4k_pair_sg8", {static_cast<size_t>(weights.rows / 2) * 8},
+                    {8}, args);
+                return;
+            }
             // SG16 is the Q6_K decode default when the device can pin a
             // sixteen-lane subgroup. IH_DECODE_SG16=0 keeps the SG8 kernel as a
             // same-binary control. The required-size attribute is mandatory:
@@ -1401,7 +1434,7 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
                     ((total + static_cast<size_t>(local_size) - 1) /
                      static_cast<size_t>(local_size)) *
                     static_cast<size_t>(local_size);
-                run(std::string("matvec_") + suffix + "_decode_sg16",
+                run(smollm3_fast_ ? "matvec_q6k_block_sg16" : "matvec_q6k_decode_sg16",
                     {global_size}, {static_cast<size_t>(local_size)}, sg_args);
             } else {
                 const int local_size = sg8_workgroup_size(weights.rows);
@@ -1508,6 +1541,15 @@ bool OpenCLModel::run_qkv(const Tensor & wq, const Tensor & wk, const Tensor & w
 
 bool OpenCLModel::run_swiglu(const Tensor & gate, const Tensor & up, void * input,
                              void * output, int64_t tokens) {
+    if (smollm3_fast_ && fuse_ops_ && tokens == 1 && gate.type == "Q4_K" &&
+        up.type == gate.type && gate.cols == up.cols && gate.rows == up.rows) {
+        run("swiglu_q4k_pair_sg8", {static_cast<size_t>(gate.rows) * 8}, {8},
+            {KernelArg::buffer_arg(gate.buffer), KernelArg::buffer_arg(up.buffer),
+             KernelArg::buffer_arg(input), KernelArg::buffer_arg(output),
+             KernelArg::int_arg(static_cast<int32_t>(gate.cols))});
+        ++fused_swiglu_dispatches_;
+        return true;
+    }
     const bool k_quant = gate.type == "Q3_K" || gate.type == "Q4_K" || gate.type == "Q6_K" || gate.type == "Q5_K";
     if (!fuse_ops_ || tokens <= 1 || k_quant ||
         gate.type != up.type || gate.cols != up.cols || gate.rows != up.rows) {
@@ -1547,6 +1589,20 @@ void OpenCLModel::run_attention(int64_t layer_index, int64_t tokens, int64_t sta
         quant ? "_quant" : (kv_type_ == KvType::f16 ? "_f16" : "_f32");
     const int kv_type_id = kv_type_ == KvType::q8_0 ? 1 : 2;
     if (flash_attn_ && (sequence > 128 || spec_.key_length > 128)) {
+        if (smollm3_fast_ && attn_sg32_ && spec_.key_length == 128 &&
+            kv_type_ == KvType::f32 && !layer.paged && !sliding_window &&
+            sequence <= layer.kv_capacity) {
+            const size_t width = tokens == 1 ? 128 : 32;
+            run(tokens == 1 ? "attention_decode_f32_128" : "attention_prefill_f32_128",
+                {static_cast<size_t>(tokens) * width, static_cast<size_t>(layer.n_heads)},
+                {width, 1},
+                {KernelArg::buffer_arg(q), KernelArg::buffer_arg(k_cache),
+                 KernelArg::buffer_arg(v_cache), KernelArg::buffer_arg(output),
+                 KernelArg::int_arg(static_cast<int32_t>(start)),
+                 KernelArg::int_arg(static_cast<int32_t>(layer.n_heads)),
+                 KernelArg::int_arg(static_cast<int32_t>(layer.n_kv)), KernelArg::float_arg(scale)});
+            return;
+        }
         std::vector<KernelArg> args = {
             KernelArg::buffer_arg(q), KernelArg::buffer_arg(k_cache),
             KernelArg::buffer_arg(v_cache), KernelArg::buffer_arg(output),
@@ -2132,6 +2188,18 @@ void OpenCLModel::reset_batch_sequence(int64_t sequence) {
     }
 }
 
+bool OpenCLModel::rewind_dense(int64_t length) {
+    if (spec_.architecture != "smollm3" || spec_.shortconv_l_cache || paged_ ||
+        batch_.active || length < 0 || length > position_) return false;
+    for (const Layer & layer : layers_) {
+        if (layer.kv_capacity < context_length_) return false;
+    }
+    // Attention is causal and forward writes each new K/V before reading it.
+    // Slots beyond the retained prefix therefore never need to be cleared.
+    position_ = length;
+    return true;
+}
+
 void OpenCLModel::reset() {
     position_ = 0;
     markers_.clear();
@@ -2484,24 +2552,25 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
             run_matmul(layer.shortconv_out, attention_.buffer, projected_.buffer, count);
         } else {
         const bool qkv_fused =
-            !batch_.active && count == 1 && spec_.embedding_length % 256 == 0 &&
+            moe_sg8_ && !batch_.active && count == 1 && spec_.embedding_length % 256 == 0 &&
             layer.wq.type == "Q4_K" && layer.wk.type == "Q4_K" &&
             (layer.wv.type == "Q6_K" || layer.wv.type == "Q4_K");
         bool qkv_done = false;
         if (qkv_fused) {
-            run("matvec_qkv_q4k_q6k_decode_sg8",
-                {static_cast<size_t>(layer.q_dim + 2 * layer.kv_dim) * 8}, {8},
-                {KernelArg::buffer_arg(layer.wq.buffer),
-                 KernelArg::buffer_arg(layer.wk.buffer),
-                 KernelArg::buffer_arg(layer.wv.buffer),
-                 KernelArg::buffer_arg(norm_.buffer),
-                 KernelArg::buffer_arg(q_.buffer),
-                 KernelArg::buffer_arg(k_.buffer),
-                 KernelArg::buffer_arg(v_.buffer),
-                 KernelArg::int_arg(static_cast<int32_t>(n_embd)),
-                 KernelArg::int_arg(static_cast<int32_t>(layer.q_dim)),
-                 KernelArg::int_arg(static_cast<int32_t>(layer.kv_dim)),
-                 KernelArg::int_arg(layer.wv.type == "Q6_K" ? 1 : 0)});
+            const bool paired = smollm3_fast_ && layer.wv.type == "Q4_K" &&
+                                layer.q_dim % 2 == 0 && layer.kv_dim % 2 == 0;
+            std::vector<KernelArg> args = {
+                KernelArg::buffer_arg(layer.wq.buffer), KernelArg::buffer_arg(layer.wk.buffer),
+                KernelArg::buffer_arg(layer.wv.buffer), KernelArg::buffer_arg(norm_.buffer),
+                KernelArg::buffer_arg(q_.buffer), KernelArg::buffer_arg(k_.buffer),
+                KernelArg::buffer_arg(v_.buffer), KernelArg::int_arg(static_cast<int32_t>(n_embd)),
+                KernelArg::int_arg(static_cast<int32_t>(layer.q_dim)),
+                KernelArg::int_arg(static_cast<int32_t>(layer.kv_dim))};
+            if (!paired) args.push_back(KernelArg::int_arg(layer.wv.type == "Q6_K" ? 1 : 0));
+            const size_t rows = static_cast<size_t>(layer.q_dim + 2 * layer.kv_dim);
+            run(paired ? "qkv_q4k_pair_sg8" : "matvec_qkv_q4k_q6k_decode_sg8",
+                {rows * (paired ? 4 : 8)}, {8}, args);
+            ++fused_qkv_dispatches_;
             qkv_done = true;
         }
         if (!qkv_done &&
@@ -3945,6 +4014,7 @@ Json OpenCLModel::backend_json() const {
     out["q6k_variant"] = tiled_q6k_ ? (q6k_vec_ ? "tiled_t8_vec" : "tiled_t8") : "baseline";
     out["q4k_variant"] = tiled_q4k_ ? (q4k_vec_ ? "tiled_t8_vec" : "tiled_t8") : "baseline";
     out["decode_variant"] = decode_sg_ ? "sg8" : (vec_decode_ ? "vec4" : "scalar");
+    out["smollm3_fast"] = smollm3_fast_;
     out["expert_count"] = spec_.expert_count;
     out["expert_used_count"] = spec_.expert_used_count;
     out["moe"] = spec_.expert_count > 0 ? "granitemoe" : "off";

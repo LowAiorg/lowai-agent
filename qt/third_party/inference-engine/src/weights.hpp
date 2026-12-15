@@ -15,8 +15,8 @@ class CpuWorkerPool;
 
 // Runtime CPU dispatch state. The effective thread count honours
 // IH_CPU_THREADS; the default is the OpenMP maximum. AVX2/FMA dispatch can be
-// forced off with IH_CPU_NO_AVX2. Both values are recorded in benchmark
-// provenance so a measurement can be reproduced.
+// forced off with IH_CPU_NO_AVX2. IH_CPU_PAIR_MATMUL=0 keeps the independent
+// gate/up calls as a same-binary control for measurements.
 int cpu_threads();
 int cpu_threads_default();
 bool cpu_has_avx2();
@@ -59,6 +59,11 @@ struct CpuMatrix {
     }
     uint64_t nbytes() const;
     void matmul(const float * input, int64_t tokens, float * out) const;
+    // Compute this matrix and `other` for the same activation rows, sharing
+    // the quantised activation blocks. Returns false when the pair needs the
+    // independent path (different shapes, types, or unsupported ISA).
+    bool matmul_pair(const CpuMatrix & other, const float * input, int64_t tokens,
+                     float * out, float * other_out) const;
     void matmul_with_pool(const float * input, int64_t tokens, float * out,
                           CpuWorkerPool & pool) const;
     void row_to_float(int64_t row, float * out) const;

@@ -15,8 +15,12 @@ SmolLM3-3B Q4_K_M en CPU, cuatro hilos, contexto de 2048 tokens, lote de 256,
 temperatura cero y máximo de 256 tokens de salida. Son los ajustes efectivos
 al arrancar con el modelo guardado en Qt. La [selección de dispositivo](../qt/src/main.cpp)
 del menú Motor y el [diálogo de modelos](../qt/src/model_dialog.cpp) permiten
-elegir CPU cuantizada, OpenCL o automático. Toda la campaña usa CPU. El historial
-por sí solo no permite confirmar los ajustes usados en una sesión pasada.
+elegir CPU cuantizada, OpenCL o automático. La campaña del 14 de diciembre usa CPU.
+El [registro de SmolLM3 en OpenCL](SMOLLM3-OPENCL.md) y su
+[evidencia de operadores, reinicio y comparación](evidencias/smollm3-opencl-2026-12-15.json)
+documentan la campaña del 15 de diciembre, los resultados y las comprobaciones
+pendientes. El historial por sí solo no permite confirmar los ajustes usados en
+una sesión pasada.
 
 **Metas propuestas** para ambos turnos por separado, con el mismo equipo,
 pesos, plantilla, límites, muestreo, razonamiento e historial de entrada.
@@ -56,9 +60,11 @@ también los turnos 1 y 2 y una conversación que se acerca al límite de contex
 3. **Cálculo.** Las [matrices Q4_K y Q6_K](../qt/third_party/inference-engine/src/weights.cpp)
    en AVX2/FMA comparten la lectura y desempaquetado de pesos entre cuatro
    tokens de entrada. Cada token tiene su propio acumulador. Las sumas de
-   activaciones Q8_K se calculan una vez por grupo. En la atención densa, las
-   cabezas calculan sus salidas en paralelo con memoria temporal independiente.
-   Se conserva el orden de las operaciones de cada cabeza y de cada token.
+   activaciones Q8_K se calculan una vez por grupo. La red de avance comparte
+   además la activación cuantificada entre `gate` y `up` en una sola pasada.
+   En la atención densa, las cabezas calculan sus salidas en paralelo con
+   memoria temporal independiente. Se conserva el orden de las operaciones
+   de cada cabeza, de cada fila y de cada token.
 
 ## Por qué crece la espera
 
@@ -313,17 +319,46 @@ El redondeo de cada celda puede alterar la suma en una centésima. El resto
 incluye atención sobre KV, normalización, muestreo, coordinación y coste de
 la sonda. Los productos de la red de avance consumieron el **74,8 % de la
 entrada y el 64,4 % de la generación**. La siguiente prueba de optimización
-debería concentrarse en esas tres matrices. Primero se debe comparar la
-lectura conjunta de las activaciones para `gate` y `up` con las dos llamadas
-independientes actuales, manteniendo el orden de las operaciones y
-contrastando las salidas antes de aceptar cambios.
+se concentró en esas tres matrices, empezando por `gate` y `up`.
+
+### Lectura conjunta de `gate` y `up`
+
+La [multiplicación de matrices](../qt/third_party/inference-engine/src/weights.cpp)
+incorpora `CpuMatrix::matmul_pair`. Cuantiza una sola vez la entrada a Q8_K y
+recorre las filas de las dos matrices con los mismos bloques de activación y
+sus sumas. Cada fila mantiene su propio acumulador y la secuencia de
+operaciones de la llamada individual. La [capa densa](../qt/third_party/inference-engine/src/cpu.cpp)
+usa esta ruta para `w_gate` y `w_up`; si cambian forma, tipo o ISA vuelve a
+las dos llamadas independientes. `IH_CPU_PAIR_MATMUL=0` fuerza esa misma ruta
+anterior en el mismo binario para comparar.
+
+Se hicieron cinco pares alternos `off`/`on` con un calentamiento previo
+descartado y el mismo binario que la campaña de CPU: SmolLM3-3B, cuatro hilos,
+AVX2/FMA, contexto de 2048, KV FP32, 32 tokens de entrada y 12 de salida. Las [diez muestras](evidencias/latencia-2026-12-15/control-cpu-par.jsonl)
+conservan huellas del motor y del modelo, la huella de la entrada y los
+identificadores generados; las dos rutas coincidieron en todos los pares.
+
+| Fase | Mediana anterior en s | Mediana conjunta en s | Reducción de tiempo |
+|---|---:|---:|---:|
+| Procesar 32 tokens | 3,2905 | 2,7684 | 15,9 % |
+| Generar la secuencia | 2,0399 | 1,5188 | 25,6 % |
+| Por token generado | 0,18533 | 0,13258 | 28,5 % |
+
+Los cinco pares mejoraron en ambas fases. La carga del equipo varió durante
+la serie y no se fijó la frecuencia de la CPU; por eso las diez muestras se
+publican y se alterna el orden. La comparación de matrices del núcleo verifica
+la igualdad exacta de resultados para Q4_K y Q6_K con 1, 4, 5, 6 y 11 tokens;
+las pruebas pasaron con AVX2 y con la ruta portable forzada. Queda pendiente
+repetir la serie de chat con esta ruta y medir si conviene extender la lectura
+compartida a las otras dos matrices de la red de avance.
 
 ### Estado de aceptación
 
 La mejora observada del chat supera las metas de tiempo en la única
-comparación completa con índice. El control de cálculo sí tiene cinco pares.
-Faltan cuatro pares adicionales del chat con índice, una serie larga de
-latencia y una evaluación documental más amplia para confirmar estabilidad.
+comparación completa con índice. El control de cálculo tiene cinco pares
+adicionales de `gate` y `up` además de la serie inicial. Faltan cuatro pares
+adicionales del chat con índice, una serie larga de latencia y una evaluación
+documental más amplia para confirmar estabilidad.
 Las comprobaciones de restauración con salida corta solo verifican corrección.
 Tras editar el sufijo con SmolLM3, el motor reutilizó 123 de 131 tokens
 y devolvió la misma salida que una sesión limpia. Las pruebas unitarias
@@ -337,4 +372,4 @@ en modo Release para medir y para empaquetar. Sus secciones de código
 ELF de compilación y a la hora de compilación. Las tres huellas se incluyen
 en `huellas.json`.
 
-Ninguna cifra de esta campaña mide el rendimiento de OpenCL.
+Ninguna cifra de esta campaña de CPU mide el rendimiento de OpenCL.

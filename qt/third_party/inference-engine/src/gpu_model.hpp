@@ -42,6 +42,8 @@ public:
     OpenCLModel & operator=(const OpenCLModel &) = delete;
 
     void reset();
+    // Drop a divergent suffix without copying the resident linear KV cache.
+    bool rewind_dense(int64_t length);
     // Clears the per-sequence shortconv state of a batched slot. Call with the
     // model mutex held. KV is left in place: the next prefill overwrites it and
     // attention never reads beyond the current position. Dense models without
@@ -121,6 +123,7 @@ public:
     bool tiled_q4k() const { return tiled_q4k_; }
     bool vec_decode() const { return vec_decode_; }
     bool decode_sg() const { return decode_sg_; }
+    bool smollm3_fast() const { return smollm3_fast_; }
     bool q6k_vec() const { return q6k_vec_; }
     bool q4k_vec() const { return q4k_vec_; }
     bool moe_intel() const { return moe_intel_; }
@@ -316,6 +319,7 @@ private:
     bool tiled_q4k_ = true;
     bool vec_decode_ = true;
     bool decode_sg_ = false;
+    bool smollm3_fast_ = false;
     bool moe_sg8_ = false;
     bool attn_sg32_ = false;
     bool q6k_vec_ = true;

@@ -67,8 +67,8 @@ def verify(engine, model, backend):
     warm = Engine(engine, model, backend)
     try:
         family = warm.ready.get("model_family", "")
-        if not (family.startswith("lfm2") or
-                (family in {"smollm3", "qwen2"} and backend == "cpu")):
+        if not (family.startswith("lfm2") or family == "smollm3" or
+                (family == "qwen2" and backend == "cpu")):
             print("rewind: se omite, el motor no admite este tipo de restauración")
             return
         initial = warm.chat(first, history)

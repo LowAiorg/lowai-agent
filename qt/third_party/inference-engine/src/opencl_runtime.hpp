@@ -36,6 +36,7 @@ struct OpenCLDeviceInfo {
     std::optional<std::string> pci_bdf;
     std::optional<std::string> render_node;
 
+    bool supports_intel_sg8_blocks() const;
     Json describe() const;
 };
 

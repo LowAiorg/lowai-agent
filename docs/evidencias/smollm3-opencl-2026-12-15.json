@@ -1,0 +1,464 @@
+{
+  "date": "2026-12-15",
+  "base_commit": "6bee048c343713aa4b5b63b818985aa0bace585a",
+  "hardware": {
+    "host_cpu": "Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz",
+    "device": "Intel(R) UHD Graphics 620",
+    "driver_version": "24.35.030872",
+    "device_compute_units": 24,
+    "device_version": "OpenCL 3.0 NEO ",
+    "build_type": "Release",
+    "compiler": "15.2.0"
+  },
+  "model": {
+    "model": "smollm3-3b.gguf",
+    "model_bytes": 1915306528,
+    "model_sha256": "4de907d2d388a5508fb7cb443a06effe14cce3518b0a78d3bdd9e74d9edce989"
+  },
+  "source_sha256": {
+    "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl": "f783cd9786942eaeac4d2d4a57ffbeeb9af9808826bbd6aeb5478b0382deb177",
+    "qt/third_party/inference-engine/src/gpu_model.cpp": "9e8179f7eb90408ca63dc9fdf265428764708884e0a2f6367d23460020058a53",
+    "qt/third_party/inference-engine/src/opencl_runtime.cpp": "13b65798701e1cec85dfe197fafea7854f19e26f4c575513bec96aac811e41f3",
+    "qt/engine/ih_session.cpp": "06ae670ded4e00a767fd7a7b93585d9c79c00a9390643c46c9f9718129a1e79e",
+    "benchmark_quality.py": "a13a4225292c05ed31bcf31bb67ba13a0c7639a885313e8f97580e62413c05d9"
+  },
+  "quality_params": {
+    "context": 2048,
+    "max_tokens": 512,
+    "threads": 4,
+    "batch": 256,
+    "backend": "opencl_gen9",
+    "smollm3_opencl_reference": false,
+    "timeout": 600,
+    "warmup": 1,
+    "temperature": 0
+  },
+  "original_opencl": {
+    "engine_sha256": "5e087fb4a1696f81267ac4c1ad6e21636d3e65a2570d7302d91e2bedcac9d23d",
+    "load_seconds": 1.2,
+    "gpu_usage_percent": {
+      "samples": 700,
+      "other_avg": 3.58,
+      "other_med": 0.0,
+      "motor_med": 98.98
+    },
+    "ready": {
+      "backend": "opencl_gen9",
+      "device": "Intel(R) UHD Graphics 620",
+      "model_family": "smollm3",
+      "kv_type": "f32",
+      "decode_variant": "sg",
+      "opencl_profiling": false
+    },
+    "summary": {
+      "valid_cases": 5,
+      "cases": 5,
+      "mean_quality": 84.6,
+      "generated_tokens_total": 2088
+    },
+    "median": {
+      "wall_seconds": 135.815,
+      "first_visible_seconds": 18.052,
+      "prefill_seconds": 18.047,
+      "generation_seconds": 117.913,
+      "decode_tokens_per_second": 4.2,
+      "total_tokens_per_second": 3.55
+    },
+    "cases": [
+      {
+        "case": "arquitectura-api",
+        "prompt_tokens": 316,
+        "cached_tokens": 0,
+        "generated_tokens": 512,
+        "finish_reason": "length",
+        "first_visible_seconds": 17.9024,
+        "prefill_seconds": 17.8971,
+        "generation_seconds": 117.9135,
+        "decode_tokens_per_second": 4.34,
+        "wall_seconds": 135.815,
+        "valid": true,
+        "score": 76.7,
+        "answer_sha256": "b474753e7451b96aaf2e16f6e72276ddeb6dab36672cbcaddab5d2a34081708e"
+      },
+      {
+        "case": "codigo-python",
+        "prompt_tokens": 302,
+        "cached_tokens": 0,
+        "generated_tokens": 219,
+        "finish_reason": "stop",
+        "first_visible_seconds": 16.9103,
+        "prefill_seconds": 16.903,
+        "generation_seconds": 54.2899,
+        "decode_tokens_per_second": 4.03,
+        "wall_seconds": 71.1995,
+        "valid": true,
+        "score": 100.0,
+        "answer_sha256": "fee022b2f42ae649178c162d82e5e742993cb538f89d82b4f777be31bc3a82fc",
+        "python_tests_passed": 6
+      },
+      {
+        "case": "sql-rendimiento",
+        "prompt_tokens": 364,
+        "cached_tokens": 0,
+        "generated_tokens": 512,
+        "finish_reason": "length",
+        "first_visible_seconds": 20.492,
+        "prefill_seconds": 20.4862,
+        "generation_seconds": 123.621,
+        "decode_tokens_per_second": 4.14,
+        "wall_seconds": 144.112,
+        "valid": true,
+        "score": 70.8,
+        "answer_sha256": "c0f54c295ea05ac6b1bb332329f48077281276c6b5b002502e2557214b16c7d7"
+      },
+      {
+        "case": "seguridad-sesiones",
+        "prompt_tokens": 319,
+        "cached_tokens": 0,
+        "generated_tokens": 512,
+        "finish_reason": "length",
+        "first_visible_seconds": 18.0524,
+        "prefill_seconds": 18.047,
+        "generation_seconds": 121.9857,
+        "decode_tokens_per_second": 4.2,
+        "wall_seconds": 140.0371,
+        "valid": true,
+        "score": 89.3,
+        "answer_sha256": "e536b8f9359c42b72e48a30df3b4a1b079528932391efe5604d76d747d59ae15"
+      },
+      {
+        "case": "calculo-capacidad",
+        "prompt_tokens": 375,
+        "cached_tokens": 0,
+        "generated_tokens": 333,
+        "finish_reason": "stop",
+        "first_visible_seconds": 21.3389,
+        "prefill_seconds": 21.3337,
+        "generation_seconds": 74.4349,
+        "decode_tokens_per_second": 4.47,
+        "wall_seconds": 95.7737,
+        "valid": true,
+        "score": 86.4,
+        "answer_sha256": "fe99185331f6c8cd2b11c2db8418b0ac4d5954664e398dd454bf74012d0f4999"
+      }
+    ]
+  },
+  "optimized_opencl": {
+    "engine_sha256": "a41bf5f9f6e3b08601cd9f6644f6acb73672b4ee30eaa83d8718b8d7542769b0",
+    "load_seconds": 1.174,
+    "gpu_usage_percent": {
+      "samples": 491,
+      "other_avg": 4.48,
+      "other_med": 4.47,
+      "motor_med": 94.55
+    },
+    "ready": {
+      "backend": "opencl_gen9",
+      "device": "Intel(R) UHD Graphics 620",
+      "model_family": "smollm3",
+      "kv_type": "f32",
+      "smollm3_fast": true,
+      "decode_variant": "sg",
+      "opencl_profiling": false
+    },
+    "summary": {
+      "valid_cases": 5,
+      "cases": 5,
+      "mean_quality": 84.6,
+      "generated_tokens_total": 2088
+    },
+    "median": {
+      "wall_seconds": 97.781,
+      "first_visible_seconds": 11.738,
+      "prefill_seconds": 11.732,
+      "generation_seconds": 87.124,
+      "decode_tokens_per_second": 5.87,
+      "total_tokens_per_second": 5.03
+    },
+    "cases": [
+      {
+        "case": "arquitectura-api",
+        "prompt_tokens": 316,
+        "cached_tokens": 104,
+        "generated_tokens": 512,
+        "finish_reason": "length",
+        "first_visible_seconds": 10.6062,
+        "prefill_seconds": 10.6021,
+        "generation_seconds": 87.1761,
+        "decode_tokens_per_second": 5.87,
+        "wall_seconds": 97.7813,
+        "valid": true,
+        "score": 76.7,
+        "answer_sha256": "b474753e7451b96aaf2e16f6e72276ddeb6dab36672cbcaddab5d2a34081708e"
+      },
+      {
+        "case": "codigo-python",
+        "prompt_tokens": 302,
+        "cached_tokens": 104,
+        "generated_tokens": 219,
+        "finish_reason": "stop",
+        "first_visible_seconds": 10.8346,
+        "prefill_seconds": 10.8297,
+        "generation_seconds": 36.1074,
+        "decode_tokens_per_second": 6.07,
+        "wall_seconds": 46.9414,
+        "valid": true,
+        "score": 100.0,
+        "answer_sha256": "fee022b2f42ae649178c162d82e5e742993cb538f89d82b4f777be31bc3a82fc",
+        "python_tests_passed": 6
+      },
+      {
+        "case": "sql-rendimiento",
+        "prompt_tokens": 364,
+        "cached_tokens": 104,
+        "generated_tokens": 512,
+        "finish_reason": "length",
+        "first_visible_seconds": 14.2265,
+        "prefill_seconds": 14.2205,
+        "generation_seconds": 87.5593,
+        "decode_tokens_per_second": 5.85,
+        "wall_seconds": 101.7849,
+        "valid": true,
+        "score": 70.8,
+        "answer_sha256": "c0f54c295ea05ac6b1bb332329f48077281276c6b5b002502e2557214b16c7d7"
+      },
+      {
+        "case": "seguridad-sesiones",
+        "prompt_tokens": 319,
+        "cached_tokens": 104,
+        "generated_tokens": 512,
+        "finish_reason": "length",
+        "first_visible_seconds": 11.7375,
+        "prefill_seconds": 11.7323,
+        "generation_seconds": 87.1235,
+        "decode_tokens_per_second": 5.88,
+        "wall_seconds": 98.8606,
+        "valid": true,
+        "score": 89.3,
+        "answer_sha256": "e536b8f9359c42b72e48a30df3b4a1b079528932391efe5604d76d747d59ae15"
+      },
+      {
+        "case": "calculo-capacidad",
+        "prompt_tokens": 375,
+        "cached_tokens": 104,
+        "generated_tokens": 333,
+        "finish_reason": "stop",
+        "first_visible_seconds": 14.9449,
+        "prefill_seconds": 14.9397,
+        "generation_seconds": 57.1972,
+        "decode_tokens_per_second": 5.82,
+        "wall_seconds": 72.142,
+        "valid": true,
+        "score": 86.4,
+        "answer_sha256": "fe99185331f6c8cd2b11c2db8418b0ac4d5954664e398dd454bf74012d0f4999"
+      }
+    ]
+  },
+  "comparison": {
+    "decode_speed_change_percent": 39.76,
+    "first_visible_change_percent": -34.98,
+    "wall_time_change_percent": -28.0,
+    "equal_answers": 5
+  },
+  "short_bench": {
+    "binary_sha256": "606762386804b5f7b99026daa85e7dc519a67b6a116a75b58481b4bc760f35a8",
+    "prompt": "En una ciudad con muchas calles, el viento del mar se",
+    "pp": 8,
+    "tg": 20,
+    "repeat": 1,
+    "token_ids": [
+      1560,
+      86580,
+      42104,
+      7015,
+      19540,
+      1560,
+      1208,
+      11158,
+      459,
+      6583,
+      13,
+      18098,
+      48702,
+      11,
+      4502,
+      1028,
+      36837,
+      13075,
+      665,
+      658
+    ],
+    "ratios": {
+      "reference_tokens_s": 5.12778,
+      "optimized_tokens_s": 6.99602,
+      "reference_steps_s": 4.87139,
+      "optimized_steps_s": 6.64622,
+      "change_percent": 36.43
+    },
+    "runs": [
+      {
+        "pair": 1,
+        "route": "ref",
+        "decode_s": 4.013239,
+        "tokens_s": 4.98351,
+        "steps_s": 4.73433,
+        "calls": 9659,
+        "other_gpu_percent": 4.78
+      },
+      {
+        "pair": 1,
+        "route": "fast",
+        "decode_s": 2.858767,
+        "tokens_s": 6.99602,
+        "steps_s": 6.64622,
+        "calls": 8291,
+        "other_gpu_percent": 4.7
+      },
+      {
+        "pair": 2,
+        "route": "fast",
+        "decode_s": 2.81796,
+        "tokens_s": 7.09733,
+        "steps_s": 6.74247,
+        "calls": 8291,
+        "other_gpu_percent": 4.69
+      },
+      {
+        "pair": 2,
+        "route": "ref",
+        "decode_s": 3.899667,
+        "tokens_s": 5.12864,
+        "steps_s": 4.87221,
+        "calls": 9659,
+        "other_gpu_percent": 4.68
+      },
+      {
+        "pair": 3,
+        "route": "ref",
+        "decode_s": 3.928135,
+        "tokens_s": 5.09147,
+        "steps_s": 4.8369,
+        "calls": 9659,
+        "other_gpu_percent": 4.64
+      },
+      {
+        "pair": 3,
+        "route": "fast",
+        "decode_s": 2.861219,
+        "tokens_s": 6.99003,
+        "steps_s": 6.64053,
+        "calls": 8291,
+        "other_gpu_percent": 4.63
+      },
+      {
+        "pair": 4,
+        "route": "fast",
+        "decode_s": 2.821998,
+        "tokens_s": 7.08718,
+        "steps_s": 6.73282,
+        "calls": 8291,
+        "other_gpu_percent": 4.56
+      },
+      {
+        "pair": 4,
+        "route": "ref",
+        "decode_s": 3.861125,
+        "tokens_s": 5.17984,
+        "steps_s": 4.92085,
+        "calls": 9659,
+        "other_gpu_percent": 4.62
+      },
+      {
+        "pair": 5,
+        "route": "ref",
+        "decode_s": 3.900322,
+        "tokens_s": 5.12778,
+        "steps_s": 4.87139,
+        "calls": 9659,
+        "other_gpu_percent": 4.61
+      },
+      {
+        "pair": 5,
+        "route": "fast",
+        "decode_s": 2.872454,
+        "tokens_s": 6.96269,
+        "steps_s": 6.61455,
+        "calls": 8291,
+        "other_gpu_percent": 4.59
+      }
+    ]
+  },
+  "validation": {
+    "passed": 71,
+    "new_or_extended_checks": [
+      {
+        "name": "attention_decode_f32_128",
+        "shape": "1x8x128 GQA",
+        "max_abs": 0.0,
+        "tolerance": 1e-05
+      },
+      {
+        "name": "attention_prefill_f32_128",
+        "shape": "5x8x128 GQA",
+        "max_abs": 0.0,
+        "tolerance": 1e-05
+      },
+      {
+        "name": "matvec_q4k_pair_sg8",
+        "shape": "blk.0.attn_k.weight",
+        "max_abs": 0.0,
+        "tolerance": 1e-05
+      },
+      {
+        "name": "swiglu_q4k_pair_sg8",
+        "shape": "blk.0.attn_k.weight",
+        "max_abs": 2.384185791015625e-07,
+        "tolerance": 0.0001
+      },
+      {
+        "name": "qkv_q4k_pair_sg8",
+        "shape": "blk.0.attn_k.weight",
+        "max_abs": 0.0,
+        "tolerance": 1e-05
+      },
+      {
+        "name": "matvec_q4k_decode_sg8_batch_t8_r2",
+        "shape": "16x32x2048",
+        "max_abs": 7.62939453125e-06,
+        "tolerance": 0.005
+      },
+      {
+        "name": "matvec_q6k_decode_sg8_batch_t8_r2",
+        "shape": "16x32x2048",
+        "max_abs": 2.1398067474365234e-05,
+        "tolerance": 0.005
+      },
+      {
+        "name": "matvec_q6k_block_sg16",
+        "shape": "token_embd.weight cols=2048",
+        "max_abs": 0.0,
+        "tolerance": 1e-05
+      },
+      {
+        "name": "matvec_q6k_block_sg16",
+        "shape": "token_embd.weight cols=1792",
+        "max_abs": 0.0,
+        "tolerance": 1e-05
+      }
+    ],
+    "rewind": {
+      "status": "ok",
+      "warm_cached_tokens": 167,
+      "warm_prompt_tokens": 179,
+      "clean_prompt_tokens": 179,
+      "warm_prefill_seconds": 0.7747392829987803,
+      "clean_prefill_seconds": 9.69255937699927
+    },
+    "policy": {
+      "status": "ok",
+      "dense_auto": "cpu",
+      "lfm_auto": "opencl_gen9",
+      "dense_override": "opencl_gen9"
+    }
+  }
+}

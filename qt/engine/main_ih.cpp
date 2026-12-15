@@ -405,6 +405,7 @@ int main() {
     }
     if (session && opencl) {
         ready.insert("opencl_profiling", session->openclProfiling());
+        if (familyName == "smollm3") ready.insert("smollm3_fast", session->smollm3Fast());
         ready.insert("decode_variant", fromUtf8(session->decodeVariant()));
         ready.insert("kv_type", fromUtf8(session->kvType()));
         ready.insert("moe_intel", session->moeIntel());

@@ -1033,8 +1033,13 @@ std::vector<float> LlamaCpu::forward(const std::vector<int32_t> & tokens,
                 for (float & value : projected) value *= factor;
             }
         } else {
-            matmul(layer_weights.w_gate, norm, count, gate);
-            matmul(layer_weights.w_up, norm, count, up);
+            gate.resize(static_cast<size_t>(count * layer_weights.w_gate.rows));
+            up.resize(static_cast<size_t>(count * layer_weights.w_up.rows));
+            if (!layer_weights.w_gate.matmul_pair(layer_weights.w_up, norm.data(),
+                                                  count, gate.data(), up.data())) {
+                matmul(layer_weights.w_gate, norm, count, gate);
+                matmul(layer_weights.w_up, norm, count, up);
+            }
             activated.resize(gate.size());
             for (size_t index = 0; index < gate.size(); ++index) {
                 const float activated_gate =

@@ -305,6 +305,176 @@ IH_AVX2 void dot_q6_k_q8_k_avx2(const uint8_t * row, int64_t blocks,
     for (int t = 0; t < N; ++t) out[t * stride] = horizontal_sum(acc[t]);
 }
 
+// Two matrices with the same shape consume the same Q8_K activation blocks.
+// Keeping one decoded activation copy in registers halves that traffic while
+// each row keeps the single-matrix accumulation order and rounding.
+template<int N>
+IH_AVX2 void dot_q4_k_pair_q8_k_avx2(const uint8_t * row0, const uint8_t * row1,
+                                     int64_t blocks, const Q8KBlock * x,
+                                     float * out0, float * out1, int64_t stride) {
+    const __m256i mask = _mm256_set1_epi8(0x0F);
+    const __m256i ones = _mm256_set1_epi16(1);
+    const auto & fp16 = half_table();
+    __m256 acc0[N]{};
+    __m256 acc1[N]{};
+    for (int64_t block = 0; block < blocks; ++block) {
+        const uint8_t * blk0 = row0 + block * 144;
+        const uint8_t * blk1 = row1 + block * 144;
+        const __m128i packed_scales0 = unpack_q4_k_scales(blk0 + 4);
+        const __m128i packed_scales1 = unpack_q4_k_scales(blk1 + 4);
+        const __m256 scales0 = _mm256_mul_ps(
+            _mm256_set1_ps(fp16[read_u16(blk0)]),
+            _mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(packed_scales0)));
+        const __m256 offsets0 = _mm256_mul_ps(
+            _mm256_set1_ps(fp16[read_u16(blk0 + 2)]),
+            _mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(packed_scales0, 8))));
+        const __m256 scales1 = _mm256_mul_ps(
+            _mm256_set1_ps(fp16[read_u16(blk1)]),
+            _mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(packed_scales1)));
+        const __m256 offsets1 = _mm256_mul_ps(
+            _mm256_set1_ps(fp16[read_u16(blk1 + 2)]),
+            _mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(packed_scales1, 8))));
+        alignas(32) float scale0[N][8], minv0[N][8];
+        alignas(32) float scale1[N][8], minv1[N][8];
+        for (int t = 0; t < N; ++t) {
+            const Q8KBlock & xb = x[t * blocks + block];
+            const __m256 d = _mm256_set1_ps(xb.d);
+            _mm256_store_ps(scale0[t], _mm256_mul_ps(scales0, d));
+            _mm256_store_ps(scale1[t], _mm256_mul_ps(scales1, d));
+            const __m256 sum = _mm256_loadu_ps(xb.sums.data());
+            const __m256 correction0 = _mm256_mul_ps(_mm256_mul_ps(offsets0, d), sum);
+            const __m256 correction1 = _mm256_mul_ps(_mm256_mul_ps(offsets1, d), sum);
+            _mm256_store_ps(minv0[t], _mm256_mul_ps(correction0, _mm256_set1_ps(0.125f)));
+            _mm256_store_ps(minv1[t], _mm256_mul_ps(correction1, _mm256_set1_ps(0.125f)));
+        }
+        const uint8_t * qs0 = blk0 + 16;
+        const uint8_t * qs1 = blk1 + 16;
+        for (int sub = 0; sub < 8; ++sub) {
+            __m256i packed0 = _mm256_loadu_si256(
+                reinterpret_cast<const __m256i *>(qs0 + (sub >> 1) * 32));
+            __m256i packed1 = _mm256_loadu_si256(
+                reinterpret_cast<const __m256i *>(qs1 + (sub >> 1) * 32));
+            if (sub & 1) {
+                packed0 = _mm256_srli_epi16(packed0, 4);
+                packed1 = _mm256_srli_epi16(packed1, 4);
+            }
+            packed0 = _mm256_and_si256(packed0, mask);
+            packed1 = _mm256_and_si256(packed1, mask);
+            for (int t = 0; t < N; ++t) {
+                const Q8KBlock & xb = x[t * blocks + block];
+                const __m256i q8 = _mm256_loadu_si256(
+                    reinterpret_cast<const __m256i *>(xb.qs.data() + sub * 32));
+                const __m256i values0 =
+                    _mm256_madd_epi16(_mm256_maddubs_epi16(packed0, q8), ones);
+                acc0[t] = _mm256_fmadd_ps(_mm256_cvtepi32_ps(values0),
+                                          _mm256_set1_ps(scale0[t][sub]), acc0[t]);
+                acc0[t] = _mm256_sub_ps(acc0[t], _mm256_set1_ps(minv0[t][sub]));
+                const __m256i values1 =
+                    _mm256_madd_epi16(_mm256_maddubs_epi16(packed1, q8), ones);
+                acc1[t] = _mm256_fmadd_ps(_mm256_cvtepi32_ps(values1),
+                                          _mm256_set1_ps(scale1[t][sub]), acc1[t]);
+                acc1[t] = _mm256_sub_ps(acc1[t], _mm256_set1_ps(minv1[t][sub]));
+            }
+        }
+    }
+    for (int t = 0; t < N; ++t) {
+        out0[t * stride] = horizontal_sum(acc0[t]);
+        out1[t * stride] = horizontal_sum(acc1[t]);
+    }
+}
+
+template<int N>
+IH_AVX2 void dot_q6_k_pair_q8_k_avx2(const uint8_t * row0, const uint8_t * row1,
+                                     int64_t blocks, const Q8KBlock * x,
+                                     float * out0, float * out1, int64_t stride) {
+    const __m256i mask_low = _mm256_set1_epi8(0x0F);
+    const __m256i mask_high = _mm256_set1_epi8(0x03);
+    const __m256i ones = _mm256_set1_epi16(1);
+    const auto & fp16 = half_table();
+    __m256 acc0[N]{};
+    __m256 acc1[N]{};
+    for (int64_t block = 0; block < blocks; ++block) {
+        const uint8_t * base0 = row0 + block * 210;
+        const uint8_t * base1 = row1 + block * 210;
+        const __m256 d0 = _mm256_set1_ps(fp16[read_u16(base0 + 208)]);
+        const __m256 d1 = _mm256_set1_ps(fp16[read_u16(base1 + 208)]);
+        alignas(32) float scale0[N][16], minv0[N][16];
+        alignas(32) float scale1[N][16], minv1[N][16];
+        for (int i = 0; i < 16; i += 8) {
+            const __m128i raw0 =
+                _mm_loadl_epi64(reinterpret_cast<const __m128i *>(base0 + 192 + i));
+            const __m128i raw1 =
+                _mm_loadl_epi64(reinterpret_cast<const __m128i *>(base1 + 192 + i));
+            const __m256 scales0 =
+                _mm256_mul_ps(d0, _mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(raw0)));
+            const __m256 scales1 =
+                _mm256_mul_ps(d1, _mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(raw1)));
+            for (int t = 0; t < N; ++t) {
+                const Q8KBlock & xb = x[t * blocks + block];
+                const __m256 combined0 = _mm256_mul_ps(scales0, _mm256_set1_ps(xb.d));
+                const __m256 combined1 = _mm256_mul_ps(scales1, _mm256_set1_ps(xb.d));
+                _mm256_store_ps(scale0[t] + i, combined0);
+                _mm256_store_ps(scale1[t] + i, combined1);
+                const __m256 sum = _mm256_loadu_ps(xb.sums.data() + i);
+                const __m256 correction0 =
+                    _mm256_mul_ps(_mm256_set1_ps(32.0f), combined0);
+                const __m256 correction1 =
+                    _mm256_mul_ps(_mm256_set1_ps(32.0f), combined1);
+                _mm256_store_ps(minv0[t] + i,
+                                _mm256_mul_ps(_mm256_mul_ps(correction0, sum),
+                                              _mm256_set1_ps(0.25f)));
+                _mm256_store_ps(minv1[t] + i,
+                                _mm256_mul_ps(_mm256_mul_ps(correction1, sum),
+                                              _mm256_set1_ps(0.25f)));
+            }
+        }
+        for (int sub = 0; sub < 8; ++sub) {
+            const uint8_t * ql0 = base0 + (sub >> 2) * 64 + (sub & 1) * 32;
+            const uint8_t * qh0 = base0 + 128 + (sub >> 2) * 32;
+            __m256i low0 = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(ql0));
+            if (sub & 2) low0 = _mm256_srli_epi16(low0, 4);
+            low0 = _mm256_and_si256(low0, mask_low);
+            __m256i high0 = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(qh0));
+            high0 = _mm256_and_si256(_mm256_srli_epi16(high0, (sub & 3) * 2), mask_high);
+            const __m256i q60 = _mm256_or_si256(low0, _mm256_slli_epi16(high0, 4));
+
+            const uint8_t * ql1 = base1 + (sub >> 2) * 64 + (sub & 1) * 32;
+            const uint8_t * qh1 = base1 + 128 + (sub >> 2) * 32;
+            __m256i low1 = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(ql1));
+            if (sub & 2) low1 = _mm256_srli_epi16(low1, 4);
+            low1 = _mm256_and_si256(low1, mask_low);
+            __m256i high1 = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(qh1));
+            high1 = _mm256_and_si256(_mm256_srli_epi16(high1, (sub & 3) * 2), mask_high);
+            const __m256i q61 = _mm256_or_si256(low1, _mm256_slli_epi16(high1, 4));
+
+            for (int t = 0; t < N; ++t) {
+                const Q8KBlock & xb = x[t * blocks + block];
+                const __m256i q8 = _mm256_loadu_si256(
+                    reinterpret_cast<const __m256i *>(xb.qs.data() + sub * 32));
+                const __m256i dot0 = _mm256_madd_epi16(_mm256_maddubs_epi16(q60, q8), ones);
+                const __m256 factor0 = _mm256_set_m128(
+                    _mm_set1_ps(scale0[t][2 * sub + 1]), _mm_set1_ps(scale0[t][2 * sub]));
+                const __m256 offset0 = _mm256_set_m128(
+                    _mm_set1_ps(minv0[t][2 * sub + 1]), _mm_set1_ps(minv0[t][2 * sub]));
+                acc0[t] = _mm256_fmadd_ps(_mm256_cvtepi32_ps(dot0), factor0, acc0[t]);
+                acc0[t] = _mm256_sub_ps(acc0[t], offset0);
+
+                const __m256i dot1 = _mm256_madd_epi16(_mm256_maddubs_epi16(q61, q8), ones);
+                const __m256 factor1 = _mm256_set_m128(
+                    _mm_set1_ps(scale1[t][2 * sub + 1]), _mm_set1_ps(scale1[t][2 * sub]));
+                const __m256 offset1 = _mm256_set_m128(
+                    _mm_set1_ps(minv1[t][2 * sub + 1]), _mm_set1_ps(minv1[t][2 * sub]));
+                acc1[t] = _mm256_fmadd_ps(_mm256_cvtepi32_ps(dot1), factor1, acc1[t]);
+                acc1[t] = _mm256_sub_ps(acc1[t], offset1);
+            }
+        }
+    }
+    for (int t = 0; t < N; ++t) {
+        out0[t * stride] = horizontal_sum(acc0[t]);
+        out1[t * stride] = horizontal_sum(acc1[t]);
+    }
+}
+
 IH_AVX2 float dot_q6_k_avx2(const uint8_t * row, int64_t cols, const float * x) {
     const int64_t blocks = cols / 256;
     const __m256i mask = _mm256_set1_epi32(0x0F);
@@ -807,6 +977,73 @@ void CpuMatrix::matmul(const float * input, int64_t tokens, float * out) const {
             }
         }
     }
+}
+
+bool CpuMatrix::matmul_pair(const CpuMatrix & other, const float * input, int64_t tokens,
+                            float * out, float * other_out) const {
+    if (empty() || other.empty()) return false;
+    if (rows != other.rows || cols != other.cols || type != other.type ||
+        row_bytes != other.row_bytes || !quantized() || !other.quantized()) {
+        return false;
+    }
+    if (tokens <= 0) return true;
+#if IH_X86_SIMD
+    static const bool pair_enabled = []() {
+        const char * value = std::getenv("IH_CPU_PAIR_MATMUL");
+        return !(value != nullptr && value[0] == '0');
+    }();
+    if (!pair_enabled || (type != CpuMatrixType::q4_k && type != CpuMatrixType::q6_k) ||
+        !cpu_has_avx2_impl() || !cpu_q4k_q8k_enabled() || cols % 256 != 0) {
+        return false;
+    }
+    const int64_t blocks = cols / 256;
+    std::vector<Q8KBlock> quantized_input(static_cast<size_t>(blocks * tokens));
+    for (int64_t token = 0; token < tokens; ++token) {
+        quantize_q8_k(input + token * cols,
+                      quantized_input.data() + token * blocks, blocks,
+                      type == CpuMatrixType::q4_k);
+    }
+    const int64_t thread_count = cpu_threads_impl();
+    const uint8_t * data0 = quantized_data();
+    const uint8_t * data1 = other.quantized_data();
+    const bool q4 = type == CpuMatrixType::q4_k;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(thread_count) schedule(static)
+#endif
+    for (int64_t row = 0; row < rows; ++row) {
+        const uint8_t * row_data0 = data0 + static_cast<uint64_t>(row) * row_bytes;
+        const uint8_t * row_data1 = data1 + static_cast<uint64_t>(row) * row_bytes;
+        int64_t token = 0;
+        for (; token + 4 <= tokens; token += 4) {
+            const Q8KBlock * q8 = quantized_input.data() + token * blocks;
+            float * dst0 = out + token * rows + row;
+            float * dst1 = other_out + token * rows + row;
+            if (q4)
+                dot_q4_k_pair_q8_k_avx2<4>(row_data0, row_data1, blocks, q8,
+                                           dst0, dst1, rows);
+            else
+                dot_q6_k_pair_q8_k_avx2<4>(row_data0, row_data1, blocks, q8,
+                                           dst0, dst1, rows);
+        }
+        for (; token < tokens; ++token) {
+            const Q8KBlock * q8 = quantized_input.data() + token * blocks;
+            float * dst0 = out + token * rows + row;
+            float * dst1 = other_out + token * rows + row;
+            if (q4)
+                dot_q4_k_pair_q8_k_avx2<1>(row_data0, row_data1, blocks, q8,
+                                           dst0, dst1, rows);
+            else
+                dot_q6_k_pair_q8_k_avx2<1>(row_data0, row_data1, blocks, q8,
+                                           dst0, dst1, rows);
+        }
+    }
+    return true;
+#else
+    (void)input;
+    (void)out;
+    (void)other_out;
+    return false;
+#endif
 }
 
 void CpuMatrix::matmul_with_pool(const float * input, int64_t tokens, float * out,

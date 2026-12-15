@@ -2611,6 +2611,101 @@ __kernel void matvec_q4k_decode_vec(
 }
 
 #ifdef cl_khr_subgroups
+#ifdef IH_SMOLLM3_INTEL
+// One SIMD8 subgroup consumes two GGUF rows. Read the 16-byte header
+// cooperatively, then the four 32-byte stripes of packed nibbles. Both
+// rows share the input loads and sums, retaining the SG8 accumulation order.
+static float2 q4k_pair_sg8(__global const uint * row0, __global const uint * row1,
+                          __global const float * x, const int blocks) {
+    const int lane = get_sub_group_local_id();
+    float sum[2] = {0.0f, 0.0f};
+    for (int b = 0; b < blocks; ++b) {
+        uint4 qs[2];
+        float2 dm[2];
+        uint sc0[2], mn0[2], sc1[2], mn1[2];
+        #pragma unroll
+        for (int r = 0; r < 2; ++r) {
+            const __global uint * block = (r == 0 ? row0 : row1) + b * 36;
+            qs[r] = intel_sub_group_block_read4(block + 4);
+            const uint header = intel_sub_group_block_read(block);
+            dm[r] = convert_float2(as_half2(sub_group_broadcast(header, 0)));
+            const uint sc = sub_group_broadcast(header, 1);
+            const uint mn = sub_group_broadcast(header, 2);
+            const uint hi = sub_group_broadcast(header, 3);
+            sc0[r] = sc & 0x3f3f3f3fu;
+            mn0[r] = mn & 0x3f3f3f3fu;
+            sc1[r] = (hi & 0x0f0f0f0fu) | ((sc >> 2) & 0x30303030u);
+            mn1[r] = ((hi >> 4) & 0x0f0f0f0fu) | ((mn >> 2) & 0x30303030u);
+        }
+        #pragma unroll
+        for (int pair = 0; pair < 4; ++pair) {
+            const int offset = b * 256 + pair * 64;
+            const float4 x0 = vload4(lane, x + offset);
+            const float4 x1 = vload4(lane, x + offset + 32);
+            const float sum0 = x0.x + x0.y + x0.z + x0.w;
+            const float sum1 = x1.x + x1.y + x1.z + x1.w;
+            #pragma unroll
+            for (int r = 0; r < 2; ++r) {
+                const uint packed = qs[r][pair];
+                const float4 q0 = convert_float4(as_uchar4(packed & 0x0f0f0f0fu));
+                const float4 q1 = convert_float4(as_uchar4((packed >> 4) & 0x0f0f0f0fu));
+                const int shift = (pair & 1) * 16;
+                const uint scales = (pair < 2 ? sc0[r] : sc1[r]) >> shift;
+                const uint minima = (pair < 2 ? mn0[r] : mn1[r]) >> shift;
+                const float scale0 = dm[r].x * (float) (scales & 255u);
+                const float scale1 = dm[r].x * (float) ((scales >> 8) & 255u);
+                const float min0 = dm[r].y * (float) (minima & 255u);
+                const float min1 = dm[r].y * (float) ((minima >> 8) & 255u);
+                sum[r] += scale0 * dot(q0, x0) - min0 * sum0;
+                sum[r] += scale1 * dot(q1, x1) - min1 * sum1;
+            }
+        }
+    }
+    const float a = sub_group_reduce_add(sum[0]);
+    const float b = sub_group_reduce_add(sum[1]);
+    return (float2)(a, b);
+}
+
+static void q4k_write_pair(__global const uint * weights, __global const float * x,
+                            __global float * out, const int cols, const size_t pair) {
+    const int blocks = cols >> 8;
+    const __global uint * row = weights + pair * 2 * blocks * 36;
+    const float2 result = q4k_pair_sg8(row, row + blocks * 36, x, blocks);
+    if (get_sub_group_local_id() == 0) vstore2(result, pair, out);
+}
+
+SG8
+__kernel void matvec_q4k_pair_sg8(__global const uint * weights,
+                                  __global const float * x, __global float * out,
+                                  const int cols) {
+    q4k_write_pair(weights, x, out, cols, get_group_id(0));
+}
+
+SG8
+__kernel void qkv_q4k_pair_sg8(__global const uint * wq, __global const uint * wk,
+                               __global const uint * wv, __global const float * x,
+                               __global float * q, __global float * k, __global float * v,
+                               const int cols, const int q_rows, const int kv_rows) {
+    const int row = get_group_id(0) * 2;
+    const int is_q = row < q_rows;
+    const int is_k = row < q_rows + kv_rows;
+    const int offset = is_q ? 0 : (is_k ? q_rows : q_rows + kv_rows);
+    q4k_write_pair(is_q ? wq : (is_k ? wk : wv), x, is_q ? q : (is_k ? k : v),
+                   cols, (row - offset) / 2);
+}
+
+SG8
+__kernel void swiglu_q4k_pair_sg8(__global const uint * gate, __global const uint * up,
+                                  __global const float * x, __global float * out,
+                                  const int cols) {
+    const size_t row = get_group_id(0);
+    const int blocks = cols >> 8;
+    const size_t offset = row * blocks * 36;
+    const float2 gu = q4k_pair_sg8(gate + offset, up + offset, x, blocks);
+    if (get_sub_group_local_id() == 0) out[row] = (gu.x / (1.0f + exp(-gu.x))) * gu.y;
+}
+#endif
+
 // H4d subgroup variant for Q4_K: eight lanes own one row. Lane l handles
 // elements 4l..4l+3 of every 32-element sub-block, so qs bytes are contiguous
 // across the subgroup; each lane contributes to both nibbles of a pair.
@@ -4588,6 +4683,54 @@ __kernel void matvec_q6k_decode_sg8_ilp(
     }
 }
 
+#ifdef IH_SMOLLM3_INTEL
+// Q6_K has 128 low bytes, 64 high bytes, 16 signed scales and one half.
+// The stride is 210 bytes. On odd blocks start the uint reads two bytes
+// earlier, then shift the three 64-byte stripes back into place in registers.
+// Only the last ushort is missing. Load it directly, inside the same block.
+SG16
+__kernel void matvec_q6k_block_sg16(
+        __global const uchar * weights, __global const float * x, __global float * out,
+        const int cols, const int rows) {
+    const int row = get_global_id(0) >> 4;
+    if (row >= rows) return;
+    const int lane = get_sub_group_local_id();
+    const int blocks = cols >> 8;
+    float acc[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (int b = 0; b < blocks; ++b) {
+        const size_t index = (size_t) row * blocks + b;
+        const __global uchar * block = weights + index * 210;
+        const int odd = index & 1;
+        const __global uint * words = (const __global uint *)(block - 2 * odd);
+        uint2 lo = intel_sub_group_block_read2(words);
+        uint high = intel_sub_group_block_read(words + 32);
+        if (odd) {
+            const uint last = *((const __global ushort *)(block + 190));
+            const uint a = (lo.x >> 16) | (intel_sub_group_shuffle_down(lo.x, lo.y, 1) << 16);
+            const uint b1 = (lo.y >> 16) | (intel_sub_group_shuffle_down(lo.y, high, 1) << 16);
+            high = (high >> 16) | (intel_sub_group_shuffle_down(high, last, 1) << 16);
+            lo = (uint2)(a, b1);
+        }
+        const uint hi0 = intel_sub_group_shuffle(high, lane & 7);
+        const uint hi1 = intel_sub_group_shuffle(high, (lane & 7) + 8);
+        const __global char * scales = (const __global char *)(block + 192);
+        const float d = vload_half(0, (const __global half *)(block + 208));
+        #pragma unroll
+        for (int p = 0; p < 4; ++p) {
+            const int shift = (p & 1) * 4 + (lane >> 3) * 2;
+            const uint low = (lo[p >> 1] >> ((p & 1) * 4)) & 0x0f0f0f0fu;
+            const uint top = (((p < 2 ? hi0 : hi1) >> shift) & 0x03030303u) << 4;
+            const int4 value = convert_int4(as_uchar4(low | top)) - 32;
+            const float scale = d * (float) scales[p * 4 + (lane >> 2)];
+            const float4 xv = vload4(lane, x + b * 256 + p * 64);
+            acc[p] += scale * dot(convert_float4(value), xv);
+        }
+    }
+    const float total = sub_group_reduce_add(acc[0] + acc[1] + acc[2] + acc[3]);
+    if (lane == 0) out[row] = total;
+}
+#endif
+
 // Decode SG16 candidate for Q6_K. Sixteen lanes own one row and process two
 // consecutive 32-element sub-blocks at once: lanes 0-7 take the lower sub-block
 // and lanes 8-15 the upper one, so each iteration covers 64 elements. The qh
@@ -5214,8 +5357,10 @@ __kernel void matvec_q4k_decode_sg8_batch_t8_r2(
         __global float * out,
         const int cols,
         const int rows,
-        const int x_offset,
-        const int out_offset) {
+        const int x_start,
+        const int out_start) {
+    const int x_offset = x_start + (int) get_global_id(1) * 8;
+    const int out_offset = out_start + (int) get_global_id(1) * 8;
     const int gid = (int) get_global_id(0);
     const int group = gid >> 3;
     const int row0 = group * 2;
@@ -5283,8 +5428,10 @@ __kernel void matvec_q6k_decode_sg8_batch_t8_r2(
         __global float * out,
         const int cols,
         const int rows,
-        const int x_offset,
-        const int out_offset) {
+        const int x_start,
+        const int out_start) {
+    const int x_offset = x_start + (int) get_global_id(1) * 8;
+    const int out_offset = out_start + (int) get_global_id(1) * 8;
     const int gid = (int) get_global_id(0);
     const int group = gid >> 3;
     const int row0 = group * 2;
@@ -6928,6 +7075,100 @@ __kernel void attention_flash_f32(
     out[t * n_heads * head_dim + h * head_dim + lid] =
         total > 0.0f ? accumulator / total : 0.0f;
 }
+
+#ifdef IH_SMOLLM3_INTEL
+// Linear F32 cache, 128 channels. A lane owns the same channel in each
+// of the four 32-wide slices. Reduce in the same order as the general SG32
+// path so switching tiles never changes the order of the online softmax.
+static float4 head128_load(__global const float * head) {
+    const int lane = get_sub_group_local_id();
+    return (float4)(head[lane], head[lane + 32], head[lane + 64], head[lane + 96]);
+}
+
+static float head128_dot(float4 query, float4 key) {
+    float result = 0.0f;
+    #pragma unroll
+    for (int j = 0; j < 4; ++j) result += sub_group_reduce_add(query[j] * key[j]);
+    return result;
+}
+
+// Prefill has enough independent (token, head) pairs for one subgroup per
+// pair. All four outputs and the softmax state stay in registers.
+SG32
+__kernel void attention_prefill_f32_128(
+        __global const float * q, __global const float * keys,
+        __global const float * values, __global float * out,
+        const int start, const int heads, const int kv_heads, const float scale) {
+    const int t = get_group_id(0);
+    const int h = get_global_id(1);
+    const int kv = h / (heads / kv_heads);
+    const int offset = (t * heads + h) * 128;
+    const float4 query = head128_load(q + offset);
+    float maximum = -1.0e30f;
+    float total = 0.0f;
+    float4 acc = 0.0f;
+    #pragma unroll 2
+    for (int s = 0; s <= start + t; ++s) {
+        const int index = (s * kv_heads + kv) * 128;
+        const float score = head128_dot(query, head128_load(keys + index)) * scale;
+        const float next = fmax(maximum, score);
+        const float alpha = exp(maximum - next);
+        const float probability = exp(score - next);
+        total = total * alpha + probability;
+        acc = acc * alpha + probability * head128_load(values + index);
+        maximum = next;
+    }
+    #pragma unroll
+    for (int j = 0; j < 4; ++j) {
+        out[offset + j * 32 + get_sub_group_local_id()] = total > 0.0f ? acc[j] / total : 0.0f;
+    }
+}
+
+// Decode has only one query per head. Four subgroups compute eight scores
+// per barrier. Alternate slots so the next tile cannot overwrite a score
+// while another subgroup is still consuming it.
+SG32
+__kernel void attention_decode_f32_128(
+        __global const float * q, __global const float * keys,
+        __global const float * values, __global float * out,
+        const int start, const int heads, const int kv_heads, const float scale) {
+    const int h = get_global_id(1);
+    const int kv = h / (heads / kv_heads);
+    const int lid = get_local_id(0);
+    const int subgroup = get_sub_group_id();
+    const float4 query = head128_load(q + h * 128);
+    __local float scores[2][8];
+    float maximum = -1.0e30f;
+    float total = 0.0f;
+    float acc = 0.0f;
+    int slot = 0;
+    for (int s = 0; s <= start; s += 8) {
+        #pragma unroll
+        for (int i = 0; i < 8; i += 4) {
+            const int pos = min(s + i + subgroup, start);
+            const float4 key = head128_load(keys + (pos * kv_heads + kv) * 128);
+            const float dot = head128_dot(query, key);
+            if (get_sub_group_local_id() == 0) scores[slot][i + subgroup] = dot * scale;
+        }
+        barrier(CLK_LOCAL_MEM_FENCE);
+        #pragma unroll
+        for (int i = 0; i < 8; ++i) {
+            if (s + i <= start) {
+                const int index = ((s + i) * kv_heads + kv) * 128 + lid;
+                const float score = scores[slot][i];
+                const float next = fmax(maximum, score);
+                const float alpha = exp(maximum - next);
+                const float probability = exp(score - next);
+                total = total * alpha + probability;
+                acc = acc * alpha + probability * values[index];
+                maximum = next;
+            }
+        }
+        slot ^= 1;
+    }
+    out[h * 128 + lid] = total > 0.0f ? acc / total : 0.0f;
+}
+#endif
 
 // Subgroup version: each 32-lane subgroup reduces one key position and the
 // workgroup combines the partial dots. Two ping-pong local slots avoid the

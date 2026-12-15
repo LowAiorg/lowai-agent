@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import benchmark_quality
 
@@ -33,6 +34,31 @@ class LRUCache:
 
 
 class BenchmarkQualityTests(unittest.TestCase):
+    def test_opencl_reference_requires_explicit_selection(self):
+        args = SimpleNamespace(context=2048, max_tokens=512, threads=4,
+                               batch=256, backend="opencl_gen9")
+        with patch.dict("os.environ", IH_OPENCL_SMOLLM3="0"):
+            env = benchmark_quality.engine_env("/tmp", Path("test.gguf"), args)
+            self.assertNotIn("IH_OPENCL_SMOLLM3", env)
+            args.smollm3_opencl_reference = True
+            env = benchmark_quality.engine_env("/tmp", Path("test.gguf"), args)
+            self.assertEqual(env["IH_OPENCL_SMOLLM3"], "0")
+
+    def test_unavailable_gpu_is_a_failed_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            model = root / "test.gguf"
+            model.write_bytes(b"GGUF")
+            engine = root / "engine"
+            engine.write_text("#!/bin/sh\necho '{\"type\":\"error\",\"text\":\"sin GPU\"}'\n")
+            engine.chmod(0o755)
+            args = SimpleNamespace(context=2048, max_tokens=512, threads=4, batch=256,
+                                   backend="opencl_gen9", timeout=10, warmup=0)
+            result = benchmark_quality.run_model(engine, model, args, benchmark_quality.CASES)
+            self.assertEqual(result["summary"]["cases"], len(benchmark_quality.CASES))
+            self.assertEqual(result["summary"]["valid_cases"], 0)
+            self.assertIn("sin GPU", result["errors"][0])
+
     def test_visible_text_splits_thinking(self):
         self.assertEqual(benchmark_quality.visible_text("<think>interno</think> respuesta"), "respuesta")
         self.assertEqual(benchmark_quality.visible_text("respuesta"), "respuesta")

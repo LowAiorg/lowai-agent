@@ -18,6 +18,7 @@ for file in genesys-da genesys-da-dictate genesys-da-engine-cpp genesys-da-infer
 done
 test -s "$work/root/usr/share/doc/genesys-da/SDD-MAESTRO.md"
 test -s "$work/root/usr/share/doc/genesys-da/REGISTRO-HISTORICO.md"
+test -s "$work/root/usr/share/doc/genesys-da/SMOLLM3-OPENCL.md"
 test -s "$work/root/usr/share/doc/genesys-da/inference-engine/LICENSE"
 test -s "$work/root/usr/share/doc/genesys-da/inference-engine/ORIGIN"
 test -s "$work/root/usr/share/doc/genesys-da/LICENSE-llama.cpp"

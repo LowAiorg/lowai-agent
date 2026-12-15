@@ -37,7 +37,8 @@ install(FILES ../memvid-agent-core/llama-cpp-turboquant/LICENSE
     DESTINATION share/doc/genesys-da RENAME LICENSE-llama.cpp)
 install(TARGETS genesys-da-qt genesys-da-dictate RUNTIME DESTINATION bin)
 install(FILES assets/genesys-avatar-found.png DESTINATION share/genesys-da RENAME genesys-da.png)
-install(FILES ../docs/SDD-MAESTRO.md ../docs/REGISTRO-HISTORICO.md ../LICENSE DESTINATION share/doc/genesys-da)
+install(FILES ../docs/SDD-MAESTRO.md ../docs/REGISTRO-HISTORICO.md
+    ../docs/SMOLLM3-OPENCL.md ../LICENSE DESTINATION share/doc/genesys-da)
 install(DIRECTORY ../docs/evidencias DESTINATION share/doc/genesys-da)
 if(BUILD_TESTING)
     find_package(Qt6 6.4 REQUIRED COMPONENTS Test)

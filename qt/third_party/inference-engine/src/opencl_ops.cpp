@@ -347,7 +347,9 @@ Json run_operator_checks(const std::string & model_path,
     repeat = std::max<int64_t>(1, repeat);
     const OpenCLDeviceInfo device = select_opencl_device(device_filter);
     OpenCLRuntime runtime(device);
-    const std::string options = device.half_storage ? "-DENABLE_FP16" : "";
+    std::string options = device.half_storage ? "-DENABLE_FP16" : "";
+    const bool intel_blocks = device.supports_intel_sg8_blocks();
+    if (intel_blocks) options += " -DIH_SMOLLM3_INTEL";
     const KernelBuildInfo build = runtime.build(kLlamaOpsSource, options);
     const bool subgroup8 =
         std::find(device.subgroup_sizes.begin(), device.subgroup_sizes.end(), 8u) !=
@@ -923,6 +925,44 @@ Json run_operator_checks(const std::string & model_path,
                        1e-5, wall, device_seconds);
         }
 
+        // Compare both 128-channel paths with the original SG32 recurrence.
+        // Nonzero starts, grouped heads and partial final tiles exercise the
+        // causal bounds as well as the reduction order.
+        if (intel_blocks && std::find(device.subgroup_sizes.begin(), device.subgroup_sizes.end(),
+                                      32u) != device.subgroup_sizes.end()) {
+            for (const int count : {1, 5}) {
+                constexpr int heads = 8, kv = 2, dim = 128, start = 258;
+                auto input = [&](int size, int seed) {
+                    auto data = random_vector(size, seed);
+                    return runtime.create_buffer(data.data(), data.size() * sizeof(float));
+                };
+                const size_t elements = count * heads * dim;
+                const auto buf = KernelArg::buffer_arg;
+                const auto arg = KernelArg::int_arg;
+                const auto factor = KernelArg::float_arg(1.0f / std::sqrt(float(dim)));
+                void * reference = runtime.create_empty_buffer(elements * sizeof(float));
+                void * actual = runtime.create_empty_buffer(elements * sizeof(float));
+                const auto query = buf(input(elements, 601));
+                const auto keys = buf(input((start + count) * kv * dim, 602));
+                const auto values = buf(input((start + count) * kv * dim, 603));
+                runtime.run(runtime.kernel("attention_flash_f32_sg"),
+                            {size_t(count * dim), heads}, {dim, 1},
+                            {query, keys, values, buf(reference), arg(start), arg(heads), arg(kv),
+                             arg(dim), factor, arg(0), arg(start + count), buf(nullptr),
+                             arg(0), arg(0), arg(0)});
+                const char * name = count == 1 ? "attention_decode_f32_128"
+                                               : "attention_prefill_f32_128";
+                const size_t width = count == 1 ? 128 : 32;
+                runner.measure(runtime.kernel(name), {count * width, heads}, {width, 1},
+                               {query, keys, values, buf(actual), arg(start), arg(heads),
+                                arg(kv), factor}, wall, device_seconds);
+                runner.add(name, std::to_string(count) + "x8x128 GQA",
+                           compare(read_float_buffer(runtime, actual, elements),
+                                   read_float_buffer(runtime, reference, elements)),
+                           1e-5, wall, device_seconds);
+            }
+        }
+
         // Sliding-window mask (Gemma 3): each token keeps itself and the
         // previous position. The full-sequence buffers are reused.
         {
@@ -1322,13 +1362,62 @@ Json run_operator_checks(const std::string & model_path,
                            5e-3, sg_wall, sg_device);
                 runner.results.back().tensor_name = tensor_name;
                 runner.results.back().tensor_type = type;
+                if (intel_blocks && type == "Q4_K" && slice.rows % 2 == 0) {
+                    const size_t rows = static_cast<size_t>(slice.rows);
+                    const auto reference = read_float_buffer(runtime, sg_out, rows);
+                    const auto buf = KernelArg::buffer_arg;
+                    const auto cols = KernelArg::int_arg(static_cast<int32_t>(slice.cols));
+                    void * paired = runtime.create_empty_buffer(rows * sizeof(float));
+                    runner.measure(runtime.kernel("matvec_q4k_pair_sg8"), {rows / 2 * 8}, {8},
+                                   {buf(weights), buf(x), buf(paired), cols}, sg_wall, sg_device);
+                    runner.add("matvec_q4k_pair_sg8", tensor_name,
+                               compare(read_float_buffer(runtime, paired, rows), reference),
+                               1e-5, sg_wall, sg_device);
+
+                    // Offset the up projection by one row so swapping gate and up fails.
+                    const size_t stride = slice.bytes.size() / rows;
+                    void * up = runtime.create_buffer(slice.bytes.data() + stride,
+                                                      slice.bytes.size() - stride);
+                    std::vector<float> activated(rows - 1);
+                    for (size_t r = 0; r < rows - 1; ++r) {
+                        const float g = reference[r];
+                        activated[r] = (g / (1.0f + std::exp(-g))) * reference[r + 1];
+                    }
+                    runner.measure(runtime.kernel("swiglu_q4k_pair_sg8"), {(rows - 1) * 8}, {8},
+                                   {buf(weights), buf(up), buf(x), buf(paired), cols},
+                                   sg_wall, sg_device);
+                    runner.add("swiglu_q4k_pair_sg8", tensor_name,
+                               compare(read_float_buffer(runtime, paired, rows - 1), activated),
+                               1e-4, sg_wall, sg_device);
+                    if (rows % 8 == 0) {
+                        // Split one reference into three distinct projections, Q twice K/V.
+                        const int kv = static_cast<int>(rows / 4);
+                        void * wk = runtime.create_buffer(slice.bytes.data() + 2 * kv * stride,
+                                                          kv * stride);
+                        void * wv = runtime.create_buffer(slice.bytes.data() + 3 * kv * stride,
+                                                          kv * stride);
+                        void * k = runtime.create_empty_buffer(kv * sizeof(float));
+                        void * v = runtime.create_empty_buffer(kv * sizeof(float));
+                        runner.measure(runtime.kernel("qkv_q4k_pair_sg8"), {rows / 2 * 8}, {8},
+                                       {buf(weights), buf(wk), buf(wv), buf(x), buf(paired),
+                                        buf(k), buf(v), cols, KernelArg::int_arg(2 * kv),
+                                        KernelArg::int_arg(kv)}, sg_wall, sg_device);
+                        auto qkv = read_float_buffer(runtime, paired, 2 * kv);
+                        for (void * part : {k, v}) {
+                            const auto data = read_float_buffer(runtime, part, kv);
+                            qkv.insert(qkv.end(), data.begin(), data.end());
+                        }
+                        runner.add("qkv_q4k_pair_sg8", tensor_name, compare(qkv, reference),
+                                   1e-5, sg_wall, sg_device);
+                    }
+                }
             }
 
             // Prefill t8 tile (eight tokens, two rows per subgroup). This is
             // the default multi-token prefill path for Q4_K/Q6_K when subgroup
             // dispatch is enabled, so it needs its own numerical gate.
             if (subgroup8 && (type == "Q4_K" || type == "Q6_K")) {
-                const int64_t tokens = 8;
+                const int64_t tokens = 16;
                 std::vector<float> t8_input(static_cast<size_t>(tokens * slice.cols));
                 for (int64_t token = 0; token < tokens; ++token) {
                     const auto row = random_vector(static_cast<size_t>(slice.cols),
@@ -1360,10 +1449,10 @@ Json run_operator_checks(const std::string & model_path,
                 const size_t t8_group = static_cast<size_t>((slice.rows + 1) / 2) * 8;
                 double t8_wall = 0.0;
                 double t8_device = 0.0;
-                runner.measure(t8_kernel, {t8_group}, {static_cast<size_t>(8)}, t8_args,
+                runner.measure(t8_kernel, {t8_group, 2}, {8, 1}, t8_args,
                                t8_wall, t8_device);
                 runner.add(prefix + "_decode_sg8_batch_t8_r2",
-                           "8x32x" + std::to_string(slice.cols),
+                           "16x32x" + std::to_string(slice.cols),
                            compare(read_float_buffer(runtime, t8_out, t8_expected.size()),
                                    t8_expected),
                            5e-3, t8_wall, t8_device);
@@ -1422,6 +1511,29 @@ Json run_operator_checks(const std::string & model_path,
                            5e-3, sg16_wall, sg16_device);
                 runner.results.back().tensor_name = tensor_name;
                 runner.results.back().tensor_type = type;
+                if (intel_blocks) {
+                    void * block_out = runtime.create_empty_buffer(expected.size() * sizeof(float));
+                    // Reinterpret a prefix of the same complete blocks as narrower
+                    // rows too. An odd block count flips alignment on every row,
+                    // as in SmolLM3's 43-block down projection.
+                    for (int trim : {0, 256}) {
+                        if (slice.cols <= trim) continue;
+                        auto block_args = sg16_args;
+                        block_args[3] = KernelArg::int_arg(static_cast<int32_t>(slice.cols - trim));
+                        if (trim) {
+                            runtime.run(sg16_kernel, {expected.size() * 16}, {16}, block_args);
+                        }
+                        const auto reference = read_float_buffer(runtime, sg16_out, expected.size());
+                        block_args[2] = KernelArg::buffer_arg(block_out);
+                        runner.measure(runtime.kernel("matvec_q6k_block_sg16"),
+                                       {expected.size() * 16}, {16}, block_args,
+                                       sg16_wall, sg16_device);
+                        runner.add("matvec_q6k_block_sg16", tensor_name + " cols=" +
+                                       std::to_string(slice.cols - trim),
+                                   compare(read_float_buffer(runtime, block_out, expected.size()),
+                                           reference), 1e-5, sg16_wall, sg16_device);
+                    }
+                }
             }
 
             // Embedding gather for this type, using the first two rows of the

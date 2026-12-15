@@ -146,6 +146,7 @@ public:
     int threads() const;
     bool opencl() const;
     bool openclProfiling() const;
+    bool smollm3Fast() const;
     const std::string &decodeVariant() const;
     const std::string &kvType() const;
     bool moeIntel() const;

@@ -1192,8 +1192,10 @@ struct Session::Impl {
                         point = nullptr;
                     }
                 }
-                if (!restored &&
-                    (common <= 0 || !cpu || !cpu->rewind_dense(common))) {
+                if (!restored && common > 0) {
+                    restored = cpu ? cpu->rewind_dense(common) : gpu->rewind_dense(common);
+                }
+                if (!restored) {
                     // The first request must also zero recurrent state. OpenCL
                     // buffers are created empty, so skipping this leaks garbage
                     // shortconv state into LFM2 and produces pad tokens.
@@ -1611,6 +1613,7 @@ int64_t Session::vocabSize() const { return impl_->spec.vocab_size; }
 int Session::threads() const { return impl_->threads; }
 bool Session::opencl() const { return impl_->opencl; }
 bool Session::openclProfiling() const { return impl_->gpuProfiling; }
+bool Session::smollm3Fast() const { return impl_->gpu && impl_->gpu->smollm3_fast(); }
 const std::string &Session::decodeVariant() const { return impl_->decodeVariant; }
 const std::string &Session::kvType() const { return impl_->kvType; }
 bool Session::moeIntel() const { return impl_->moeIntel; }

@@ -164,6 +164,14 @@ Json KernelLaunch::describe() const {
     return out;
 }
 
+bool OpenCLDeviceInfo::supports_intel_sg8_blocks() const {
+    const std::string list = " " + extensions + " ";
+    return fp16 && std::find(subgroup_sizes.begin(), subgroup_sizes.end(), 8u) != subgroup_sizes.end() &&
+           list.find(" cl_khr_subgroups ") != std::string::npos &&
+           list.find(" cl_intel_required_subgroup_size ") != std::string::npos &&
+           list.find(" cl_intel_subgroups ") != std::string::npos;
+}
+
 Json OpenCLDeviceInfo::describe() const {
     Json out = Json::object();
     out["name"] = name;
@@ -602,14 +610,12 @@ RunStats OpenCLRuntime::run(void * kernel_handle, const std::vector<size_t> & gl
                                          ") failed: " + cl_error(error));
         }
     }
-    KernelLaunch launch;
-    launch.sequence = static_cast<int64_t>(impl_->launches.size());
-    const auto name_position = impl_->kernel_names.find(handle);
-    launch.name = name_position == impl_->kernel_names.end() ? "unnamed" : name_position->second;
-    launch.global = global;
-    launch.local = local;
+    const auto name = [&]() -> const char * {
+        const auto it = impl_->kernel_names.find(handle);
+        return it == impl_->kernel_names.end() ? "unnamed" : it->second.c_str();
+    };
     if (std::getenv("IH_OPENCL_DEBUG") != nullptr) {
-        std::fprintf(stderr, "OPENCL %s global=[", launch.name.c_str());
+        std::fprintf(stderr, "OPENCL %s global=[", name());
         for (size_t index = 0; index < global.size(); ++index) {
             std::fprintf(stderr, "%s%zu", index ? "," : "", global[index]);
         }
@@ -619,13 +625,15 @@ RunStats OpenCLRuntime::run(void * kernel_handle, const std::vector<size_t> & gl
         }
         std::fprintf(stderr, "]\n");
     }
-    const int64_t host_enqueue = monotonic_ns() - impl_->host_origin_ns;
+    // The in-order queue already tracks dependencies. Only the profiler
+    // consumes events and launch metadata (hundreds of dispatches per token).
+    const int64_t host_enqueue = impl_->profiling ? monotonic_ns() - impl_->host_origin_ns : 0;
     cl_event event = nullptr;
     const cl_int error = clEnqueueNDRangeKernel(
         impl_->queue, handle, static_cast<cl_uint>(global.size()), nullptr, global.data(),
-        local.empty() ? nullptr : local.data(), 0, nullptr, &event);
+        local.empty() ? nullptr : local.data(), 0, nullptr, impl_->profiling ? &event : nullptr);
     if (error != CL_SUCCESS) {
-        std::string detail = "clEnqueueNDRangeKernel(" + launch.name + ") failed: " +
+        std::string detail = std::string("clEnqueueNDRangeKernel(") + name() + ") failed: " +
                              cl_error(error) + " global=[";
         for (size_t index = 0; index < global.size(); ++index) {
             detail += (index ? "," : "") + std::to_string(global[index]);
@@ -637,7 +645,6 @@ RunStats OpenCLRuntime::run(void * kernel_handle, const std::vector<size_t> & gl
         detail += "]";
         throw DeviceUnavailableError(detail);
     }
-    launch.host_enqueue_ns = host_enqueue;
     double wall_seconds = 0.0;
     double device_seconds = 0.0;
     if (impl_->profiling && event != nullptr) {
@@ -648,6 +655,12 @@ RunStats OpenCLRuntime::run(void * kernel_handle, const std::vector<size_t> & gl
         }
         const int64_t host_finish = monotonic_ns() - impl_->host_origin_ns;
         ++impl_->finishes;
+        KernelLaunch launch;
+        launch.sequence = static_cast<int64_t>(impl_->launches.size());
+        launch.name = name();
+        launch.global = global;
+        launch.local = local;
+        launch.host_enqueue_ns = host_enqueue;
         launch.host_finish_ns = host_finish;
         wall_seconds = static_cast<double>(host_finish - host_enqueue) / 1e9;
         launch.wall_seconds = wall_seconds;
@@ -670,6 +683,7 @@ RunStats OpenCLRuntime::run(void * kernel_handle, const std::vector<size_t> & gl
             launch.start_ns = started;
             launch.end_ns = ended;
         }
+        clReleaseEvent(event);
         launch.device_seconds = launch.has_device_times
                                     ? static_cast<double>(launch.end_ns - launch.start_ns) / 1e9
                                     : 0.0;
@@ -681,9 +695,6 @@ RunStats OpenCLRuntime::run(void * kernel_handle, const std::vector<size_t> & gl
         // span on NEO. Flushing every launch is also expensive for MoE
         // (hundreds of small kernels per token), so batch submissions and
         // flush at blocking transfers or every 16 launches.
-        if (event != nullptr) {
-            clReleaseEvent(event);
-        }
         ++impl_->pending_launches;
         if (impl_->pending_launches >= 16) {
             const cl_int flush = clFlush(impl_->queue);

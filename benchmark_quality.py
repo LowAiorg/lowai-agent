@@ -536,6 +536,8 @@ def engine_env(home: str, model: Path, args) -> dict[str, str]:
         ATEN_THREADS=str(args.threads),
         ATEN_N_BATCH=str(args.batch),
     )
+    if getattr(args, "smollm3_opencl_reference", False):
+        env["IH_OPENCL_SMOLLM3"] = "0"
     return env
 
 
@@ -637,7 +639,7 @@ def run_model(engine: Path, model: Path, args, cases: tuple[Case, ...]) -> dict[
         "errors": errors,
         "cases": results,
         "summary": {
-            "cases": len(results),
+            "cases": len(cases),
             "valid_cases": len(successful),
             "mean_quality": round(statistics.fmean(r["quality"]["score"] for r in results), 1) if results else None,
             "median_quality": round(statistics.median(r["quality"]["score"] for r in results), 1) if results else None,
@@ -710,6 +712,11 @@ def markdown_report(report: dict[str, Any]) -> str:
     for item in report["results"]:
         lines.append(f"### {item['model']}")
         lines.append("")
+        ready = item.get("ready", {})
+        if "smollm3_fast" in ready:
+            path = "optimizado" if ready["smollm3_fast"] else "de referencia"
+            lines.extend([f"OpenCL {path} en {ready.get('device', 'GPU')} con KV en "
+                          f"`{ready.get('kv_type', '—')}`.", ""])
         if item["errors"]:
             lines.append("Errores: " + "; ".join(item["errors"]))
             lines.append("")
@@ -761,6 +768,8 @@ def main() -> int:
     parser.add_argument("--case", action="append", default=[], help="ID de caso concreto; repetible")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "benchmark_results")
     parser.add_argument("--backend", choices=("cpu", "opencl_gen9", "auto"), default="auto")
+    parser.add_argument("--smollm3-opencl-reference", action="store_true",
+                        help="Usar los kernels anteriores de SmolLM3 con --backend opencl_gen9")
     parser.add_argument("--context", type=int, default=2048)
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--threads", type=int, default=4)
@@ -768,6 +777,8 @@ def main() -> int:
     parser.add_argument("--warmup", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=600.0, help="Segundos máximos por petición")
     args = parser.parse_args()
+    if args.smollm3_opencl_reference and args.backend != "opencl_gen9":
+        parser.error("--smollm3-opencl-reference requiere --backend opencl_gen9")
     engine = args.engine
     if engine is None:
         for candidate in DEFAULT_ENGINE_CANDIDATES:
@@ -795,6 +806,7 @@ def main() -> int:
         "hardware": hardware(),
         "parameters": {
             "backend": args.backend, "context": args.context, "max_tokens": args.max_tokens,
+            "smollm3_opencl_reference": args.smollm3_opencl_reference,
             "threads": args.threads, "batch": args.batch, "warmup": args.warmup,
             "temperature": 0.0, "timeout_seconds": args.timeout,
         },

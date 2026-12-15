@@ -314,6 +314,41 @@ void test_cpu_matrix_quantized() {
                 matrix.matmul(input.data(), count, tiled.data());
                 CHECK(std::equal(tiled.begin(), tiled.end(), single.begin()));
             }
+
+            CpuMatrix other;
+            other.type = matrix.type;
+            other.rows = matrix.rows;
+            other.cols = matrix.cols;
+            other.row_bytes = matrix.row_bytes;
+            for (int row = 0; row < matrix.rows; ++row) {
+                for (int block_index = 0; block_index < 3; ++block_index) {
+                    auto varied = block;
+                    varied[37 + ((row + block_index) % 8)] ^= 0x5a;
+                    other.bytes.insert(other.bytes.end(), varied.begin(), varied.end());
+                }
+            }
+            std::vector<float> other_single(11 * matrix.rows);
+            for (int t = 0; t < 11; ++t) {
+                other.matmul(input.data() + t * matrix.cols, 1,
+                             other_single.data() + t * matrix.rows);
+            }
+            for (int count : {1, 4, 5, 6, 11}) {
+                std::vector<float> paired(count * matrix.rows);
+                std::vector<float> paired_other(count * matrix.rows);
+                CHECK(matrix.matmul_pair(other, input.data(), count, paired.data(),
+                                         paired_other.data()));
+                std::vector<float> paired_reference(count * matrix.rows);
+                matrix.matmul(input.data(), count, paired_reference.data());
+                CHECK(std::equal(paired.begin(), paired.end(), paired_reference.begin()));
+                CHECK(std::equal(paired.begin(), paired.end(), single.begin()));
+                CHECK(std::equal(paired_other.begin(), paired_other.end(),
+                                 other_single.begin()));
+            }
+            CpuMatrix mismatched = other;
+            mismatched.rows = 2;
+            std::vector<float> paired(3), paired_other(3);
+            CHECK(!matrix.matmul_pair(mismatched, input.data(), 1, paired.data(),
+                                      paired_other.data()));
         }
     }
 
@@ -730,6 +765,22 @@ void test_kv_paged() {
     plain.read_window(0, 0, 31, keys, values);
     CHECK(keys[0] == 0.0f);
     CHECK(keys[31 * 32] == 31.0f);
+}
+
+void test_intel_sg8_requirements() {
+    OpenCLDeviceInfo device;
+    device.fp16 = true;
+    device.subgroup_sizes = {8, 16, 32};
+    device.extensions = "cl_khr_subgroups cl_intel_required_subgroup_size cl_intel_subgroups_short";
+    CHECK(!device.supports_intel_sg8_blocks());
+    device.extensions += " cl_intel_subgroups";
+    CHECK(device.supports_intel_sg8_blocks());
+    device.fp16 = false;
+    device.half_storage_forced = true;
+    CHECK(!device.supports_intel_sg8_blocks());
+    device.fp16 = true;
+    device.subgroup_sizes = {16, 32};
+    CHECK(!device.supports_intel_sg8_blocks());
 }
 
 void test_smollm3_rewind() {
@@ -4058,6 +4109,7 @@ int main() {
     test_json();
     test_half_and_dequant();
     test_cpu_matrix_quantized();
+    test_intel_sg8_requirements();
     test_smollm3_rewind();
     test_kv_cache();
     test_kv_cache_f16();
