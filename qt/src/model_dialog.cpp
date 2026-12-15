@@ -22,7 +22,7 @@ ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate
     resize(520, 400);
     auto *root = new QVBoxLayout(this);
     auto *intro = new QHBoxLayout;
-    const QPixmap illustration(":/genesys-da/models");
+    const QPixmap illustration(":/genesys-da/waiting");
     if (!illustration.isNull()) {
         auto *picture = new QLabel;
         picture->setPixmap(illustration.scaled(114, 114, Qt::KeepAspectRatio, Qt::SmoothTransformation));

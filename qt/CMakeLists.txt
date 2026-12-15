@@ -36,7 +36,7 @@ install(FILES third_party/inference-engine/LICENSE third_party/inference-engine/
 install(FILES ../memvid-agent-core/llama-cpp-turboquant/LICENSE
     DESTINATION share/doc/genesys-da RENAME LICENSE-llama.cpp)
 install(TARGETS genesys-da-qt genesys-da-dictate RUNTIME DESTINATION bin)
-install(FILES assets/genesys-app.jpg DESTINATION share/genesys-da RENAME genesys-da.jpg)
+install(FILES assets/genesys-avatar-found.png DESTINATION share/genesys-da RENAME genesys-da.png)
 install(FILES ../docs/SDD-MAESTRO.md ../docs/REGISTRO-HISTORICO.md ../LICENSE DESTINATION share/doc/genesys-da)
 install(DIRECTORY ../docs/evidencias DESTINATION share/doc/genesys-da)
 if(BUILD_TESTING)
@@ -147,7 +147,7 @@ if(BUILD_TESTING)
 endif()
 
 install(FILES packaging/genesys-da.desktop DESTINATION share/applications)
-install(FILES assets/genesys-app.png DESTINATION share/icons/hicolor/256x256/apps RENAME genesys-da.png)
+install(FILES assets/genesys-avatar-found.png DESTINATION share/icons/hicolor/256x256/apps RENAME genesys-da.png)
 install(FILES third_party/blake3/LICENSE_A2 third_party/blake3/LICENSE_A2LLVM
     third_party/blake3/LICENSE_CC0 DESTINATION share/doc/genesys-da/blake3)
 

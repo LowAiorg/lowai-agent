@@ -20,6 +20,7 @@ private slots:
     void menuHelp();
     void rendersPersistedImageAndCode();
     void togglesPersistedThinking();
+    void classifiesReplyAvatars();
 #ifdef GENESYS_UI_MV2
     void exportsVisibleConversationToMv2();
 #endif
@@ -187,9 +188,9 @@ void ChatRenderTest::togglesPersistedThinking() {
     auto *browser = window.findChild<QTextBrowser *>();
     QVERIFY(browser);
     QVERIFY(browser->toPlainText().contains("Respuesta visible"));
-    QVERIFY(browser->toHtml().contains(":/genesys-da/avatar"));
-    QVERIFY(!QPixmap(":/genesys-da/avatar").isNull());
-    QVERIFY(!browser->document()->resource(QTextDocument::ImageResource, QUrl(":/genesys-da/avatar")).isNull());
+    QVERIFY(browser->toHtml().contains(":/genesys-da/found"));
+    QVERIFY(!QPixmap(":/genesys-da/found").isNull());
+    QVERIFY(!browser->document()->resource(QTextDocument::ImageResource, QUrl(":/genesys-da/found")).isNull());
     QVERIFY(!QPixmap(":/genesys-da/welcome").isNull());
     QVERIFY(!browser->toPlainText().contains("Texto <literal>"));
     const auto link = browser->document()->find("Mostrar razonamiento");
@@ -199,6 +200,29 @@ void ChatRenderTest::togglesPersistedThinking() {
     QVERIFY(browser->toPlainText().contains("Texto <literal>"));
     emit browser->anchorClicked(url);
     QVERIFY(!browser->toPlainText().contains("Texto <literal>"));
+}
+
+void ChatRenderTest::classifiesReplyAvatars() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    qputenv("GENESYS_QT_HOME", directory.path().toUtf8());
+    qputenv("GENESYS_BACKEND", "/bin/cat");
+    Conversations store(directory.filePath("conversations"));
+    QVERIFY(store.load());
+    QVERIFY(store.create("Prueba"));
+    QVERIFY(store.append("assistant", "La respuesta correcta es 42."));
+    QVERIFY(store.append("assistant", "No encontré información sobre ese tema."));
+    QVERIFY(store.append("assistant", "No puedo ayudarte con eso."));
+
+    ChatWindow window;
+    auto *browser = window.findChild<QTextBrowser *>();
+    QVERIFY(browser);
+    const auto html = browser->toHtml();
+    QVERIFY(html.contains(":/genesys-da/found"));
+    QVERIFY(html.contains(":/genesys-da/not-found"));
+    QVERIFY(html.contains(":/genesys-da/refusing"));
+    for (const auto *asset : {"found", "waiting", "thinking", "not-found", "refusing"})
+        QVERIFY2(!QPixmap(QString(":/genesys-da/") + asset).isNull(), asset);
 }
 
 #ifdef GENESYS_UI_MV2

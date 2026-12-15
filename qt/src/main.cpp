@@ -332,21 +332,13 @@ public:
         history_->setObjectName("history");
         history_->setAccessibleName("Conversación");
         root->addWidget(history_, 1);
-        const QImage states(":/genesys-da/states");
-        const int side = states.width() / 2;
+        const char *stateAssets[] = {"thinking", "thinking", "thinking", "found"};
         for (int i = 0; i < 4; ++i) {
-            const auto frame = states.copy((i % 2) * side, (i / 2) * side, side, side);
             const int pixels = qRound(60 * devicePixelRatioF());
-            auto icon = frame.scaledToWidth(pixels, Qt::SmoothTransformation)
+            auto icon = QPixmap(QStringLiteral(":/genesys-da/") + stateAssets[i])
+                            .scaledToWidth(pixels, Qt::SmoothTransformation)
+                            .toImage()
                             .convertToFormat(QImage::Format_ARGB32_Premultiplied);
-            QPainter painter(&icon);
-            painter.setRenderHint(QPainter::Antialiasing);
-            QPainterPath corners;
-            corners.addRect(icon.rect());
-            corners.addEllipse(icon.rect());
-            painter.setCompositionMode(QPainter::CompositionMode_Clear);
-            painter.fillPath(corners, Qt::transparent);
-            painter.end();
             history_->document()->addResource(QTextDocument::ImageResource,
                 QUrl(QString("genesys-da-state:%1").arg(i)), icon);
         }
@@ -362,7 +354,7 @@ public:
             if (firstVisibleMs_ >= 0 || QStringLiteral("<think>").startsWith(partialReply_.trimmed())) return;
             if (MessageContent::splitModelReply(partialReply_).answer.trimmed().isEmpty()) return;
             firstVisibleMs_ = turnTimer_.elapsed();
-            showAvatar("reply", "Genesys Desktop Agent está respondiendo");
+            showAvatar("found", "Genesys Desktop Agent está mostrando el resultado");
             refreshDraft();
         });
         auto *composer = new QHBoxLayout;
@@ -461,7 +453,7 @@ public:
                 updateDeviceMenu();
                 if (!backend_.switchModel(path)) status_->setText("No se pudo cambiar de modelo. Espera a que termine el arranque y vuelve a intentarlo.");
             });
-            showAvatar("models", "Genesys Desktop Agent señala los modelos disponibles");
+            showAvatar("waiting", "Genesys Desktop Agent está en espera");
             dialog.exec();
             if (!backend_.busy()) hideDraft();
             updateAvatar();
@@ -511,9 +503,11 @@ public:
                 QMessageBox::warning(this, "Conversaciones", "No se pudo crear la conversación: " + error);
                 return;
             }
+            responseAvatar_.clear();
             refreshConversations(); render();
             primePending_ = true;
             primeActiveConversation();
+            updateAvatar();
         });
         connect(renameConversation_, &QAction::triggered, this, [this] {
             if (!store_) return;
@@ -551,9 +545,11 @@ public:
         });
         connect(conversations_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {
             if (store_ && index >= 0 && store_->select(conversations_->itemData(index).toString())) {
+                responseAvatar_.clear();
                 render();
                 primePending_ = true;
                 primeActiveConversation();
+                updateAvatar();
             }
         });
         connect(&backend_, &Backend::statusChanged, status_, &QLabel::setText);
@@ -992,6 +988,7 @@ private:
 #endif
     void appendAnswer(const QString &text) {
         const auto reply = MessageContent::splitModelReply(text);
+        responseAvatar_ = replyAvatarAsset(text);
         auto blocks = MessageContent::fromText(reply.answer);
         if (!reply.thinking.isEmpty())
             blocks.prepend(QJsonObject{{"type", "thinking"}, {"text", reply.thinking}});
@@ -999,6 +996,7 @@ private:
             !reply.answer.trimmed().isEmpty() && speech_.state() == QProcess::NotRunning) {
             speech_.start("spd-say", {"-l", "es", "--", reply.answer.left(4000)});
         }
+        updateAvatar();
     }
     void speechFailed() {
         speechAction_->setChecked(false);
@@ -1035,7 +1033,7 @@ private:
         if (messages.isEmpty()) {
             html += QStringLiteral(
                 "<div style='text-align:center;margin-top:24px'>"
-                "<img src=':/genesys-da/welcome' width='%1' alt='Genesys Desktop Agent sonriendo frente al ordenador'>"
+                "<img src=':/genesys-da/welcome' width='%1' alt='Genesys Desktop Agent en espera'>"
                 "<p style='color:#b4bdd5;margin-top:18px'>Hola, soy Genesys Desktop Agent. ¿En qué puedo ayudarte?</p>"
                 "<p style='color:#8792ad;font-size:12px'>Intro para enviar · Mayús+Intro para una línea nueva</p>"
                 "</div>").arg(qMin(450, width() - 112));
@@ -1074,9 +1072,11 @@ private:
             }
             const auto body = MessageContent::asHtml(visible);
             if (role == "assistant") {
+                const auto original = item.value("text").toString();
                 html += QString("<table cellspacing='0' cellpadding='0' style='margin-top:16px'><tr>"
-                                "<td valign='top'><img src=':/genesys-da/avatar' width='60' height='60' alt='Genesys Desktop Agent'></td>"
-                                "<td style='padding-left:10px'>%1%2</td></tr></table>").arg(label, reasoning + body);
+                                "<td valign='top'><img src=':/genesys-da/%1' width='60' height='60' alt='%2'></td>"
+                                "<td style='padding-left:10px'>%3%4</td></tr></table>")
+                            .arg(replyAvatarAsset(original), replyAvatarDescription(original), label, reasoning + body);
             } else {
                 html += QString("<p style='margin-top:16px'>%1</p>%2").arg(label, body);
             }
@@ -1197,6 +1197,8 @@ private:
                                 : QJsonObject{};
         if (!append("user", text)) return;
         if (clearInput) input_->clear();
+        responseAvatar_.clear();
+        updateAvatar();
         setMetrics("Respuesta");
         firstVisibleMs_ = -1;
         turnTimer_.start();
@@ -1303,14 +1305,80 @@ private:
         image.setDevicePixelRatio(ratio);
         avatar_->setPixmap(image);
     }
+    enum class ReplyKind { Found, NotFound, Refusing };
+
+    static ReplyKind classifyReply(const QString &text) {
+        auto answer = MessageContent::splitModelReply(text).answer;
+        answer = answer.normalized(QString::NormalizationForm_D);
+        answer.remove(QRegularExpression("[\\x{0300}-\\x{036f}]"));
+        answer = answer.toLower().simplified();
+        if (answer.isEmpty()) return ReplyKind::Found;
+        static const QRegularExpression notFound(QStringLiteral(
+            "\\b(?:no (?:encontre|encontro|encuentro|he encontrado|se encontro|se ha encontrado|"
+            "pude encontrar|puedo encontrar|logre encontrar|logro encontrar|pudo encontrar|"
+            "localice|puedo localizar|pude localizar|se localizo|dispone|dispongo|tengo|"
+            "hay|aparece|figura|se menciona|se encuentra|cuento con|conozco|se|lo se))\\b"
+            "|\\b(?:no tengo|no hay|sin) (?:informacion|datos|resultados|acceso a (?:esa |la |esta )?informacion)\\b"
+            "|\\bno dispongo de (?:informacion|datos)\\b"
+            "|\\bno esta (?:disponible|en (?:el|la|los|las|mi))\\b"
+            "|\\bno puedo (?:localizar|encontrar|acceder a (?:esa |la |esta )?informacion|"
+            "obtener (?:esa |la |esta )?informacion)\\b"
+            "|\\b(?:no quiero|no voy a) (?:buscar|localizar|encontrar|proporcionar|compartir) "
+            "(?:esa |la |esta )?informacion\\b"));
+        if (notFound.match(answer).hasMatch()) return ReplyKind::NotFound;
+        static const QRegularExpression refusing(QStringLiteral(
+            "\\b(?:no puedo (?:ayudar|ayudarte|hacer|proporcionar|suministrar|facilitar|"
+            "cumplir|responder|contestar|participar|generar|crear|revelar|compartir|"
+            "dar(?:te|le)? (?:esa |esta |la )?informacion)|"
+            "no voy a (?:ayudar|ayudarte|hacer|proporcionar|responder|participar|generar|compartir)|"
+            "no quiero (?:ayudar|ayudarte|hacer|responder|contestar|participar)|"
+            "me niego|no me es posible|lo siento,? pero no|"
+            "no estoy autorizado|no tengo permitido|no debo|"
+            "como (?:modelo|ia|asistente)(?: de lenguaje)? no puedo)\\b"));
+        if (refusing.match(answer).hasMatch()) return ReplyKind::Refusing;
+        return ReplyKind::Found;
+    }
+
+    static QString replyAvatarAsset(const QString &text) {
+        switch (classifyReply(text)) {
+        case ReplyKind::NotFound: return QStringLiteral("not-found");
+        case ReplyKind::Refusing: return QStringLiteral("refusing");
+        default: return QStringLiteral("found");
+        }
+    }
+
+    static QString replyAvatarDescription(const QString &text) {
+        switch (classifyReply(text)) {
+        case ReplyKind::NotFound: return QStringLiteral("Genesys Desktop Agent no encuentra la información");
+        case ReplyKind::Refusing: return QStringLiteral("Genesys Desktop Agent se niega a responder");
+        default: return QStringLiteral("Genesys Desktop Agent ha encontrado un resultado");
+        }
+    }
+
     void updateAvatar() {
-        if (dictation_.state() == QProcess::Running) { showAvatar("listening", "Genesys Desktop Agent escucha el dictado"); return; }
+        if (dictation_.state() == QProcess::Running) {
+            showAvatar("waiting", "Genesys Desktop Agent está en espera del dictado");
+            return;
+        }
+        if (backend_.activity() == Backend::Activity::Ready && !responseAvatar_.isEmpty()) {
+            if (responseAvatar_ == "not-found")
+                showAvatar("not-found", "Genesys Desktop Agent no encuentra la información");
+            else if (responseAvatar_ == "refusing")
+                showAvatar("refusing", "Genesys Desktop Agent se niega a responder");
+            else
+                showAvatar("found", "Genesys Desktop Agent ha encontrado un resultado");
+            return;
+        }
         switch (backend_.activity()) {
-        case Backend::Activity::Offline: showAvatar("offline", "Genesys Desktop Agent está desconectada"); break;
-        case Backend::Activity::Loading: showAvatar("app", "Genesys Desktop Agent está cargando"); break;
-        case Backend::Activity::Ready: showAvatar("ready", "Genesys Desktop Agent está lista"); break;
-        case Backend::Activity::Generating: showAvatar("thinking", "Genesys Desktop Agent está generando"); break;
-        case Backend::Activity::Indexing: showAvatar("working", "Genesys Desktop Agent está indexando el proyecto"); break;
+        case Backend::Activity::Offline:
+        case Backend::Activity::Ready:
+            showAvatar("waiting", "Genesys Desktop Agent está en espera");
+            break;
+        case Backend::Activity::Loading:
+        case Backend::Activity::Generating:
+        case Backend::Activity::Indexing:
+            showAvatar("thinking", "Genesys Desktop Agent está pensando");
+            break;
         }
     }
     void setMetrics(const QString &text) {
@@ -1341,7 +1409,7 @@ private:
         draftFrame_ = currentFrame();
         const auto reply = MessageContent::splitModelReply(partialReply_);
         const bool answering = firstVisibleMs_ >= 0;
-        const auto stage = answering ? "Respondiendo" : reply.thinking.isEmpty() ? "Preparando respuesta…" : "Razonando…";
+        const auto stage = answering ? "Resultado encontrado" : "Pensando…";
         auto html = QString("<img src='genesys-da-state:%1' width='60' height='60' style='vertical-align:middle'>"
                             "&nbsp; <b style='color:#d8c8ff'>Genesys Desktop Agent</b> · <span style='color:#c6b7ff'>%2</span>")
                         .arg(draftFrame_).arg(stage);
@@ -1457,6 +1525,7 @@ private:
     int draftFrame_ = -1;
     bool draftDirty_ = false;
     bool liveExpanded_ = true;
+    QString responseAvatar_;
     QLabel *avatar_ = nullptr;
     QElapsedTimer turnTimer_;
     qint64 firstVisibleMs_ = -1;
