@@ -1597,21 +1597,26 @@ void OpenCLModel::run_attention(int64_t layer_index, int64_t tokens, int64_t sta
     const std::string suffix =
         quant ? "_quant" : (kv_type_ == KvType::f16 ? "_f16" : "_f32");
     const int kv_type_id = kv_type_ == KvType::q8_0 ? 1 : 2;
+    const char * attn_low_env = std::getenv("IH_OPENCL_ATTN_LOW");
+    const bool smollm3_attn =
+        smollm3_fast_ && attn_sg32_ && spec_.key_length == 128 &&
+        kv_type_ == KvType::f32 && !layer.paged && !sliding_window &&
+        sequence <= layer.kv_capacity;
+    if (smollm3_attn &&
+        (sequence > 128 || spec_.key_length > 128 ||
+         !(attn_low_env != nullptr && attn_low_env[0] == '0'))) {
+        const size_t width = tokens == 1 ? 128 : 32;
+        run(tokens == 1 ? "attention_decode_f32_128" : "attention_prefill_f32_128",
+            {static_cast<size_t>(tokens) * width, static_cast<size_t>(layer.n_heads)},
+            {width, 1},
+            {KernelArg::buffer_arg(q), KernelArg::buffer_arg(k_cache),
+             KernelArg::buffer_arg(v_cache), KernelArg::buffer_arg(output),
+             KernelArg::int_arg(static_cast<int32_t>(start)),
+             KernelArg::int_arg(static_cast<int32_t>(layer.n_heads)),
+             KernelArg::int_arg(static_cast<int32_t>(layer.n_kv)), KernelArg::float_arg(scale)});
+        return;
+    }
     if (flash_attn_ && (sequence > 128 || spec_.key_length > 128)) {
-        if (smollm3_fast_ && attn_sg32_ && spec_.key_length == 128 &&
-            kv_type_ == KvType::f32 && !layer.paged && !sliding_window &&
-            sequence <= layer.kv_capacity) {
-            const size_t width = tokens == 1 ? 128 : 32;
-            run(tokens == 1 ? "attention_decode_f32_128" : "attention_prefill_f32_128",
-                {static_cast<size_t>(tokens) * width, static_cast<size_t>(layer.n_heads)},
-                {width, 1},
-                {KernelArg::buffer_arg(q), KernelArg::buffer_arg(k_cache),
-                 KernelArg::buffer_arg(v_cache), KernelArg::buffer_arg(output),
-                 KernelArg::int_arg(static_cast<int32_t>(start)),
-                 KernelArg::int_arg(static_cast<int32_t>(layer.n_heads)),
-                 KernelArg::int_arg(static_cast<int32_t>(layer.n_kv)), KernelArg::float_arg(scale)});
-            return;
-        }
         std::vector<KernelArg> args = {
             KernelArg::buffer_arg(q), KernelArg::buffer_arg(k_cache),
             KernelArg::buffer_arg(v_cache), KernelArg::buffer_arg(output),

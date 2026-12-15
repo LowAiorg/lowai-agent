@@ -33,7 +33,7 @@ GGUF. Este SmolLM3 carece de cabeza de predicción múltiple de tokens.
 | SwiGLU Q4_K de cuatro filas | Dos filas de salida (dos `gate` y dos `up`) reutilizan la misma activación decodificada. | Proyección Q4_K con al menos dos filas; las filas impares usan la ruta de dos filas. |
 | Lecturas Q6_K en bloques | Se reúnen en registros las partes de cada peso. Los bloques de 210 bytes alternan la alineación cada dos posiciones. | Subgrupos de 16. Las lecturas de enteros respetan la [alineación de OpenCL](https://registry.khronos.org/OpenCL/extensions/intel/cl_intel_subgroups.html). |
 | Preparación por bloques de ocho tokens | Una llamada bidimensional agrupa los bloques completos. La última fracción se procesa aparte. | Proyecciones Q4_K y Q6_K con subgrupos. |
-| Atención especializada | Se conserva el orden del cálculo causal. En la entrada cada subgrupo atiende un par (token, cabeza); en la salida cuatro subgrupos calculan ocho posiciones por barrera. | Cabezas de dimensión 128, subgrupos de 32, caché lineal FP32 y secuencia mayor de 128. |
+| Atención especializada | Se conserva el orden del cálculo causal. En la entrada cada subgrupo atiende un par (token, cabeza); en la salida cuatro subgrupos calculan ocho posiciones por barrera. | Cabezas de dimensión 128, subgrupos de 32 y caché lineal FP32. |
 | Reutilización de prefijos | Al editar un mensaje se conserva el prefijo idéntico y se sobrescribe el resto de las claves y valores. | SmolLM3 denso con caché completa, sin paginación, estado recurrente ni sesiones por lotes. |
 | Cola de OpenCL | El motor pide eventos solo al perfilar y los libera después de leer sus tiempos. | La cola en orden mantiene las dependencias de los kernels. |
 
@@ -110,6 +110,11 @@ longitud de entrada y excluyen las esperas del proceso anfitrión.
   diferencia), pero en cinco pares con 256 tokens de entrada y 48 de salida la
   mediana de decodificación pasó de 7,298 a 7,370 s (+1,0 % de tiempo) y el
   prefill no cambió. Se descartó.
+- Se extendió la atención especializada a secuencias de hasta 128 tokens, que
+  antes usaban `attention_fused_f32`. En cinco pares con 8 de entrada y 40 de
+  salida, la decodificación pasó de 6,948 a 7,000 tokens/s (+0,75 %) y el
+  prefill de 0,408 a 0,404 s; los 40 identificadores fueron idénticos.
+  `IH_OPENCL_ATTN_LOW=0` conserva la ruta anterior como control.
 - En las 18 capas con V en Q6_K se separaron Q/K por pares Q4_K y V por el
   kernel de bloques Q6_K. La pared mejoró +1,2 % en la mediana de cinco pares
   (cuatro mejoraron), mientras que el perfilado de un token atribuyó a esas
@@ -141,11 +146,11 @@ informó `ready.smollm3_fast=true`.
 | Casos válidos | 5/5 | 5/5 | igual |
 | Tokens generados en total | 2 088 | 2 088 | igual |
 | Tokens reutilizados por pregunta | 0 | 104 | — |
-| Preparación de la entrada (s) | 18,047 | 11,673 | −35,3 % |
-| Primer texto visible (s) | 18,052 | 11,678 | −35,3 % |
-| Generación (s) | 117,913 | 83,473 | −29,2 % |
-| Decodificación (tokens/s) | 4,20 | 6,13 | +46,0 % |
-| Tiempo total (s) | 135,815 | 93,842 | −30,9 % |
+| Preparación de la entrada (s) | 18,047 | 11,668 | −35,4 % |
+| Primer texto visible (s) | 18,052 | 11,674 | −35,3 % |
+| Generación (s) | 117,913 | 82,699 | −29,9 % |
+| Decodificación (tokens/s) | 4,20 | 6,19 | +47,4 % |
+| Tiempo total (s) | 135,815 | 92,708 | −31,7 % |
 
 Las cinco respuestas visibles tuvieron la misma huella SHA-256 en las dos
 series y las cinco pasaron la calificación con la misma puntuación. El motor
@@ -165,10 +170,10 @@ identificadores.
 
 | Medida mediana | Kernels anteriores | Kernels optimizados | Cambio |
 |---|---:|---:|---:|
-| Tokens/s (20 entre la mediana de decodificación) | 5,185 | 7,406 | +42,8 % |
-| Pasos/s (19 pasos posteriores al primero) | 4,926 | 7,036 | +42,8 % |
+| Tokens/s (20 entre la mediana de decodificación) | 5,256 | 7,294 | +38,8 % |
+| Pasos/s (19 pasos posteriores al primero) | 4,993 | 6,930 | +38,8 % |
 
-El uso externo de GPU registrado por los contadores de DRM fue de 4,3–4,5 %
+El uso externo de GPU registrado por los contadores de DRM fue de 4,1–4,3 %
 durante los pares. La comparación no aisló la frecuencia de la GPU ni la carga
 del escritorio; por eso se publican las diez muestras y se alterna el orden.
 
@@ -183,7 +188,7 @@ del escritorio; por eso se publican las diez muestras y se alterna el orden.
   de 10⁻⁷ en SwiGLU.
 - La edición de un turno con SmolLM3 en OpenCL reutilizó 167 de 179 tokens y
   devolvió la misma respuesta que una sesión limpia. La preparación pasó de
-  9,626 s en limpio a 0,774 s con el prefijo conservado.
+  9,465 s en limpio a 0,764 s con el prefijo conservado.
 - La política automática no cambió: un modelo denso (SmolLM3) sigue
   seleccionando CPU en `auto`, LFM2 selecciona OpenCL y la selección explícita
   de OpenCL funciona. Antes de modificar esa política falta medir sesiones
