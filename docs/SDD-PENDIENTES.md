@@ -36,6 +36,7 @@ Las prioridades se separan en dos grupos:
 | P-16 | Calidad de libros C/Python y respuestas razonadas con Memvid | Extracción HTML sin scripts/estilos/navegación, troceado de líneas largas, expansión bilingüe español→inglés y ranking ponderado; contexto documental inyectado antes de la pregunta con instrucción de razonar, citar fuente y no inventar; evaluación de conversación C/Python con y sin memoria | Resuelto |
 | P-17 | Pruebas genéricas de Memvid en otros lenguajes | Evaluación genérica con libros reales descargados por `/learn` en Ruby, COBOL, JavaScript y Rust; cada caso se ejecuta con memoria y sin memoria; el catálogo y la recuperación no están limitados a C/Python | Resuelto |
 | P-18 | Reducir latencia de las respuestas con memoria | Recuperación por pasajes de frase (~450 caracteres), deduplicación de fragmentos solapados, coincidencia también en la fuente y menos tokens de prefill; evaluación C/Python y multilingüe repetida con la misma calidad | Resuelto |
+| P-19 | Cortar respuestas repetitivas de los modelos | Detector de bucles por tokens en `GenerationSession` y en el motor llama.cpp/DeepSeek: detecta tokens, frases y bloques de respuesta repetidos, corta la generación con `finish_reason=stop` y elimina la cola duplicada de la respuesta final; prueba unitaria `repetition-test` | Resuelto |
 
 ## Prioridades de medición pendiente
 
@@ -53,10 +54,10 @@ aceptación de la [SDD maestra](SDD-MAESTRO.md):
 
 ## Plan de comprobación y verificaciones ejecutadas
 
-- Suite CTest Qt completa: **36/36 passed** en `.build/qt-package`
+- Suite CTest Qt completa: **37/37 passed** en `.build/qt-package`
   (incluidas `inference-deepseek-v2-cpu/opencl_gen9`, `engine-knowledge`,
   `mv2-preflight`, `mv2-search`, `conversations`, `chat-render` y el backend);
-  con `GENESYS_TEST_DEEPSEEK_V2` pasan las 36 entradas sin omisiones.
+  con `GENESYS_TEST_DEEPSEEK_V2` pasan las 37 entradas sin omisiones.
 - Prueba cruzada Rust: `mv2_qt_compat.rs` abre con `memvid-core` 2.0.140 un
   segmento escrito por Qt (`qt/tests/fixtures/qt-mv2-compat.mv2`) y comprueba
   URI, título y mensajes; pasó.
@@ -82,6 +83,7 @@ aceptación de la [SDD maestra](SDD-MAESTRO.md):
 - Integración Qt/Memvid: la app busca `genesys-da-memvid` (`GENESYS_MEMVID_BIN`, `engine/` o `PATH`), guarda la memoria en `$GENESYS_QT_HOME/memvid`, pasa `GENESYS_CPP_KNOWLEDGE_DIR` al motor junto con el índice del proyecto y ofrece acciones de menú y comandos de chat (`/learn`, `/download-books`, `/buscar`, `/reindex`, `/memoria`, `/lenguajes`) para aprender libros de C/Python, buscar, consultar estado y reindexar. La interfaz GTK/Python y su paquete `.deb` histórico fueron eliminados.
 - Libros C/Python y respuestas razonadas: `strip_html` elimina scripts, estilos, navegación, cabeceras, pies y comentarios y decodifica entidades; el troceado `Heading` divide líneas largas; la recuperación normaliza acentos, amplía términos técnicos español→inglés, puntúa con IDF/cobertura y extrae el mejor pasaje de frase (~450 caracteres) con deduplicación de solapamientos; el contexto se inyecta como evidencia no confiable justo antes de la pregunta con instrucción de razonar, explicar, citar y no inventar. Evaluación de 6 casos (3 Python y 3 C) con `qwen2.5-coder-1.5b` sobre libros reales descargados por `/learn`: **6/6 respuestas correctas con memoria** (~700–960 bytes de contexto inyectado por pregunta) frente a **1/6 sin memoria** (0 bytes de contexto), con fallos claros sin memoria en `pyqtgraph`→`seaborn`, `hug`→`Flask-RESTful`, `rwatch/awatch`→`watch` y tamaño fijo de arrays C→`malloc`. Evidencia reproducible: `qt/tests/books_conversation_eval.py`. Velocidad CPU con `qwen2.5-coder-1.5b`: ~8–17 s con memoria (~11–14 s de prefill y ~12 tok/s de generación) frente a ~2,5–14 s sin memoria según longitud; con `lfm2.5-230m`: ~2,1–2,3 s con memoria frente a ~1,4–2,3 s sin memoria (~70–79 tok/s).
 - Pruebas multilingües genéricas: libros reales descargados con `genesys-da-memvid download-books` para **Ruby** (5 recursos, 21 fragmentos), **COBOL** (4 recursos, 418 fragmentos), **JavaScript** (7 recursos, 47 fragmentos) y **Rust** (7 recursos, 14 fragmentos). Con `qwen2.5-coder-1.5b`, 8 casos (2 por lenguaje) dieron **8/8 respuestas correctas con memoria** y **3/8 sin memoria** (0 bytes de contexto), incluyendo aciertos únicos como `daisy-chaining` en Ruby, `END-IF` y límite de tres IF anidados en COBOL, Node.js `14.17.6` en JavaScript, y `rrun`/`E-needs-test` en Rust. Evidencia reproducible: `qt/tests/books_multilanguage_eval.py`.
+- Respuestas repetitivas: `detect_repetition` corta bucles de tokens (8 copias de un token, 4 de unidades de 2–4 tokens, 3 de 5–24 tokens y 2 de bloques de 25–96 tokens), conserva una sola copia y marca `finish_reason=stop`. Se probó con la prueba unitaria `repetition-test` y con `Haz un hola mundo en basic` en DeepSeek-Coder-V2-Lite, Qwen2.5-Coder (0.5B/1.5B), SmolLM2-360M, SmolLM3-3B, Llama-3.2-1B, Gemma-3-4B y LFM2.5-230M; las respuestas repetitivas se recortan y ninguna respuesta normal se truncó.
 - Selección de modelos Qt: el diálogo `Motor → Modelos…` descubre también los `.gguf` locales y ofrece «Confirmar modelo» además de «Verificar y usar»; el cambio de modelo guarda `settings.ini` y reinicia el motor aunque estuviera cargando otro modelo. El chat acepta comandos `/ayuda`, `/modelo`, `/modelos`, `/aprender`, `/proyecto`, `/indexar`, `/limpiar`, `/olvidar`, `/compartir`, `/voz`, `/razonamiento`, `/exportar`, `/config`, `/estado` y `/salir`; la ayuda de F1 es extensa y con índice de secciones.
 - Validación documental: `python3 scripts/ci/check_docs.py .` y
   `python3 scripts/ci/check_sdd.py --self-test` pasaron.

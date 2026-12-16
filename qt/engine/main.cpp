@@ -5,6 +5,7 @@
 #include "knowledge.h"
 #include "catalog.h"
 #include "indexer.h"
+#include "repetition.hpp"
 
 #include <QByteArray>
 #include <QFile>
@@ -150,11 +151,25 @@ Generation generate(llama_model *model, const QJsonObject &request, const Engine
     QElapsedTimer timer;
     timer.start();
     int generated = 0;
+    std::vector<int32_t> generatedIds;
+    std::vector<int> outputOffsets;
+    generatedIds.reserve(size_t(limit));
+    outputOffsets.reserve(size_t(limit));
     QStringDecoder decoder(QStringDecoder::Utf8);
     const bool stream = request.value("stream").toBool() && action == "chat";
     for (int i = 0; i < limit; ++i) {
         llama_token token = llama_sampler_sample(sampler.get(), context.get(), -1);
         if (llama_vocab_is_eog(vocab, token)) break;
+        const auto repetition = ih::detect_repetition(generatedIds, token);
+        if (repetition.detected) {
+            const size_t keep = std::min(repetition.keep, generatedIds.size());
+            const int prefix = keep == 0 ? 0 : outputOffsets[keep - 1];
+            output.truncate(prefix);
+            generatedIds.resize(keep);
+            outputOffsets.resize(keep);
+            break;
+        }
+        generatedIds.push_back(token);
         ++generated;
         const auto start = output.size();
         if (const auto *piece = llama_vocab_get_text(vocab, token);
@@ -171,6 +186,7 @@ Generation generate(llama_model *model, const QJsonObject &request, const Engine
                 output.append(piece.constData(), n);
             } else output.append(buffer, n);
         }
+        outputOffsets.push_back(output.size());
         if (stream) {
             const QString delta = decoder(QByteArrayView(output).sliced(start));
             if (!delta.isEmpty()) event({{"type", "delta"}, {"text", delta}});
@@ -178,6 +194,7 @@ Generation generate(llama_model *model, const QJsonObject &request, const Engine
         if (i + 1 < limit && llama_decode(context.get(), llama_batch_get_one(&token, 1)) != 0)
             return {false, "Falló la generación de la respuesta."};
     }
+    generated = int(generatedIds.size());
     const auto generationSeconds = timer.nsecsElapsed() / 1e9;
     auto answer = QString::fromUtf8(output).trimmed();
     if (answer.isEmpty()) return {false, "El modelo no generó una respuesta."};

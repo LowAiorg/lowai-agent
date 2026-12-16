@@ -6,6 +6,7 @@
 #include <numeric>
 
 #include "errors.hpp"
+#include "repetition.hpp"
 #include "stop.hpp"
 #include "util.hpp"
 
@@ -178,6 +179,8 @@ GenerationResult GenerationSession::generate(const GenerationRequest & request) 
     };
 
     std::vector<int32_t> history;
+    std::vector<size_t> outputEnds;
+    outputEnds.reserve(static_cast<size_t>(request.max_new_tokens));
     history.reserve(static_cast<size_t>(request.history_prefix.size() + prompt_count +
                                         request.max_new_tokens));
     history.insert(history.end(), request.history_prefix.begin(),
@@ -210,6 +213,24 @@ GenerationResult GenerationSession::generate(const GenerationRequest & request) 
             result.finish_reason = "stop";
             flush_text();
             break;
+        }
+        if (!is_stop) {
+            const RepetitionHit repetition = detect_repetition(result.generated_tokens, token);
+            if (repetition.detected) {
+                const size_t keep = std::min(repetition.keep, result.generated_tokens.size());
+                const size_t prefixBytes =
+                    keep == 0 || keep - 1 >= outputEnds.size()
+                        ? 0
+                        : outputEnds[keep - 1];
+                if (result.output_text.size() > prefixBytes)
+                    result.output_text.resize(prefixBytes);
+                if (result.steps.size() > keep) result.steps.resize(keep);
+                result.generated_tokens.resize(keep);
+                if (outputEnds.size() > keep) outputEnds.resize(keep);
+                stop_reason = "repetition";
+                result.finish_reason = "stop";
+                break;
+            }
         }
 
         SamplingLogprobs logprob_result;
@@ -256,11 +277,14 @@ GenerationResult GenerationSession::generate(const GenerationRequest & request) 
             const std::string piece = config_.token_text(token);
             const StopController::Feed feed = text_controller->push(piece);
             emit_text(feed.text);
+            outputEnds.push_back(result.output_text.size());
             if (feed.stopped) {
                 stop_reason = "stop_string";
                 result.finish_reason = "stop";
                 break;
             }
+        } else {
+            outputEnds.push_back(result.output_text.size());
         }
 
         if (request.stop_condition) {

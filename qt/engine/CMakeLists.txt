@@ -50,6 +50,7 @@ target_include_directories(genesys-da-engine-settings PRIVATE "${CMAKE_CURRENT_S
 target_include_directories(genesys-da-engine-settings PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 add_library(genesys-da-llama-session STATIC main.cpp llama_session.h)
 target_link_libraries(genesys-da-llama-session PUBLIC genesys-da-engine-settings Qt6::Core PRIVATE ${GENESYS_LLAMA_TARGET})
+target_include_directories(genesys-da-llama-session PRIVATE ../third_party/inference-engine/src)
 add_executable(genesys-da-engine-cpp main_llama.cpp)
 target_link_libraries(genesys-da-engine-cpp PRIVATE genesys-da-llama-session)
 add_executable(genesys-da-inference-engine main_ih.cpp ih_session.cpp ih_session.h speculative.cpp speculative.h)
