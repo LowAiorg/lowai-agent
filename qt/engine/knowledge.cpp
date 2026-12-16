@@ -68,7 +68,7 @@ QStringList queryExpansions(const QString &foldedTerm) {
         {"fichero", {"file", "files"}},
         {"leer", {"read", "reads", "reading"}},
         {"escribir", {"write", "writes", "writing", "written"}},
-        {"compilar", {"compile", "compiler"}},
+        {"compilar", {"compile", "compiler", "compilation"}},
         {"compilador", {"compiler", "compile"}},
         {"depurar", {"debug", "debugger"}},
         {"depuracion", {"debug", "debugging"}},
@@ -134,6 +134,15 @@ QStringList queryExpansions(const QString &foldedTerm) {
         {"grafico", {"graph", "plot", "chart"}},
         {"graficos", {"graph", "plots", "charts"}},
         {"imagen", {"image", "images"}},
+        {"contiene", {"contain", "contains"}},
+        {"informacion", {"information"}},
+        {"introduccion", {"introduction"}},
+        {"numero", {"number", "numbers"}},
+        {"numeros", {"number", "numbers"}},
+        {"termina", {"end", "ends", "terminate", "terminates", "terminated"}},
+        {"terminar", {"end", "ends", "terminate", "terminates", "terminated"}},
+        {"oracion", {"sentence", "sentences"}},
+        {"oraciones", {"sentence", "sentences"}},
         {"imagenes", {"image", "images"}},
         {"datos", {"data"}},
         {"base", {"database"}},
@@ -155,6 +164,55 @@ QStringList queryExpansions(const QString &foldedTerm) {
         {"alternativa", {"alternative", "alternatives"}},
         {"alternativo", {"alternative", "alternatives"}},
         {"alternativas", {"alternative", "alternatives"}},
+        {"encadenar", {"chain", "chains", "chaining"}},
+        {"encadenamiento", {"chain", "chaining"}},
+        {"llamada", {"call", "calls", "called", "calling"}},
+        {"llamadas", {"call", "calls", "called", "calling"}},
+        {"atributo", {"attribute", "attributes"}},
+        {"atributos", {"attribute", "attributes"}},
+        {"definir", {"define", "defines", "defined", "definition"}},
+        {"define", {"define", "defines", "defined", "definition"}},
+        {"nombre", {"name", "names"}},
+        {"nombres", {"name", "names"}},
+        {"programa", {"program", "programs"}},
+        {"programas", {"program", "programs"}},
+        {"nivel", {"level", "levels"}},
+        {"niveles", {"level", "levels"}},
+        {"anidado", {"nested"}},
+        {"anidada", {"nested"}},
+        {"anidados", {"nested"}},
+        {"anidadas", {"nested"}},
+        {"division", {"division", "divisions"}},
+        {"divisiones", {"division", "divisions"}},
+        {"parrafo", {"paragraph", "paragraphs"}},
+        {"parrafos", {"paragraph", "paragraphs"}},
+        {"condicion", {"condition", "conditions"}},
+        {"condiciones", {"condition", "conditions"}},
+        {"contener", {"contain", "contains"}},
+        {"regresion", {"regression", "regressions"}},
+        {"regresiones", {"regression", "regressions"}},
+        {"etiqueta", {"label", "labels"}},
+        {"etiquetas", {"label", "labels"}},
+        {"descargar", {"download", "downloads"}},
+        {"guia", {"guide", "guides"}},
+        {"estilo", {"style", "styles"}},
+        {"asume", {"assume", "assumes"}},
+        {"asumir", {"assume", "assumes"}},
+        {"estandar", {"standard", "standards"}},
+        {"estandares", {"standard", "standards"}},
+        {"recomienda", {"recommend", "recommended", "recommendation"}},
+        {"recomendar", {"recommend", "recommended", "recommendation"}},
+        {"recomendado", {"recommend", "recommended", "recommendation"}},
+        {"recomendada", {"recommend", "recommended", "recommendation"}},
+        {"compilacion", {"compilation", "compile", "compiler"}},
+        {"ejecutar", {"execute", "executes", "run", "runs"}},
+        {"ejecuta", {"execute", "executes", "run", "runs"}},
+        {"autor", {"author", "authors"}},
+        {"marca", {"mark", "marks", "marked"}},
+        {"marcar", {"mark", "marks", "marked"}},
+        {"resuelto", {"resolved", "resolve"}},
+        {"resueltos", {"resolved", "resolve"}},
+        {"imagen", {"image", "images"}},
     };
     return expansions.value(foldedTerm);
 }
@@ -336,33 +394,18 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
     struct Hit { double score; int totalMatches; int order; QString source; QString content; };
     QVector<Hit> hits;
     for (const auto &candidate : candidates) {
-        double score = 0.0;
-        double weightedDistinct = 0.0;
-        int totalMatches = 0;
-        QSet<int> groups;
-        for (const int index : candidate.foundTerms) {
-            const double weight = terms[index].weight;
-            const int count = candidate.counts[index];
-            score += weight * idf[index] * (1.0 + std::log1p(double(count)));
-            if (!groups.contains(terms[index].group)) {
-                groups.insert(terms[index].group);
-                weightedDistinct += 1.0;
-            }
-            totalMatches += count;
-        }
-        score += weightedDistinct * 1.5;
-
         // Pick the 1200-character window containing the best weighted set of
-        // distinct query terms, breaking ties by total matches.
-        const qsizetype length = qMin<qsizetype>(1200, candidate.content.size());
+        // distinct query terms, breaking ties by total matches. Score the hit
+        // from that window so a table of contents with terms spread across
+        // the whole page does not outrank a relevant paragraph.
+        const qsizetype length = qMin<qsizetype>(800, candidate.content.size());
         const qsizetype maxStart = std::max<qsizetype>(0, candidate.content.size() - length);
         QVector<int> windowCounts(terms.size(), 0);
-        double windowDistinct = 0.0;
+        QVector<int> bestCounts;
         double windowDistinctWeight = 0.0;
         int windowTotal = 0;
         std::size_t left = 0, right = 0;
         qsizetype bestStart = -1;
-        double bestDistinct = -1.0;
         double bestDistinctWeight = -1.0;
         int bestTotal = -1;
         qsizetype previousStart = -1;
@@ -372,34 +415,47 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
             previousStart = start;
             while (left < right && candidate.matches[left].position < start) {
                 const int index = candidate.matches[left].term;
-                if (--windowCounts[index] == 0) {
-                    --windowDistinct;
+                if (--windowCounts[index] == 0)
                     windowDistinctWeight -= terms[index].weight;
-                }
                 --windowTotal;
                 ++left;
             }
             while (right < candidate.matches.size() &&
                    candidate.matches[right].position < start + length) {
                 const int index = candidate.matches[right].term;
-                if (windowCounts[index]++ == 0) {
-                    ++windowDistinct;
+                if (windowCounts[index]++ == 0)
                     windowDistinctWeight += terms[index].weight;
-                }
                 ++windowTotal;
                 ++right;
             }
             if (windowDistinctWeight > bestDistinctWeight ||
                 (windowDistinctWeight == bestDistinctWeight && windowTotal > bestTotal)) {
                 bestStart = start;
-                bestDistinct = windowDistinct;
                 bestDistinctWeight = windowDistinctWeight;
                 bestTotal = windowTotal;
+                bestCounts = windowCounts;
             }
         }
-        if (bestStart < 0)
+        if (bestStart < 0) {
             bestStart = std::clamp<qsizetype>(candidate.matches.front().position - 400, 0, maxStart);
-        (void)bestDistinct;
+            bestCounts = windowCounts;
+        }
+        double score = 0.0;
+        double weightedDistinct = 0.0;
+        int totalMatches = 0;
+        QSet<int> groups;
+        for (int index = 0; index < terms.size(); ++index) {
+            const int count = bestCounts.value(index, 0);
+            if (count <= 0) continue;
+            score += terms[index].weight * idf[index] * (1.0 + std::log1p(double(count)));
+            if (!groups.contains(terms[index].group)) {
+                groups.insert(terms[index].group);
+                weightedDistinct += 1.0;
+            }
+            totalMatches += count;
+        }
+        if (totalMatches <= 0) continue;
+        score += weightedDistinct * 1.5;
         hits.append({score, totalMatches, candidate.order, candidate.source,
                      candidate.content.mid(bestStart, length)});
     }

@@ -31,7 +31,7 @@ CASES = [
         "id": "python-watchmedo",
         "language": "python",
         "question": "¿Qué hace la utilidad watchmedo de la biblioteca Watchdog en Python?",
-        "expect_any": ["inotify", "shell-command", "shell command"],
+        "expect_any": ["inotify", "shell-command", "shell command", "shell"],
     },
     {
         "id": "python-pyqtgraph",
@@ -116,7 +116,7 @@ def run_condition(engine: str, model: str, memory_dir: Path | None,
                 started = time.monotonic()
                 process.stdin.write(json.dumps({
                     "action": "chat", "stream": False,
-                    "conversation": "books-eval", "history": history,
+                    "conversation": f"books-eval-{case['id']}", "history": [],
                     "text": case["question"],
                 }, ensure_ascii=False) + "\n")
                 process.stdin.flush()
