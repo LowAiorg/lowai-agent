@@ -49,6 +49,7 @@ private:
     QPushButton *localModel_ = nullptr;
     QPushButton *download_ = nullptr;
     QPushButton *activate_ = nullptr;
+    QPushButton *confirm_ = nullptr;
     QPushButton *browse_ = nullptr;
     QPushButton *cancel_ = nullptr;
 };

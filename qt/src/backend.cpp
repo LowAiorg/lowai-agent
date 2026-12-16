@@ -88,10 +88,10 @@ bool Backend::indexProject(const QString &path) {
 bool Backend::switchEngine(const QString &program) {
     if (program.isEmpty() || !canChooseModel()) return false;
     if (process_.state() == QProcess::NotRunning) {
+        program_ = program;
         start(program);
         return true;
     }
-    if (!supportsModelSelection() || process_.state() != QProcess::Running) return false;
     program_ = program;
     restartRunning(tr("Cambiando de motor…"));
     return true;
@@ -99,12 +99,12 @@ bool Backend::switchEngine(const QString &program) {
 
 bool Backend::switchBackend(const QString &backend) {
     if (backend != "cpu" && backend != "opencl_gen9" && backend != "auto") return false;
+    if (!canChooseModel()) return false;
     if (process_.state() == QProcess::NotRunning) {
         preferredBackend_ = backend;
         if (!program_.isEmpty()) start(program_);
         return true;
     }
-    if (!supportsModelSelection()) return false;
     preferredBackend_ = backend;
     restartRunning(tr("Cambiando de dispositivo…"));
     return true;
@@ -112,15 +112,19 @@ bool Backend::switchBackend(const QString &backend) {
 
 bool Backend::switchModel(const QString &modelPath) {
     if (modelPath.isEmpty() || !canChooseModel()) return false;
-    if (process_.state() == QProcess::NotRunning && !program_.isEmpty()) {
-        setInitialModel(modelPath);
+    if (process_.state() == QProcess::NotRunning) {
+        if (program_.isEmpty()) return false;
+        preserveConfig_ = false;
+        modelOverride_ = modelPath;
         start(program_);
         return true;
     }
-    if (!supportsModelSelection() || process_.state() != QProcess::Running) return false;
     preserveConfig_ = preserveConfig_ ||
         (modelOverride_.isEmpty() && qEnvironmentVariableIsEmpty("GENESYS_CPP_MODEL"));
     modelOverride_ = modelPath;
+    // A model can also be changed while the previous one is still loading or
+    // after a failed load: restartRunning kills a process that does not answer
+    // quit, so the app never stays stuck on a model the user does not want.
     restartRunning(tr("Cambiando de modelo…"));
     return true;
 }

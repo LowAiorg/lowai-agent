@@ -19,6 +19,7 @@ private slots:
     void passesPreferredBackendAndInitialModel();
     void passesKnowledgeDirectory();
     void switchesVerifiedModelOnCppEngine();
+    void switchesModelWhileEngineLoading();
     void switchesBackendAndKeepsModel();
     void switchesEngineAndKeepsModel();
     void choosesFirstModelAfterStartupFailure();
@@ -141,6 +142,29 @@ void BackendTest::switchesVerifiedModelOnCppEngine() {
     QVERIFY(backend.switchModel("/tmp/genesys-da-modelo.gguf"));
     QVERIFY(!backend.canSend());
     QTRY_VERIFY_WITH_TIMEOUT(!statuses.isEmpty() && statuses.last().first().toString() == "/tmp/genesys-da-modelo.gguf", 10000);
+    QVERIFY(backend.supportsModelSelection());
+}
+
+void BackendTest::switchesModelWhileEngineLoading() {
+    QTemporaryDir directory;
+    QFile script(directory.filePath("backend"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+if [ "${GENESYS_CPP_MODEL:-}" = "/tmp/modelo-lento.gguf" ]; then
+    sleep 30
+fi
+printf '{"type":"ready","engine":"genesys-da-cpp","text":"%s"}\n' "${GENESYS_CPP_MODEL:-inicial}"
+while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    Backend backend;
+    backend.setInitialModel("/tmp/modelo-lento.gguf");
+    backend.start(script.fileName());
+    QTRY_COMPARE(backend.activity(), Backend::Activity::Loading);
+    QVERIFY(backend.canChooseModel());
+    QVERIFY(backend.switchModel("/tmp/modelo-rapido.gguf"));
+    QTRY_COMPARE_WITH_TIMEOUT(backend.readyStatus(), QString("/tmp/modelo-rapido.gguf"), 10000);
     QVERIFY(backend.supportsModelSelection());
 }
 

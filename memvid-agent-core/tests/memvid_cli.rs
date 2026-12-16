@@ -87,5 +87,22 @@ fn sidecar_downloads_searches_and_rebuilds_mv2_memory() {
     assert!(rebuild.status.success(), "{:?}", rebuild);
     let rebuilt: serde_json::Value = serde_json::from_slice(&rebuild.stdout).unwrap();
     assert!(rebuilt["entries"].as_u64().unwrap() >= 1);
+
+    let languages = Command::new(binary)
+        .args(["languages", "--memory-dir", dir.path().to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(languages.status.success(), "{:?}", languages);
+    let catalog: serde_json::Value = serde_json::from_slice(&languages.stdout).unwrap();
+    assert_eq!(catalog["languages"][0]["key"], "python");
+
+    let status = Command::new(binary)
+        .args(["status", "--memory-dir", dir.path().to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(status.status.success(), "{:?}", status);
+    let status_json: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert!(status_json["entries"].as_u64().unwrap() >= 1);
+    assert!(status_json["knowledge_segments"].as_u64().unwrap() >= 1);
     server.join().unwrap();
 }

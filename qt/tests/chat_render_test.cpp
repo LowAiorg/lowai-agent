@@ -24,7 +24,9 @@ private slots:
 #ifdef GENESYS_UI_MV2
     void exportsVisibleConversationToMv2();
     void exposesMemvidMemoryActions();
+    void runsSlashCommandsAndMemvid();
 #endif
+    void switchesModelFromSlashCommand();
     void rejectedModelProposalDoesNotWrite();
     void composerHandlesEnterAndShiftEnter();
     void displaysRecallMetrics();
@@ -137,16 +139,24 @@ void ChatRenderTest::menuHelp() {
     QToolTip::hideText();
     help->hide();
     QTest::keyClick(&window, Qt::Key_F1);
-    QTRY_VERIFY(window.findChild<QMessageBox *>());
-    auto *dialog = window.findChild<QMessageBox *>();
-    QVERIFY(dialog->text().contains("Motor → Modelos"));
-    dialog->close();
-    QTRY_VERIFY(!window.findChild<QMessageBox *>());
+    QTRY_VERIFY(window.findChild<QDialog *>("help-dialog"));
+    auto *helpDialog = window.findChild<QDialog *>("help-dialog");
+    QVERIFY(helpDialog);
+    auto *helpBrowser = helpDialog->findChild<QTextBrowser *>("help-browser");
+    QVERIFY(helpBrowser);
+    const auto helpText = helpBrowser->toPlainText();
+    QVERIFY(helpText.contains("Motor → Modelos"));
+    QVERIFY(helpText.contains("Confirmar modelo"));
+    QVERIFY(helpText.contains("/learn"));
+    QVERIFY(helpText.contains("Memvid"));
+    QVERIFY(helpText.contains("Solución de problemas"));
+    helpDialog->close();
+    QTRY_VERIFY(!window.findChild<QDialog *>("help-dialog"));
     about->trigger();
-    dialog = window.findChild<QMessageBox *>();
-    QVERIFY(dialog);
-    QVERIFY(dialog->text().contains(QString("Versión %1").arg(GENESYS_VERSION)));
-    dialog->close();
+    auto *aboutDialog = window.findChild<QMessageBox *>();
+    QVERIFY(aboutDialog);
+    QVERIFY(aboutDialog->text().contains(QString("Versión %1").arg(GENESYS_VERSION)));
+    aboutDialog->close();
 }
 
 void ChatRenderTest::rendersPersistedImageAndCode() {
@@ -574,6 +584,142 @@ void ChatRenderTest::composerHandlesEnterAndShiftEnter() {
     QTest::keyClick(&editor, Qt::Key_Return);
     QCOMPARE(submitted, 1);
     QCOMPARE(editor.toPlainText(), QString("\n"));
+}
+
+#ifdef GENESYS_UI_MV2
+void ChatRenderTest::runsSlashCommandsAndMemvid() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QFile script(directory.filePath("memvid"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+mode="$1"
+shift
+log="${GENESYS_TEST_MEMVID_LOG:-/dev/null}"
+printf '%s %s\n' "$mode" "$*" >> "$log"
+case "$mode" in
+  download-books)
+    printf '{"ok":true,"language_key":"python","language_name":"Python","resources_requested":2,"resources_ingested":1,"chunks_indexed":4,"chunks_skipped":0}\n' ;;
+  search)
+    printf '[{"source":"Python Book","content":"Un diccionario asocia claves con valores.","score":1.0}]\n' ;;
+  rebuild)
+    printf '{"ok":true,"entries":7}\n' ;;
+  languages)
+    printf '{"ok":true,"languages":[{"key":"python","name":"Python","resources":3},{"key":"c","name":"C","resources":2}]}\n' ;;
+  status)
+    printf '{"ok":true,"entries":7,"knowledge_segments":1,"memory_dir":"x"}\n' ;;
+  *) echo "unknown $mode" >&2; exit 2 ;;
+esac
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    const auto data = directory.filePath("data");
+    const auto log = directory.filePath("memvid.log");
+    qputenv("GENESYS_QT_HOME", data.toUtf8());
+    qputenv("GENESYS_BACKEND", "/bin/cat");
+    qputenv("GENESYS_MEMVID_BIN", script.fileName().toUtf8());
+    qputenv("GENESYS_TEST_MEMVID_LOG", log.toUtf8());
+    ChatWindow window;
+    window.show();
+    auto *input = window.findChild<QPlainTextEdit *>();
+    auto *send = window.findChild<QPushButton *>("send");
+    auto *chat = window.findChild<QTextBrowser *>("history");
+    QVERIFY(input && send && chat);
+    auto run = [&](const QString &command) {
+        input->setPlainText(command);
+        QTRY_VERIFY(send->isEnabled());
+        send->click();
+    };
+    run("/learn python 2");
+    QTRY_VERIFY_WITH_TIMEOUT(chat->toPlainText().contains("Memvid aprendió de Python"), 5000);
+    QVERIFY(chat->toPlainText().contains("4 fragmentos indexados"));
+    run("/buscar diccionario");
+    QTRY_VERIFY(chat->toPlainText().contains("Un diccionario asocia claves con valores."));
+    QVERIFY(chat->toPlainText().contains("Python Book"));
+    run("/reindex");
+    QTRY_VERIFY(chat->toPlainText().contains("Memoria Memvid reindexada: 7 entradas"));
+    run("/memoria");
+    QTRY_VERIFY(chat->toPlainText().contains("Entradas en el índice: 7"));
+    QVERIFY(chat->toPlainText().contains("Segmentos MV2 de conocimiento: 1"));
+    run("/lenguajes");
+    QTRY_VERIFY(chat->toPlainText().contains("python — Python"));
+    QVERIFY(chat->toPlainText().contains("c — C"));
+    run("/comando-desconocido");
+    QTRY_VERIFY(chat->toPlainText().contains("Comando desconocido"));
+    QFile logFile(log);
+    QVERIFY(logFile.open(QIODevice::ReadOnly));
+    const auto recorded = QString::fromUtf8(logFile.readAll());
+    QVERIFY2(recorded.contains("download-books --language python --limit 2 --memory-dir " + data + "/memvid"),
+             qPrintable(recorded));
+    QVERIFY(recorded.contains("search --query diccionario --limit 8 --memory-dir " + data + "/memvid"));
+    QVERIFY(recorded.contains("rebuild --memory-dir " + data + "/memvid"));
+    QVERIFY(recorded.contains("status --memory-dir " + data + "/memvid"));
+    QVERIFY(recorded.contains("languages --memory-dir " + data + "/memvid"));
+    qunsetenv("GENESYS_MEMVID_BIN");
+    qunsetenv("GENESYS_TEST_MEMVID_LOG");
+    qunsetenv("GENESYS_BACKEND");
+}
+#endif
+
+void ChatRenderTest::switchesModelFromSlashCommand() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto data = directory.filePath("data");
+    QVERIFY(QDir().mkpath(data + "/models"));
+    const auto oldModel = data + "/models/viejo.gguf";
+    const auto newModel = data + "/models/nuevo.gguf";
+    {
+        QFile oldFile(oldModel);
+        QVERIFY(oldFile.open(QIODevice::WriteOnly));
+        oldFile.write("GGUFviejo");
+    }
+    {
+        QFile newFile(newModel);
+        QVERIFY(newFile.open(QIODevice::WriteOnly));
+        newFile.write("GGUFnuevo");
+    }
+    QFile script(directory.filePath("engine"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"SH(#!/bin/sh
+printf '{"type":"ready","engine":"genesys-da-cpp","text":"%s"}\n' "${GENESYS_CPP_MODEL:-inicial}"
+while IFS= read -r line; do case "$line" in *quit*) break;; esac; done
+)SH");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    qputenv("GENESYS_QT_HOME", data.toUtf8());
+    qputenv("GENESYS_HOME", data.toUtf8());
+    qputenv("GENESYS_BACKEND", script.fileName().toUtf8());
+    qunsetenv("GENESYS_CPP_MODEL");
+    qunsetenv("GENESYS_ENGINE");
+    QSettings saved(data + "/settings.ini", QSettings::IniFormat);
+    saved.setValue("engine/model", oldModel);
+    saved.sync();
+    ChatWindow window;
+    window.show();
+    auto *status = window.findChild<QLabel *>("status");
+    auto *input = window.findChild<QPlainTextEdit *>();
+    auto *send = window.findChild<QPushButton *>("send");
+    auto *chat = window.findChild<QTextBrowser *>("history");
+    QVERIFY(status && input && send && chat);
+    QTRY_VERIFY_WITH_TIMEOUT(status->text().contains("/viejo.gguf"), 10000);
+    input->setPlainText("/modelo nuevo");
+    QTRY_VERIFY(send->isEnabled());
+    send->click();
+    QTRY_VERIFY_WITH_TIMEOUT(status->text().contains("/nuevo.gguf"), 15000);
+    QTRY_VERIFY(chat->toPlainText().contains("Cambiando al modelo nuevo"));
+    QSettings updated(data + "/settings.ini", QSettings::IniFormat);
+    QCOMPARE(QFileInfo(updated.value("engine/model").toString()).absoluteFilePath(),
+             QFileInfo(newModel).absoluteFilePath());
+    input->setPlainText("/modelos");
+    QTRY_VERIFY(send->isEnabled());
+    send->click();
+    QTRY_VERIFY(chat->toPlainText().contains("Modelos instalados"));
+    QVERIFY(chat->toPlainText().contains("● nuevo"));
+    QVERIFY(chat->toPlainText().contains("viejo"));
+    qunsetenv("GENESYS_BACKEND");
+    qunsetenv("GENESYS_HOME");
+    qunsetenv("GENESYS_CPP_MODEL");
+    qunsetenv("GENESYS_ENGINE");
 }
 
 void ChatRenderTest::rejectedModelProposalDoesNotWrite() {

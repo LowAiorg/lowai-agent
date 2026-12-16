@@ -11,6 +11,7 @@
 #include <QPixmap>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QSet>
 #include <QRegularExpression>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -67,10 +68,17 @@ ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate
     download_ = new QPushButton("Descargar");
     download_->setToolTip("Descarga el modelo elegido en la carpeta indicada.");
     activate_ = new QPushButton("Verificar y usar");
+    activate_->setObjectName("verify-and-use");
+    activate_->setToolTip("Comprueba el SHA-256 frente al catálogo y activa el modelo.");
+    confirm_ = new QPushButton("Confirmar modelo");
+    confirm_->setObjectName("confirm-model");
+    confirm_->setToolTip("Activa el modelo seleccionado y guarda la elección.");
+    confirm_->setDefault(true);
     cancel_ = new QPushButton("Cerrar");
     auto *localModel = new QPushButton("Abrir GGUF…");
     localModel->setToolTip("Abre un archivo de modelo que ya tengas en el equipo.");
-    actions->addWidget(download_); actions->addWidget(activate_); actions->addWidget(localModel);
+    actions->addWidget(download_); actions->addWidget(activate_); actions->addWidget(confirm_);
+    actions->addWidget(localModel);
     actions->addStretch(); actions->addWidget(cancel_);
     localModel_ = localModel;
     connect(localModel, &QPushButton::clicked, this, [this] {
@@ -88,6 +96,21 @@ ModelDialog::ModelDialog(QString downloader, QString directory, bool canActivate
     });
     connect(download_, &QPushButton::clicked, this, [this] { startOperation(false); });
     connect(activate_, &QPushButton::clicked, this, [this] { startOperation(true); });
+    connect(confirm_, &QPushButton::clicked, this, [this] {
+        if (process_.state() != QProcess::NotRunning) return;
+        const auto path = modelPath();
+        if (path.isEmpty() || !QFileInfo(path).isFile()) {
+            status_->setText("Selecciona un modelo instalado o descárgalo primero.");
+            return;
+        }
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly) || file.read(4) != "GGUF") {
+            status_->setText("El archivo seleccionado no es un modelo GGUF válido.");
+            return;
+        }
+        emit modelSelected(path);
+        accept();
+    });
     connect(cancel_, &QPushButton::clicked, this, [this] { reject(); });
     connect(&process_, &QProcess::readyReadStandardOutput, this, [this] {
         stdout_.append(process_.readAllStandardOutput());
@@ -139,8 +162,11 @@ void ModelDialog::setCurrentModelPath(const QString &path) {
 
 QString ModelDialog::modelPathFor(int index) const {
     if (index < 0 || index >= models_.size()) return {};
+    const auto model = models_[index].toObject();
+    const auto storedPath = model.value("path").toString();
+    if (!storedPath.isEmpty()) return QFileInfo(storedPath).absoluteFilePath();
     return QFileInfo(QDir(directory_).filePath(
-        models_[index].toObject().value("id").toString() + ".gguf")).absoluteFilePath();
+        model.value("id").toString() + ".gguf")).absoluteFilePath();
 }
 
 QString ModelDialog::modelPath() const {
@@ -157,8 +183,10 @@ void ModelDialog::refreshModelLabels() {
         const auto canonical = QFileInfo(path).canonicalFilePath();
         const bool isCurrent = !current.isEmpty() && canonical == current;
         const bool installed = QFileInfo(path).isFile();
+        const bool local = model.value("local").toBool() || !model.value("path").toString().isEmpty();
         auto text = model.value("name").toString();
         if (isCurrent) text += " · en uso";
+        else if (local) text += " · local";
         else if (installed) text += " · instalado";
         else text += QString(" · descarga ~%1 MiB").arg(model.value("size_mb").toInt());
         modelsBox_->setItemText(i, text);
@@ -205,6 +233,28 @@ void ModelDialog::finished(int exitCode, QProcess::ExitStatus exitStatus) {
             }
             if (!valid) { status_->setText("El catálogo recibido contiene entradas inválidas."); updateUi(); return; }
             models_ = entries;
+            // Include any GGUF already present in the folder even when it is
+            // not in the catalog. This lets the user confirm an old or custom
+            // local model without re-downloading it.
+            QSet<QString> known;
+            for (int i = 0; i < models_.size(); ++i)
+                known.insert(QFileInfo(modelPathFor(i)).canonicalFilePath());
+            const auto localFiles = QDir(directory_).entryInfoList(
+                {"*.gguf"}, QDir::Files | QDir::Readable, QDir::Name);
+            for (const auto &info : localFiles) {
+                const auto canonical = info.canonicalFilePath();
+                if (known.contains(canonical)) continue;
+                const auto base = info.completeBaseName();
+                models_.append(QJsonObject{
+                    {"id", base},
+                    {"name", base.isEmpty() ? info.fileName() : base},
+                    {"description", "Archivo GGUF local encontrado en la carpeta de modelos."},
+                    {"size_mb", qMax<qint64>(1, info.size() / (1024 * 1024))},
+                    {"path", info.absoluteFilePath()},
+                    {"local", true},
+                });
+                known.insert(canonical);
+            }
             for (const auto &value : models_) {
                 const auto model = value.toObject();
                 modelsBox_->addItem(model.value("name").toString(), model.value("id").toString());
@@ -226,8 +276,8 @@ void ModelDialog::finished(int exitCode, QProcess::ExitStatus exitStatus) {
             }
             if (selected >= 0) modelsBox_->setCurrentIndex(selected);
             status_->setText(current.isEmpty()
-                ? "Selecciona un modelo. Las descargas se verifican antes de guardarse."
-                : "Elige un modelo y pulsa «Verificar y usar» para activarlo.");
+                ? "Selecciona un modelo y pulsa «Confirmar modelo» o descárgalo primero."
+                : "Elige un modelo instalado y pulsa «Confirmar modelo» para activarlo; «Verificar y usar» comprueba además el SHA-256.");
         }
     } else if (mode == "download") {
         progress_->setValue(100);
@@ -264,6 +314,8 @@ void ModelDialog::updateUi() {
     download_->setEnabled(!running && selected && !exists);
     activate_->setEnabled(!running && selected && exists && canActivate_);
     activate_->setToolTip(canActivate_ ? "Comprobar el archivo y reiniciar el motor C++." : "Disponible cuando termine la tarea del motor.");
+    confirm_->setEnabled(!running && selected && exists && canActivate_);
+    confirm_->setToolTip(canActivate_ ? "Activa el modelo seleccionado y guarda la elección." : "Disponible cuando termine la tarea del motor.");
     cancel_->setToolTip(running ? "Interrumpe la operación en curso." : "Vuelve a la conversación.");
     cancel_->setText(running ? "Cancelar" : "Cerrar");
 }

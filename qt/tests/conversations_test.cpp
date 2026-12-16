@@ -19,6 +19,7 @@ private slots:
     void importsMvpIdempotently();
     void persistsMemoryAndForgets();
     void fusesMemoryAcrossConversations();
+    void clearsMessagesKeepingMemory();
     void reopensMv2AfterRestart();
 };
 
@@ -224,6 +225,26 @@ void ConversationsTest::fusesMemoryAcrossConversations() {
     QCOMPARE(fused.value("name").toObject().value("value").toString(), QString("Ana"));
     QCOMPARE(fused.value("dog").toObject().value("value").toString(), QString("Rex"));
     QVERIFY(!fused.value("cat").toObject().value("updated").toString().isEmpty());
+}
+
+void ConversationsTest::clearsMessagesKeepingMemory() {
+    QTemporaryDir directory;
+    Conversations store(directory.filePath("conversations"));
+    QVERIFY(store.load());
+    QVERIFY(store.create("Limpiar"));
+    const auto id = store.active().value("id").toString();
+    QVERIFY(store.append("user", "hola"));
+    QVERIFY(store.append("assistant", "respuesta"));
+    QVERIFY(store.setMemory({{"cat", QJsonObject{{"value", "Luna"}, {"updated", "2026-12-12T10:00:00Z"}}}}));
+    QString error;
+    QVERIFY2(store.clearActive(&error), qPrintable(error));
+    QVERIFY(store.active().value("messages").toArray().isEmpty());
+    QCOMPARE(store.memory().value("cat").toObject().value("value").toString(), QString("Luna"));
+    Conversations restored(directory.filePath("conversations"));
+    QVERIFY2(restored.load(&error), qPrintable(error));
+    QVERIFY(restored.select(id));
+    QVERIFY(restored.active().value("messages").toArray().isEmpty());
+    QCOMPARE(restored.memory().value("cat").toObject().value("value").toString(), QString("Luna"));
 }
 
 void ConversationsTest::reopensMv2AfterRestart() {

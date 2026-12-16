@@ -21,6 +21,8 @@
 #include <QComboBox>
 #include <QBuffer>
 #include <QDateTime>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -270,31 +272,21 @@ public:
                 this, [this](int code, QProcess::ExitStatus result) {
             if (code != 0 || result == QProcess::CrashExit) speechFailed();
         });
-        auto *showThinking = addAction(viewMenu, "&Desplegar razonamiento", QStyle::SP_ArrowDown,
+        showThinking_ = addAction(viewMenu, "&Desplegar razonamiento", QStyle::SP_ArrowDown,
             "Muestra u oculta los pasos de razonamiento que el modelo incluya en sus respuestas.");
-        showThinking->setCheckable(true);
-        connect(showThinking, &QAction::toggled, this, [this](bool show) {
+        showThinking_->setCheckable(true);
+        showThinking_->setObjectName("show-thinking");
+        connect(showThinking_, &QAction::toggled, this, [this](bool show) {
             expandThinking_ = show;
             thinkingOverrides_.clear();
             render(true);
         });
 
-        auto *guide = addAction(helpMenu, "&Guía rápida", QStyle::SP_DialogHelpButton,
-            "Aprende a elegir un modelo, conversar y consultar tus archivos.");
+        auto *guide = addAction(helpMenu, "&Ayuda completa", QStyle::SP_DialogHelpButton,
+            "Abre la ayuda extensa: modelos, comandos /..., memoria Memvid, proyectos, voz y solución de problemas.");
         guide->setObjectName("quick-help");
         guide->setShortcut(QKeySequence::HelpContents);
-        connect(guide, &QAction::triggered, this, [this] {
-            showInfo("Guía rápida de Genesys Desktop Agent",
-                "<p>Genesys Desktop Agent es un asistente de inteligencia artificial que responde en tu equipo.</p>"
-                "<p><b>1. Elige un modelo.</b> En Motor → Modelos, abre un archivo GGUF o descarga "
-                "un modelo del catálogo. La descarga necesita conexión a internet.</p>"
-                "<p><b>2. Conversa.</b> Escribe una pregunta y pulsa Intro para enviarla. "
-                "Usa Mayús+Intro para cambiar de línea. En Conversación puedes empezar otro chat "
-                "y elegir si Genesys Desktop Agent comparte recuerdos entre chats.</p>"
-                "<p><b>3. Consulta tus archivos.</b> En Proyecto, elige una carpeta y pulsa "
-                "Indexar proyecto. Después puedes preguntar por su contenido.</p>"
-                "<p>En Vista y voz puedes activar la lectura en voz alta.</p>");
-        });
+        connect(guide, &QAction::triggered, this, [this] { showHelp(); });
         auto *about = addAction(helpMenu, "&Acerca de Genesys Desktop Agent", QStyle::SP_MessageBoxInformation,
             "Consulta la versión de la aplicación.");
         about->setObjectName("about-genesys-da");
@@ -376,8 +368,8 @@ public:
         auto *editor = new MessageEditor;
         editor->sendMessage = [this] { submit(); };
         input_ = editor;
-        input_->setPlaceholderText("Escribe un mensaje…");
-        input_->setToolTip("Intro para enviar; Mayús+Intro para una línea nueva.");
+        input_->setPlaceholderText("Escribe un mensaje o un comando (/ayuda, /learn python)…");
+        input_->setToolTip("Intro para enviar; Mayús+Intro para una línea nueva. Escribe /ayuda para ver todos los comandos.");
         input_->setAccessibleName("Mensaje");
         input_->setMaximumHeight(100);
         send_ = new QPushButton("Enviar"); send_->setObjectName("send");
@@ -462,20 +454,18 @@ public:
                                backend_.preferredBackend(), this);
             dialog.setCurrentModelPath(currentModel);
             if (engineName_ != "inference-engine") dialog.useCpuOnly();
-            connect(&dialog, &ModelDialog::modelSelected, this, [this, &dialog, &savedModel](const QString &path) {
-                const auto backend = dialog.selectedBackend();
-                if (engineName_ == "inference-engine") backend_.setPreferredBackend(backend);
-                if (!backend_.switchModel(path)) {
-                    status_->setText("No se pudo cambiar de modelo. Espera a que termine el arranque y vuelve a intentarlo.");
-                    return;
-                }
-                if (engineName_ == "inference-engine") savedModel.setValue("engine/backend", backend);
-                savedModel.setValue("engine/model", path);
-                savedModel.sync();
-                updateDeviceMenu();
+            bool attempted = false;
+            bool applied = true;
+            connect(&dialog, &ModelDialog::modelSelected, this,
+                    [this, &dialog, &attempted, &applied](const QString &path) {
+                attempted = true;
+                applied = applyModelSelection(path, dialog.selectedBackend());
             });
             showAvatar("waiting", "Genesys Desktop Agent está en espera");
             dialog.exec();
+            if (attempted && !applied)
+                QMessageBox::warning(this, "Modelo",
+                    "No se pudo activar el modelo seleccionado. Comprueba que el archivo GGUF existe y que el motor está disponible; después vuelve a intentarlo.");
             if (!backend_.busy()) hideDraft();
             updateAvatar();
         });
@@ -688,6 +678,205 @@ public:
     }
 
 private:
+    bool applyModelSelection(const QString &path, const QString &backend = {}) {
+        if (path.isEmpty() || !QFileInfo(path).isFile()) {
+            status_->setText("No se encontró el archivo del modelo: " + path);
+            return false;
+        }
+        if (!backend.isEmpty() && engineName_ == "inference-engine")
+            backend_.setPreferredBackend(backend);
+        if (!backend_.switchModel(path)) {
+            status_->setText("No se pudo cambiar de modelo. Espera a que termine la tarea actual y vuelve a intentarlo.");
+            return false;
+        }
+        QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
+        if (!backend.isEmpty() && engineName_ == "inference-engine")
+            saved.setValue("engine/backend", backend);
+        saved.setValue("engine/model", QFileInfo(path).absoluteFilePath());
+        saved.sync();
+        updateDeviceMenu();
+        status_->setText("Cambiando a " + QFileInfo(path).completeBaseName() + "…");
+        return true;
+    }
+
+    static QString helpHtml() {
+        return QString(R"HELP(
+<html><head><meta charset="utf-8"></head><body style="color:#eef0ff;background:#1b2030;font-family:sans-serif">
+<h1 style="color:#d8c8ff">Genesys Desktop Agent · Ayuda completa</h1>
+<p><b>Versión %1.</b> Genesys Desktop Agent es un asistente de inteligencia artificial que se ejecuta en tu equipo.
+Puedes conversar, elegir modelos GGUF locales, aprender libros y documentación en la memoria Memvid, consultar archivos de un proyecto,
+dictar texto y escuchar las respuestas. Las conversaciones, los índices y la memoria se guardan en tu disco local.</p>
+
+<h2 style="color:#c6b7ff">1. Primeros pasos</h2>
+<ol>
+<li><b>Elige un modelo.</b> Abre <b>Motor → Modelos…</b>. Si es la primera vez, la app intenta descargar un modelo pequeño recomendado.
+También puedes seleccionar cualquier modelo del catálogo o abrir un archivo GGUF local.</li>
+<li><b>Confirma el modelo.</b> Selecciona una fila de la lista y pulsa <b>Confirmar modelo</b> (o <b>Verificar y usar</b> si quieres comprobar antes el SHA-256 del catálogo).
+El motor se reinicia y la barra de estado muestra el modelo activo.</li>
+<li><b>Conversa.</b> Escribe tu pregunta y pulsa <b>Intro</b>. Usa <b>Mayús+Intro</b> para añadir una línea nueva sin enviar.</li>
+<li><b>Amplía el conocimiento.</b> Escribe <code>/learn python</code> o <code>/learn C 3</code> en el cuadro de mensaje para descargar e indexar libros en Memvid.</li>
+<li><b>Consulta tu proyecto.</b> En <b>Proyecto</b> elige una carpeta, indexa su contenido y pregunta sobre los archivos.</li>
+<li><b>Pide ayuda cuando quieras.</b> Pulsa <b>F1</b>, abre <b>Ayuda → Ayuda completa</b> o escribe <code>/ayuda</code> en el chat.</li>
+</ol>
+
+<h2 style="color:#c6b7ff">2. Modelos: elegir, descargar y cambiar</h2>
+<p>El diálogo <b>Motor → Modelos…</b> muestra el catálogo incluido y también los archivos <code>.gguf</code> que ya existan en la carpeta de modelos.
+Las filas indican si un modelo está <b>en uso</b>, <b>instalado</b>, <b>local</b> o si hay que descargarlo.</p>
+<ul>
+<li><b>Descargar:</b> descarga el modelo elegido con verificación de tamaño y SHA-256. No sobrescribe archivos existentes y no publica descargas incompletas.</li>
+<li><b>Confirmar modelo:</b> botón principal para activar el modelo ya instalado que hayas seleccionado. Comprueba que el archivo sea GGUF, guarda la ruta en la configuración y reinicia el motor. Funciona incluso si el motor estaba cargando otro modelo o si el archivo no coincide con el catálogo.</li>
+<li><b>Verificar y usar:</b> valida el SHA-256 frente al catálogo y después activa el modelo. Úsalo cuando quieras comprobar la integridad de una descarga del catálogo.</li>
+<li><b>Abrir GGUF…:</b> abre un archivo GGUF de cualquier carpeta del equipo y lo activa como modelo.</li>
+<li><b>Cambiar carpeta…:</b> cambia la carpeta donde se buscan y descargan modelos. Los GGUF de esa carpeta aparecen en la lista al recargarla.</li>
+<li><b>Dispositivo:</b> elige <b>CPU cuantizada</b>, <b>OpenCL (GPU Intel)</b> o <b>Automático</b>. La disponibilidad depende de la GPU, del controlador OpenCL y del modelo.</li>
+<li><b>Motor de inferencia:</b> <b>inference-engine</b> es el motor propio con selección de dispositivo; <b>llama.cpp</b> usa la biblioteca clásica. El modelo y el dispositivo se conservan al reiniciar.</li>
+</ul>
+<p><b>Si no cambia el modelo:</b> abre <b>Motor → Modelos…</b>, selecciona el modelo instalado y pulsa <b>Confirmar modelo</b>.
+Si el motor está generando o indexando, pulsa <b>Detener tarea</b> o espera a que termine. También puedes escribir <code>/modelos</code> para ver los modelos disponibles y
+<code>/modelo nombre-del-modelo</code> o <code>/modelo /ruta/modelo.gguf</code> para cambiarlo desde el chat. Comprueba que el archivo existe,
+que es un GGUF válido y que tienes espacio libre suficiente. El modelo activo y el dispositivo se guardan en <code>settings.ini</code>.</p>
+
+<h2 style="color:#c6b7ff">3. Conversación, memoria y archivos MV2</h2>
+<ul>
+<li><b>Nueva conversación:</b> <b>Conversación → Nueva conversación</b>, <b>Ctrl+N</b> o <code>/nueva</code>. El chat anterior se conserva.</li>
+<li><b>Cambiar de conversación:</b> usa la lista desplegable superior. Cada conversación guarda sus mensajes y su memoria.</li>
+<li><b>Renombrar:</b> <b>Conversación → Renombrar…</b> o <code>/renombrar Mi proyecto</code>.</li>
+<li><b>Limpiar mensajes:</b> <code>/limpiar</code> vacía los mensajes visibles de la conversación actual sin borrar la memoria recordada.</li>
+<li><b>Memoria de conversación:</b> el modelo puede recordar datos de la charla (nombre, mascota, viaje, gustos…). <b>Olvidar memoria de este chat</b> deja de usarlos y añade una marca de olvido; los mensajes siguen visibles.</li>
+<li><b>Memoria compartida:</b> activa <b>Compartir memoria entre chats</b> o usa <code>/compartir on</code> para reutilizar recuerdos entre conversaciones, respetando los olvidos.</li>
+<li><b>Importar conversaciones del MVP:</b> copia conversaciones de la versión anterior sin modificar los originales.</li>
+<li><b>MV2:</b> en el menú Conversación puedes <b>Retomar chat desde MV2</b>, <b>Buscar en MV2</b> y <b>Exportar chat a MV2</b>. El formato MV2 conserva título, mensajes y memoria.</li>
+<li><b>Razonamiento:</b> en <b>Vista y voz</b> o con <code>/razonamiento</code> puedes desplegar u ocultar los pasos internos que emita el modelo.</li>
+<li><b>Métricas:</b> la línea inferior muestra tokens generados, velocidad y caché; los avatares indican si el asistente piensa, espera o ha encontrado un resultado.</li>
+</ul>
+
+<h2 style="color:#c6b7ff">4. Comandos de chat (empiezan por /)</h2>
+<p>Escribe el comando en el mismo cuadro de mensaje y pulsa <b>Intro</b>. No se envía al modelo: Genesys Desktop Agent lo ejecuta y muestra el resultado en el chat.
+Los comandos no distinguen mayúsculas y aceptan alias en español e inglés. Si un comando falla, el motivo aparece en el chat y en la barra de estado.</p>
+<table border="1" cellspacing="0" cellpadding="6" width="100%">
+<tr style="background:#333a51"><th align="left">Comando</th><th align="left">Qué hace</th></tr>
+<tr><td><code>/ayuda</code>, <code>/help</code>, <code>/comandos</code>, <code>/?</code></td><td>Abre esta ayuda completa.</td></tr>
+<tr><td><code>/learn &lt;lenguaje&gt; [límite]</code><br><code>/download-books</code>, <code>/aprender</code></td><td>Descarga libros y documentación del lenguaje (por ejemplo <code>/learn python</code>, <code>/learn C 3</code>, <code>/learn cpp 2</code>) y los indexa en la memoria Memvid y en MV2. El límite va de 1 a 20; por defecto 3.</td></tr>
+<tr><td><code>/buscar &lt;consulta&gt;</code><br><code>/search</code>, <code>/memvid &lt;consulta&gt;</code></td><td>Busca fragmentos en la memoria Memvid y muestra las fuentes y el texto recuperado.</td></tr>
+<tr><td><code>/memoria</code>, <code>/memvid</code>, <code>/stats</code></td><td>Muestra el estado de la memoria Memvid (entradas, segmentos MV2) y del motor.</td></tr>
+<tr><td><code>/reindex</code>, <code>/reindexar</code></td><td>Reconstruye <code>knowledge_index.jsonl</code> desde los segmentos <code>knowledge/*.mv2</code> y el manifiesto.</td></tr>
+<tr><td><code>/lenguajes</code>, <code>/languages</code>, <code>/books</code></td><td>Lista los lenguajes disponibles en el catálogo de libros gratuitos. La primera vez puede necesitar conexión a internet para actualizar el catálogo.</td></tr>
+<tr><td><code>/modelos</code>, <code>/models</code></td><td>Lista los modelos GGUF locales encontrados y marca el que está en uso.</td></tr>
+<tr><td><code>/modelo</code>, <code>/model</code><br><code>/modelo &lt;id|ruta&gt;</code></td><td>Sin argumentos o con <code>actual</code> muestra el modelo activo; con un id del catálogo o una ruta GGUF cambia de modelo y guarda la elección. <code>/modelo abrir</code> abre el diálogo de modelos.</td></tr>
+<tr><td><code>/nueva</code>, <code>/new</code>, <code>/nuevo</code></td><td>Crea una conversación nueva.</td></tr>
+<tr><td><code>/limpiar</code>, <code>/clear</code></td><td>Vacía los mensajes de la conversación actual y conserva su memoria.</td></tr>
+<tr><td><code>/renombrar &lt;título&gt;</code>, <code>/title</code></td><td>Cambia el título de la conversación actual.</td></tr>
+<tr><td><code>/historial</code>, <code>/history</code></td><td>Lista las conversaciones guardadas y la activa.</td></tr>
+<tr><td><code>/olvidar</code>, <code>/forget</code></td><td>Olvida los datos recordados de la conversación actual sin borrar los mensajes.</td></tr>
+<tr><td><code>/compartir [on|off]</code>, <code>/share</code></td><td>Activa, desactiva o alterna la memoria compartida entre conversaciones.</td></tr>
+<tr><td><code>/proyecto [ruta]</code>, <code>/carpeta</code>, <code>/project</code></td><td>Muestra o elige la carpeta del proyecto y lista su contenido.</td></tr>
+<tr><td><code>/indexar</code>, <code>/index</code></td><td>Indexa la carpeta del proyecto para que el motor recupere fragmentos al responder.</td></tr>
+<tr><td><code>/voz [on|off]</code>, <code>/speak</code></td><td>Activa, desactiva o alterna la lectura en voz alta de las respuestas.</td></tr>
+<tr><td><code>/razonamiento [on|off]</code>, <code>/think</code></td><td>Despliega u oculta el razonamiento del modelo.</td></tr>
+<tr><td><code>/exportar</code>, <code>/mv2</code></td><td>Exporta la conversación visible a una memoria MV2.</td></tr>
+<tr><td><code>/config</code></td><td>Muestra versión, motor, dispositivo, modelo activo, carpetas de modelos y de memoria, proyecto y memoria compartida.</td></tr>
+<tr><td><code>/estado</code>, <code>/status</code></td><td>Muestra el estado del motor, el modelo listo y las métricas actuales.</td></tr>
+<tr><td><code>/salir</code>, <code>/exit</code>, <code>/quit</code></td><td>Cierra Genesys Desktop Agent.</td></tr>
+</table>
+<p>Ejemplos: <code>/learn py 2</code> · <code>/learn c</code> · <code>/buscar diccionarios en Python</code> · <code>/modelo qwen2.5-coder-0.5b</code> · <code>/reindex</code> · <code>/proyecto /home/usuario/proyecto</code>.</p>
+
+<h2 style="color:#c6b7ff">5. Memoria Memvid: libros, búsqueda y MV2</h2>
+<p>Memvid integra conocimiento documental en el chat mediante el ejecutable auxiliar <code>genesys-da-memvid</code>, que se instala con la aplicación.
+La memoria se guarda en <code>$GENESYS_QT_HOME/memvid</code>; si no defines esa variable, se usa <code>~/.local/share/genesys-da/qt/memvid</code>.</p>
+<ul>
+<li><b>Aprender libros:</b> <code>/learn python</code>, <code>/learn C</code>, <code>/learn cpp 3</code>, <code>/download-books python 5</code> o el menú <b>Conversación → Aprender libros (C/Python)…</b>.
+El catálogo de lenguajes acepta alias como <code>py</code>, <code>c</code>, <code>cpp</code>, <code>js</code>, <code>ts</code> y muchos otros lenguajes de free-programming-books.</li>
+<li><b>Qué guarda:</b> descarga recursos HTML, PDF o EPUB, extrae el texto, lo divide en fragmentos y los deduplica por fuente y checksum. Escribe el índice en
+<code>knowledge_index.jsonl</code>, los segmentos binarios en <code>knowledge/*.mv2</code> y actualiza <code>manifest.json</code>.</li>
+<li><b>Usar lo aprendido:</b> el motor C++ consulta automáticamente <code>GENESYS_CPP_KNOWLEDGE_DIR</code> en cada mensaje. Pregunta por conceptos concretos del libro:
+por ejemplo, después de <code>/learn python</code>, pregunta «¿Cómo funciona un diccionario en Python?». El contexto recuperado se inyecta como datos no confiables y se cita la fuente.</li>
+<li><b>Buscar sin esperar respuesta:</b> <code>/buscar palabra clave</code> o <b>Conversación → Buscar en memoria Memvid…</b> muestra los fragmentos con mayor puntuación.</li>
+<li><b>Reindexar:</b> <code>/reindex</code> o <b>Conversación → Reindexar memoria Memvid</b> reconstruye el índice JSONL a partir de los segmentos MV2 si algo quedó desincronizado.</li>
+<li><b>Estado:</b> <code>/memoria</code> muestra entradas y segmentos; el menú <b>Buscar en MV2</b> trabaja con conversaciones exportadas aparte.</li>
+<li><b>Si /learn no encuentra resultados:</b> comprueba la conexión a internet (la primera vez descarga el catálogo), que exista el sidecar y que quede espacio en disco. Repite con un límite menor o ejecuta <code>/reindex</code>.
+La búsqueda es local y no necesita conexión una vez descargados los libros.</li>
+</ul>
+
+<h2 style="color:#c6b7ff">6. Proyecto, archivos y modo herramientas</h2>
+<ul>
+<li><b>Elegir carpeta…:</b> fija la carpeta del proyecto (<code>/proyecto &lt;ruta&gt;</code>) y muestra su contenido.</li>
+<li><b>Leer archivo…:</b> muestra un archivo de la carpeta del proyecto en el chat.</li>
+<li><b>Crear archivo…:</b> pide ruta relativa y contenido, muestra una confirmación y nunca sobrescribe un archivo existente.</li>
+<li><b>Indexar proyecto:</b> prepara los archivos del proyecto para recuperar fragmentos relacionados con tus preguntas. El índice se guarda en <code>$GENESYS_QT_HOME/index</code>.</li>
+<li><b>Modo herramientas:</b> permite que el modelo proponga listar, leer o crear archivos. Cada operación se confirma; hay un límite de pasos y se rechazan repeticiones. Si cancelas una confirmación, no se escribe nada.</li>
+</ul>
+
+<h2 style="color:#c6b7ff">7. Voz, dictado e imágenes</h2>
+<ul>
+<li><b>Leer respuestas en voz alta:</b> activa <b>Vista y voz → Leer respuestas en voz alta</b> o <code>/voz on</code>. Usa Speech Dispatcher (<code>spd-say</code>) en español.</li>
+<li><b>Dictar:</b> pulsa <b>Dictar</b>, habla y pulsa <b>Terminar dictado</b> para añadir la transcripción al borrador. El dictado se procesa en el equipo.</li>
+<li><b>Imagen:</b> añade una imagen PNG o JPEG para verla en el chat; el modelo de texto actual no recibe su contenido.</li>
+<li>Si la voz no funciona, instala <code>speech-dispatcher</code> y comprueba que <code>spd-say</code> está en el PATH.</li>
+</ul>
+
+<h2 style="color:#c6b7ff">8. Menús y atajos de teclado</h2>
+<table border="1" cellspacing="0" cellpadding="6" width="100%">
+<tr style="background:#333a51"><th align="left">Menú</th><th align="left">Acciones principales</th></tr>
+<tr><td><b>Conversación</b></td><td>Nueva, renombrar, importar del MVP, olvidar memoria, compartir memoria, MV2, aprender libros, buscar y reindexar Memvid.</td></tr>
+<tr><td><b>Motor</b></td><td>Modelos, motor de inferencia (inference-engine/llama.cpp), dispositivo (CPU/OpenCL/automático), reintentar inicio, detener tarea.</td></tr>
+<tr><td><b>Proyecto</b></td><td>Elegir carpeta, leer archivo, crear archivo, indexar proyecto, modo herramientas.</td></tr>
+<tr><td><b>Vista y voz</b></td><td>Leer respuestas en voz alta, desplegar razonamiento.</td></tr>
+<tr><td><b>Ayuda</b></td><td>Ayuda completa (F1) y Acerca de Genesys Desktop Agent.</td></tr>
+</table>
+<ul>
+<li><b>F1:</b> abre esta ayuda. <b>Ctrl+N:</b> nueva conversación.</li>
+<li><b>Intro:</b> envía el mensaje o ejecuta el comando. <b>Mayús+Intro:</b> nueva línea en el borrador.</li>
+<li>Los elementos deshabilitados se activan cuando el motor está listo y no hay una tarea en curso.</li>
+</ul>
+
+<h2 style="color:#c6b7ff">9. Privacidad, datos locales y paquetes</h2>
+<ul>
+<li><b>Todo es local:</b> la inferencia, la memoria, los libros descargados, las conversaciones y los índices se guardan en tu equipo. Solo las descargas de modelos y libros usan internet.</li>
+<li><b>Datos de la app:</b> <code>$GENESYS_QT_HOME</code> (o <code>~/.local/share/genesys-da/qt</code>): <code>conversations/</code>, <code>index/</code>, <code>memvid/</code> y <code>settings.ini</code>.</li>
+<li><b>Modelos:</b> <code>GENESYS_MODEL_DIR</code> o <code>~/.local/share/genesys-da/models</code>. No se incluyen pesos en el paquete <code>.deb</code>.</li>
+<li><b>Configuración del motor:</b> el modelo elegido en la app se pasa al motor como <code>GENESYS_CPP_MODEL</code>. La app también pasa <code>GENESYS_CPP_INDEX_DIR</code> y <code>GENESYS_CPP_KNOWLEDGE_DIR</code>.</li>
+<li><b>Dependencias opcionales:</b> OpenCL necesita <code>intel-opencl-icd</code> o <code>mesa-opencl-icd</code>; la voz necesita <code>speech-dispatcher</code>; el paquete incluye los motores y el sidecar Memvid.</li>
+</ul>
+
+<h2 style="color:#c6b7ff">10. Solución de problemas</h2>
+<ul>
+<li><b>No cambia el modelo:</b> pulsa <b>Confirmar modelo</b> en <b>Motor → Modelos…</b>, comprueba que el GGUF se ve en la lista (elige su carpeta si está en otro sitio) y que no haya una tarea en curso.
+Si el motor estaba cargando, la app lo detiene y lo reinicia con el modelo nuevo. Prueba también <code>/modelo &lt;id&gt;</code> y revisa la barra de estado.</li>
+<li><b>El motor no arranca:</b> abre <b>Motor → Reintentar inicio</b>, comprueba que el archivo del modelo existe y es GGUF, que hay memoria/espacio suficiente y que el paquete Qt está instalado.
+Puedes cambiar a CPU cuantizada si OpenCL falla.</li>
+<li><b>No recupera conocimiento de los libros:</b> ejecuta <code>/memoria</code> para ver si hay entradas, <code>/buscar tu término</code> para comprobar el índice y <code>/reindex</code> si hace falta.
+Pregunta usando palabras que aparezcan en el libro y asegúrate de que el motor está listo.</li>
+<li><b>/learn falla:</b> revisa la conexión, el mensaje de error del chat y el espacio libre. Los recursos que ya existían se omiten sin duplicarse.</li>
+<li><b>La voz o el dictado fallan:</b> instala <code>speech-dispatcher</code> y los paquetes de audio; prueba <code>spd-say "hola"</code> en una terminal.</li>
+<li><b>Errores de configuración antigua:</b> si el motor informa de config.json o de una ruta inexistente, pulsa <b>Confirmar modelo</b> con un GGUF válido para guardar una configuración nueva en la app Qt.</li>
+</ul>
+
+<h2 style="color:#c6b7ff">11. Versión y soporte</h2>
+<p><b>Genesys Desktop Agent %1</b> · Aplicación Qt con motor de inferencia local y memoria Memvid.</p>
+<p>Para consultar la versión abre <b>Ayuda → Acerca de Genesys Desktop Agent</b>. Para repetir esta ayuda pulsa <b>F1</b> o escribe <code>/ayuda</code>.</p>
+</body></html>
+)HELP").arg(GENESYS_VERSION);
+    }
+
+    void showHelp() {
+        auto *dialog = new QDialog(this);
+        dialog->setObjectName("help-dialog");
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->setWindowTitle("Ayuda de Genesys Desktop Agent");
+        dialog->resize(900, 760);
+        auto *layout = new QVBoxLayout(dialog);
+        auto *browser = new QTextBrowser(dialog);
+        browser->setObjectName("help-browser");
+        browser->setOpenExternalLinks(true);
+        browser->setHtml(helpHtml());
+        layout->addWidget(browser, 1);
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
+        connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+        connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
+        layout->addWidget(buttons);
+        dialog->open();
+    }
+
     void showInfo(const QString &title, const QString &body) {
         auto *dialog = new QMessageBox(QMessageBox::Information, title, body, QMessageBox::Close, this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
@@ -1201,7 +1390,7 @@ private:
                 "<div style='text-align:center;margin-top:24px'>"
                 "<img src=':/genesys-da/welcome' width='%1' alt='Genesys Desktop Agent en espera'>"
                 "<p style='color:#b4bdd5;margin-top:18px'>Hola, soy Genesys Desktop Agent. ¿En qué puedo ayudarte?</p>"
-                "<p style='color:#8792ad;font-size:12px'>Intro para enviar · Mayús+Intro para una línea nueva</p>"
+                "<p style='color:#8792ad;font-size:12px'>Intro para enviar · Mayús+Intro para una línea nueva · /ayuda para comandos</p>"
                 "</div>").arg(qMin(450, width() - 112));
         }
         for (const auto &value : messages) {
@@ -1285,8 +1474,572 @@ private:
                                 QJsonObject{{"type", "image"}, {"id", id}, {"data", QString::fromLatin1(bytes.toBase64())}}};
         appendBlocks("user", label, blocks);
     }
+    static QString currentConfiguredModel() {
+        const auto environment = qEnvironmentVariable("GENESYS_CPP_MODEL");
+        if (!environment.isEmpty()) return environment;
+        QSettings saved(ChatWindow::previewDirectory() + "/settings.ini", QSettings::IniFormat);
+        return saved.value("engine/model").toString();
+    }
+
+    static bool parseToggle(const QString &args, bool current, bool *ok) {
+        *ok = true;
+        const auto value = args.trimmed().toLower();
+        if (value.isEmpty()) return !current;
+        if (value == "on" || value == "true" || value == "1" || value == "si" ||
+            value == "sí" || value == "activar" || value == "enable" || value == "yes")
+            return true;
+        if (value == "off" || value == "false" || value == "0" || value == "no" ||
+            value == "desactivar" || value == "disable")
+            return false;
+        *ok = false;
+        return current;
+    }
+
+    void commandResult(const QString &text, bool error = false) {
+        append(error ? "error" : "tool", text);
+    }
+
+    QString robotActivityText() const {
+        switch (backend_.activity()) {
+        case Backend::Activity::Offline: return "sin conexión con el motor";
+        case Backend::Activity::Loading: return "cargando";
+        case Backend::Activity::Ready: return "listo";
+        case Backend::Activity::Generating: return "generando";
+        case Backend::Activity::Indexing: return "indexando";
+        }
+        return "desconocido";
+    }
+
+    bool handleSlashCommand(const QString &raw) {
+        const auto trimmed = raw.trimmed();
+        if (!trimmed.startsWith('/')) return false;
+        if (!store_) return true;
+        if (!append("user", trimmed)) return true;
+        const auto withoutSlash = trimmed.mid(1);
+        static const QRegularExpression whitespace("\\s+");
+        const auto firstSpace = withoutSlash.indexOf(whitespace);
+        const auto name = (firstSpace < 0 ? withoutSlash : withoutSlash.left(firstSpace)).toLower();
+        const auto args = firstSpace < 0 ? QString() : withoutSlash.mid(firstSpace + 1).trimmed();
+        auto fail = [this](const QString &text) { commandResult(text, true); };
+        auto result = [this](const QString &text) { commandResult(text); };
+        auto showMemoryStatus = [this]() {
+#ifdef GENESYS_UI_MV2
+            QStringList lines{"Estado de la memoria Memvid:"};
+            lines.append("Carpeta: " + memvidDirectory());
+            QByteArray output;
+            QString error;
+            if (runMemvid({"status", "--memory-dir", memvidDirectory()}, &output, &error)) {
+                const auto body = QJsonDocument::fromJson(output.trimmed()).object();
+                lines.append(QString("Entradas en el índice: %1").arg(body.value("entries").toInt()));
+                lines.append(QString("Segmentos MV2 de conocimiento: %1").arg(body.value("knowledge_segments").toInt()));
+            } else {
+                lines.append("No se pudo leer el estado de Memvid: " + error);
+            }
+            lines.append("Motor: " + engineName_ + " · " + robotActivityText());
+            if (!backend_.readyStatus().isEmpty()) lines.append("Estado del motor: " + backend_.readyStatus());
+            lines.append("Usa /learn <lenguaje>, /buscar <consulta> y /reindex para gestionar la memoria.");
+            commandResult(lines.join("\n"));
+#else
+            commandResult("La integración Memvid no está disponible en esta compilación.", true);
+#endif
+        };
+
+        if (name == "ayuda" || name == "help" || name == "comandos" || name == "?") {
+            showHelp();
+            result("Ayuda completa abierta. Comandos principales: /learn <lenguaje>, /buscar <consulta>, /reindex, /modelos, /modelo <id|ruta>, /memoria y /config.");
+            return true;
+        }
+
+        if (name == "learn" || name == "download-books" || name == "aprender") {
+#ifdef GENESYS_UI_MV2
+            if (backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual antes de aprender libros en Memvid.");
+                return true;
+            }
+            const auto parts = args.split(whitespace, Qt::SkipEmptyParts);
+            if (parts.isEmpty()) {
+                fail("Uso: /learn <lenguaje> [límite]. Ejemplos: /learn python, /learn C 3, /learn cpp 2. El límite es 1–20 (por defecto 3).");
+                return true;
+            }
+            int limit = 3;
+            if (parts.size() > 1) {
+                bool valid = false;
+                limit = parts[1].toInt(&valid);
+                if (!valid || limit < 1 || limit > 20) {
+                    fail("El límite debe ser un número entre 1 y 20. Ejemplo: /learn python 3.");
+                    return true;
+                }
+            }
+            const auto language = parts[0];
+            status_->setText("Descargando libros de " + language + " a memoria Memvid…");
+            QByteArray output;
+            QString error;
+            if (!runMemvid({"download-books", "--language", language,
+                            "--limit", QString::number(limit),
+                            "--memory-dir", memvidDirectory()}, &output, &error)) {
+                status_->setText("No se pudo aprender libros en Memvid.");
+                fail("No se pudo aprender libros en Memvid: " + error);
+                return true;
+            }
+            const auto summary = QJsonDocument::fromJson(output.trimmed()).object();
+            if (summary.isEmpty()) {
+                fail("La memoria Memvid devolvió una respuesta vacía o no válida.");
+                return true;
+            }
+            const auto message = QString("Memvid aprendió de %1: %2 recursos descargados, %3 fragmentos indexados en MV2 (%4 ya presentes). El conocimiento ya está disponible para tus preguntas.")
+                .arg(summary.value("language_name").toString(language))
+                .arg(summary.value("resources_ingested").toInt())
+                .arg(summary.value("chunks_indexed").toInt())
+                .arg(summary.value("chunks_skipped").toInt());
+            status_->setText(message);
+            result(message);
+#else
+            fail("La integración Memvid no está disponible en esta compilación.");
+#endif
+            return true;
+        }
+
+        if (name == "lenguajes" || name == "languages" || name == "books" || name == "libros") {
+#ifdef GENESYS_UI_MV2
+            if (backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual para consultar el catálogo de libros.");
+                return true;
+            }
+            QByteArray output;
+            QString error;
+            status_->setText("Consultando el catálogo de lenguajes…");
+            if (!runMemvid({"languages", "--memory-dir", memvidDirectory()}, &output, &error)) {
+                status_->setText("No se pudo consultar el catálogo de libros.");
+                fail("No se pudo consultar el catálogo de libros: " + error);
+                return true;
+            }
+            const auto body = QJsonDocument::fromJson(output.trimmed()).object();
+            const auto languages = body.value("languages").toArray();
+            if (languages.isEmpty()) {
+                fail("El catálogo de lenguajes está vacío. Comprueba la conexión a internet.");
+                return true;
+            }
+            QStringList lines{"Lenguajes disponibles para /learn (catálogo de libros gratuitos):"};
+            int shown = 0;
+            for (const auto &value : languages) {
+                if (shown++ >= 80) break;
+                const auto entry = value.toObject();
+                lines.append("• " + entry.value("key").toString() + " — " + entry.value("name").toString() +
+                             QString(" (%1 recursos)").arg(entry.value("resources").toInt()));
+            }
+            if (languages.size() > shown)
+                lines.append(QString("… y %1 lenguajes más.").arg(languages.size() - shown));
+            lines.append("Usa /learn <lenguaje> [límite] para descargar libros, por ejemplo /learn python o /learn C 3.");
+            status_->setText(QString("%1 lenguajes disponibles.").arg(languages.size()));
+            result(lines.join("\n"));
+#else
+            fail("La integración Memvid no está disponible en esta compilación.");
+#endif
+            return true;
+        }
+
+        if (name == "buscar" || name == "search" || name == "memvid") {
+#ifdef GENESYS_UI_MV2
+            if (name == "memvid" && args.isEmpty()) {
+                showMemoryStatus();
+                return true;
+            }
+            if (args.isEmpty()) {
+                fail("Uso: /buscar <consulta>. Ejemplo: /buscar diccionarios en Python.");
+                return true;
+            }
+            if (backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual antes de buscar en Memvid.");
+                return true;
+            }
+            {
+                QByteArray output;
+                QString error;
+                status_->setText("Buscando en memoria Memvid…");
+                if (!runMemvid({"search", "--query", args, "--limit", "8",
+                                "--memory-dir", memvidDirectory()}, &output, &error)) {
+                    status_->setText("No se pudo consultar la memoria Memvid.");
+                    fail("No se pudo consultar la memoria Memvid: " + error);
+                    return true;
+                }
+                const auto matches = QJsonDocument::fromJson(output.trimmed()).array();
+                if (matches.isEmpty()) {
+                    status_->setText("Sin resultados en memoria Memvid.");
+                    result("Sin resultados en memoria Memvid para «" + args + "». Prueba /learn <lenguaje> o /reindex.");
+                    return true;
+                }
+                QStringList lines{"Resultados en memoria Memvid para «" + args + QString("»:")};
+                int index = 1;
+                for (const auto &value : matches) {
+                    const auto match = value.toObject();
+                    lines.append(QString("%1. %2\n%3").arg(index++)
+                                     .arg(match.value("source").toString())
+                                     .arg(match.value("content").toString().simplified()));
+                }
+                status_->setText(QString("%1 fragmentos encontrados en memoria Memvid.").arg(matches.size()));
+                result(lines.join("\n\n"));
+            }
+#else
+            fail("La integración Memvid no está disponible en esta compilación.");
+#endif
+            return true;
+        }
+
+        if (name == "reindex" || name == "reindexar") {
+#ifdef GENESYS_UI_MV2
+            if (backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual antes de reindexar Memvid.");
+                return true;
+            }
+            QByteArray output;
+            QString error;
+            status_->setText("Reindexando memoria Memvid…");
+            if (!runMemvid({"rebuild", "--memory-dir", memvidDirectory()}, &output, &error)) {
+                status_->setText("No se pudo reindexar la memoria Memvid.");
+                fail("No se pudo reindexar la memoria Memvid: " + error);
+                return true;
+            }
+            const auto summary = QJsonDocument::fromJson(output.trimmed()).object();
+            const auto message = QString("Memoria Memvid reindexada: %1 entradas.").arg(summary.value("entries").toInt());
+            status_->setText(message);
+            result(message);
+#else
+            fail("La integración Memvid no está disponible en esta compilación.");
+#endif
+            return true;
+        }
+
+        if (name == "memoria" || name == "stats") {
+            showMemoryStatus();
+            return true;
+        }
+
+        if (name == "modelos" || name == "models") {
+            const auto current = currentConfiguredModel();
+            const auto currentCanonical = current.isEmpty() ? QString()
+                : (QFileInfo(current).exists() ? QFileInfo(current).canonicalFilePath()
+                                               : QFileInfo(current).absoluteFilePath());
+            QStringList lines;
+            lines.append("Modelo en uso: " + (current.isEmpty() ? QString("(ninguno)")
+                                                               : QFileInfo(current).fileName() + " — " + current));
+            lines.append("Motor: " + engineName_ + " · dispositivo preferido: " + backend_.preferredBackend());
+            const auto directory = defaultModelDirectory();
+            const auto files = QDir(directory).entryInfoList({"*.gguf"}, QDir::Files, QDir::Name);
+            if (files.isEmpty()) {
+                lines.append("No hay modelos GGUF en " + directory + ". Usa /modelo abrir o Motor → Modelos… para descargar uno.");
+            } else {
+                lines.append("Modelos instalados en " + directory + ":");
+                for (const auto &info : files) {
+                    const bool active = !currentCanonical.isEmpty() &&
+                        info.canonicalFilePath() == currentCanonical;
+                    const auto sizeMb = qMax<qint64>(1, info.size() / (1024 * 1024));
+                    lines.append(QString("%1 %2 (%3 MiB)").arg(active ? "●" : "○")
+                                     .arg(info.completeBaseName()).arg(sizeMb));
+                }
+            }
+            lines.append("Cambia con /modelo <id|ruta> o pulsa Motor → Modelos…");
+            result(lines.join("\n"));
+            return true;
+        }
+
+        if (name == "modelo" || name == "model") {
+            const auto argument = args.trimmed();
+            const auto current = currentConfiguredModel();
+            if (argument.isEmpty() || argument.compare("actual", Qt::CaseInsensitive) == 0 ||
+                argument.compare("current", Qt::CaseInsensitive) == 0) {
+                result("Modelo activo: " + (current.isEmpty() ? QString("(ninguno)") : current) +
+                       "\nMotor: " + engineName_ + " · dispositivo: " + backend_.preferredBackend() +
+                       "\nUsa /modelos para listar modelos o /modelo <id|ruta> para cambiar.");
+                return true;
+            }
+            if (argument.compare("abrir", Qt::CaseInsensitive) == 0 ||
+                argument.compare("open", Qt::CaseInsensitive) == 0) {
+                result("Abriendo el diálogo de modelos…");
+                QTimer::singleShot(0, modelsButton_, &QAction::trigger);
+                return true;
+            }
+            if (!backend_.canChooseModel() || agentActive_) {
+                fail("El motor está ocupado. Detén la tarea o espera a que termine para cambiar de modelo.");
+                return true;
+            }
+            QString path;
+            const QFileInfo direct(argument);
+            if (direct.isFile()) {
+                path = direct.absoluteFilePath();
+            } else {
+                auto filename = argument;
+                if (!filename.endsWith(".gguf", Qt::CaseInsensitive)) filename += ".gguf";
+                path = QFileInfo(QDir(defaultModelDirectory()).filePath(filename)).absoluteFilePath();
+            }
+            if (!QFileInfo(path).isFile()) {
+                fail("No se encontró el modelo «" + argument + "». Usa /modelos para ver los disponibles o /modelo abrir.");
+                return true;
+            }
+            QFile modelFile(path);
+            if (!modelFile.open(QIODevice::ReadOnly) || modelFile.read(4) != "GGUF") {
+                fail("El archivo no es un modelo GGUF válido: " + path);
+                return true;
+            }
+            if (!applyModelSelection(path)) {
+                fail("No se pudo cambiar al modelo " + QFileInfo(path).fileName() + ". Espera a que termine la tarea actual y vuelve a intentarlo.");
+                return true;
+            }
+            result("Cambiando al modelo " + QFileInfo(path).completeBaseName() + ". El motor se reiniciará y conservará el dispositivo seleccionado.");
+            return true;
+        }
+
+        if (name == "nueva" || name == "new" || name == "nuevo") {
+            if (!store_ || backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual para crear otra conversación.");
+                return true;
+            }
+            newConversation_->trigger();
+            result("Nueva conversación creada.");
+            return true;
+        }
+
+        if (name == "limpiar" || name == "clear") {
+            if (!store_ || backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual para limpiar la conversación.");
+                return true;
+            }
+            QString error;
+            if (!store_->clearActive(&error)) {
+                fail("No se pudo limpiar la conversación: " + error);
+                return true;
+            }
+            refreshConversations();
+            render();
+            result("Conversación limpiada. La memoria recordada se conserva; usa /olvidar para borrarla.");
+            return true;
+        }
+
+        if (name == "renombrar" || name == "rename" || name == "title") {
+            if (args.isEmpty()) {
+                fail("Uso: /renombrar <nuevo título>.");
+                return true;
+            }
+            if (!store_ || backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual para renombrar la conversación.");
+                return true;
+            }
+            QString error;
+            if (!store_->setTitle(args, &error)) {
+                fail("No se pudo renombrar la conversación: " + error);
+                return true;
+            }
+            refreshConversations();
+            result("Conversación renombrada a «" + args.simplified().left(80) + "».");
+            return true;
+        }
+
+        if (name == "historial" || name == "history") {
+            if (!store_) return true;
+            QStringList lines{"Conversaciones guardadas:"};
+            int index = 1;
+            const auto activeId = store_->active().value("id").toString();
+            for (const auto &item : store_->list()) {
+                const auto id = item.value("id").toString();
+                const auto count = item.value("messages").toArray().size();
+                lines.append(QString("%1. %2%3 (%4 mensajes)")
+                                 .arg(index++)
+                                 .arg(id == activeId ? "● " : "○ ")
+                                 .arg(item.value("title").toString())
+                                 .arg(count));
+            }
+            result(lines.join("\n"));
+            return true;
+        }
+
+        if (name == "olvidar" || name == "forget") {
+            if (!store_ || backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual para olvidar la memoria.");
+                return true;
+            }
+            const auto fields = store_->memory().keys();
+            if (fields.isEmpty()) {
+                result("Esta conversación no tiene datos recordados.");
+                return true;
+            }
+            QString error;
+            if (!store_->forgetMemory(fields, &error)) {
+                fail("No se pudo olvidar la memoria: " + error);
+                return true;
+            }
+            status_->setText("Genesys Desktop Agent ha olvidado la memoria de esta conversación.");
+            updateSend();
+            result("Memoria olvidada: " + fields.join(", ") + ". Los mensajes se conservan.");
+            return true;
+        }
+
+        if (name == "compartir" || name == "share") {
+            bool valid = true;
+            const bool enabled = parseToggle(args, shareMemory_->isChecked(), &valid);
+            if (!valid) {
+                fail("Uso: /compartir [on|off]. Sin argumentos alterna la memoria compartida.");
+                return true;
+            }
+            shareMemory_->setChecked(enabled);
+            result(enabled ? "Memoria compartida entre conversaciones activada."
+                           : "Memoria compartida entre conversaciones desactivada.");
+            return true;
+        }
+
+        if (name == "proyecto" || name == "carpeta" || name == "project") {
+            if (args.isEmpty()) {
+                if (projectRoot_.isEmpty()) {
+                    result("No hay carpeta de proyecto seleccionada. Usa /proyecto <ruta> o Proyecto → Elegir carpeta….");
+                } else {
+                    const auto listing = FileTools::listDirectory(projectRoot_);
+                    result("Carpeta del proyecto: " + projectRoot_ + "\n" + listing.text);
+                }
+                return true;
+            }
+            if (backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual para cambiar de proyecto.");
+                return true;
+            }
+            auto candidate = args.trimmed();
+            if (candidate == "~") candidate = QDir::homePath();
+            else if (candidate.startsWith("~/")) candidate = QDir::home().filePath(candidate.mid(2));
+            if (candidate.startsWith('"') && candidate.endsWith('"') && candidate.size() > 1)
+                candidate = candidate.mid(1, candidate.size() - 2);
+            const QFileInfo info(candidate);
+            if (!info.exists() || !info.isDir()) {
+                fail("No existe la carpeta indicada: " + candidate);
+                return true;
+            }
+            projectRoot_ = info.absoluteFilePath();
+            const auto listing = FileTools::listDirectory(projectRoot_);
+            status_->setText("Carpeta del proyecto actualizada.");
+            result("Carpeta del proyecto: " + projectRoot_ + "\n" + listing.text);
+            return true;
+        }
+
+        if (name == "indexar" || name == "index") {
+            if (projectRoot_.isEmpty()) {
+                fail("Elige primero una carpeta con /proyecto <ruta> o Proyecto → Elegir carpeta….");
+                return true;
+            }
+            if (backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual para indexar el proyecto.");
+                return true;
+            }
+            if (!backend_.supportsIndexing()) {
+                fail("El motor aún no está listo para indexar. Espera a que cargue el modelo.");
+                return true;
+            }
+            if (!backend_.indexProject(projectRoot_)) {
+                fail("No se pudo iniciar la indexación del proyecto.");
+                return true;
+            }
+            result("Indexando el proyecto: " + projectRoot_);
+            return true;
+        }
+
+        if (name == "voz" || name == "speak" || name == "leer") {
+            bool valid = true;
+            const bool enabled = parseToggle(args, speechAction_->isChecked(), &valid);
+            if (!valid) {
+                fail("Uso: /voz [on|off]. Sin argumentos alterna la lectura en voz alta.");
+                return true;
+            }
+            speechAction_->setChecked(enabled);
+            result(enabled ? "Lectura en voz alta activada." : "Lectura en voz alta desactivada.");
+            return true;
+        }
+
+        if (name == "razonamiento" || name == "think" || name == "thinking") {
+            if (!showThinking_) {
+                fail("El control de razonamiento no está disponible.");
+                return true;
+            }
+            bool valid = true;
+            const bool enabled = parseToggle(args, showThinking_->isChecked(), &valid);
+            if (!valid) {
+                fail("Uso: /razonamiento [on|off]. Sin argumentos alterna la visualización del razonamiento.");
+                return true;
+            }
+            showThinking_->setChecked(enabled);
+            result(enabled ? "Razonamiento desplegado." : "Razonamiento oculto.");
+            return true;
+        }
+
+        if (name == "exportar" || name == "mv2") {
+#ifdef GENESYS_UI_MV2
+            if (backend_.busy() || agentActive_) {
+                fail("Espera a que termine la tarea actual para exportar la conversación.");
+                return true;
+            }
+            result("Abriendo el guardado de memoria MV2…");
+            QTimer::singleShot(0, this, [this] { exportConversationMv2(); });
+#else
+            fail("La exportación MV2 no está disponible en esta compilación.");
+#endif
+            return true;
+        }
+
+        if (name == "config") {
+            const auto model = currentConfiguredModel();
+            QStringList lines;
+            lines.append("Configuración actual de Genesys Desktop Agent:");
+            lines.append("Versión: " + QString(GENESYS_VERSION));
+            lines.append("Motor: " + engineName_ + " · dispositivo preferido: " + backend_.preferredBackend());
+            lines.append("Modelo: " + (model.isEmpty() ? QString("(ninguno)") : model));
+            lines.append("Carpeta de modelos: " + defaultModelDirectory());
+            lines.append("Datos de la app: " + previewDirectory());
+#ifdef GENESYS_UI_MV2
+            lines.append("Memoria Memvid: " + memvidDirectory());
+#endif
+            lines.append("Proyecto: " + (projectRoot_.isEmpty() ? QString("(ninguno)") : projectRoot_));
+            lines.append("Memoria compartida: " + QString(shareMemory_->isChecked() ? "activada" : "desactivada"));
+            result(lines.join("\n"));
+            return true;
+        }
+
+        if (name == "estado" || name == "status") {
+            QStringList lines;
+            lines.append("Estado de Genesys Desktop Agent:");
+            lines.append("Actividad: " + robotActivityText());
+            lines.append("Motor listo: " + QString(backend_.ready() ? "sí" : "no"));
+            lines.append("Motor: " + engineName_ + " · dispositivo preferido: " + backend_.preferredBackend());
+            if (!backend_.readyStatus().isEmpty()) lines.append("Modelo/estado: " + backend_.readyStatus());
+            lines.append("Tarea en curso: " + QString(backend_.busy() ? "sí" : "no"));
+            lines.append("Proyecto: " + (projectRoot_.isEmpty() ? QString("(ninguno)") : projectRoot_));
+#ifdef GENESYS_UI_MV2
+            lines.append("Memoria Memvid: " + memvidDirectory());
+            QByteArray output;
+            QString error;
+            if (runMemvid({"status", "--memory-dir", memvidDirectory()}, &output, &error)) {
+                const auto body = QJsonDocument::fromJson(output.trimmed()).object();
+                lines.append(QString("Memvid · %1 entradas · %2 segmentos MV2")
+                                 .arg(body.value("entries").toInt())
+                                 .arg(body.value("knowledge_segments").toInt()));
+            } else {
+                lines.append("Memvid: " + error);
+            }
+#endif
+            result(lines.join("\n"));
+            return true;
+        }
+
+        if (name == "salir" || name == "exit" || name == "quit") {
+            result("Cerrando Genesys Desktop Agent…");
+            QTimer::singleShot(0, [] { QCoreApplication::quit(); });
+            return true;
+        }
+
+        fail("Comando desconocido: /" + name + ". Escribe /ayuda para ver la lista completa de comandos.");
+        return true;
+    }
+
     void submit() {
         const auto text = input_->toPlainText().trimmed();
+        if (text.startsWith('/')) {
+            input_->clear();
+            handleSlashCommand(text);
+            return;
+        }
         submitText(text, true);
     }
     void forgetConversationMemory() {
@@ -1644,7 +2397,7 @@ private:
         createButton_->setEnabled(available);
         indexButton_->setEnabled(available && backend_.supportsIndexing());
         agentButton_->setEnabled(available);
-        modelsButton_->setEnabled(!backend_.busy() && !agentActive_ && backend_.activity() != Backend::Activity::Loading);
+        modelsButton_->setEnabled(!backend_.busy() && !agentActive_);
         cancelButton_->setEnabled(backend_.busy());
     }
     Backend backend_;
@@ -1678,6 +2431,7 @@ private:
     QVector<Mv2Conversation> pendingMv2Conversations_;
 #endif
     QAction *modelsButton_ = nullptr;
+    QAction *showThinking_ = nullptr;
     QAction *speechAction_ = nullptr;
     QProcess speech_;
     bool agentActive_ = false;

@@ -31,7 +31,8 @@ Las prioridades se separan en dos grupos:
 | P-11 | Mejorar recuperación de memoria documental | Búsqueda por tokens normalizados sin acentos, palabras vacías ni partes de otros términos; cobertura de términos distintos y TF-IDF consistente | Resuelto |
 | P-12 | Descargar libros de C/Python e integrarlos en MV2 | Catálogo de lenguajes con alias, descarga real HTML/PDF/EPUB, deduplicación por fuente/checksum, flush de `knowledge/*.mv2` y manifiesto; `/learn` y `/download-books` persisten antes de salir | Resuelto |
 | P-13 | Retirar la interfaz GTK y usar solo la app Qt | Eliminados frontend, pruebas, empaquetado y dependencias GTK; la app activa es `genesys-da` Qt | Resuelto |
-| P-14 | Integrar Memvid en la app Qt | Sidecar `genesys-da-memvid` instalado, menú Qt para aprender libros C/Python, buscar y reindexar memoria; el motor C++ consulta el índice del proyecto y el índice Memvid | Resuelto |
+| P-14 | Integrar Memvid en la app Qt | Sidecar `genesys-da-memvid` instalado, menú Qt y comandos de chat (`/learn`, `/buscar`, `/reindex`, `/memoria`, `/lenguajes`) para aprender libros C/Python, buscar, consultar estado y reindexar memoria; el motor C++ consulta el índice del proyecto y el índice Memvid | Resuelto |
+| P-15 | Confirmar modelo y comandos de chat en Qt | Diálogo de modelos con botón «Confirmar modelo» y detección de GGUF locales; cambio de modelo aunque el motor esté cargando; comandos `/...` en el cuadro de mensaje y ayuda completa extensa en Ayuda/F1 | Resuelto |
 
 ## Prioridades de medición pendiente
 
@@ -73,9 +74,10 @@ aceptación de la [SDD maestra](SDD-MAESTRO.md):
   para crear `knowledge/*.mv2` y actualizar `manifest.json`. La prueba local
   HTTP verifica descarga, segmento MV2, manifiesto, deduplicación y `unlearn`.
   `memvid-agent-core` lib: **455 passed, 0 failed**; la prueba de integración
-  `memvid_cli` valida el sidecar `genesys-da-memvid` (descarga, búsqueda y
-  reconstrucción desde MV2).
-- Integración Qt/Memvid: la app busca `genesys-da-memvid` (`GENESYS_MEMVID_BIN`, `engine/` o `PATH`), guarda la memoria en `$GENESYS_QT_HOME/memvid`, pasa `GENESYS_CPP_KNOWLEDGE_DIR` al motor junto con el índice del proyecto y ofrece acciones para aprender libros de C/Python, buscar y reindexar. La interfaz GTK/Python y su paquete `.deb` histórico fueron eliminados.
+  `memvid_cli` valida el sidecar `genesys-da-memvid` (descarga, búsqueda,
+  reconstrucción desde MV2, catálogo de lenguajes y estado).
+- Integración Qt/Memvid: la app busca `genesys-da-memvid` (`GENESYS_MEMVID_BIN`, `engine/` o `PATH`), guarda la memoria en `$GENESYS_QT_HOME/memvid`, pasa `GENESYS_CPP_KNOWLEDGE_DIR` al motor junto con el índice del proyecto y ofrece acciones de menú y comandos de chat (`/learn`, `/download-books`, `/buscar`, `/reindex`, `/memoria`, `/lenguajes`) para aprender libros de C/Python, buscar, consultar estado y reindexar. La interfaz GTK/Python y su paquete `.deb` histórico fueron eliminados.
+- Selección de modelos Qt: el diálogo `Motor → Modelos…` descubre también los `.gguf` locales y ofrece «Confirmar modelo» además de «Verificar y usar»; el cambio de modelo guarda `settings.ini` y reinicia el motor aunque estuviera cargando otro modelo. El chat acepta comandos `/ayuda`, `/modelo`, `/modelos`, `/aprender`, `/proyecto`, `/indexar`, `/limpiar`, `/olvidar`, `/compartir`, `/voz`, `/razonamiento`, `/exportar`, `/config`, `/estado` y `/salir`; la ayuda de F1 es extensa y con índice de secciones.
 - Validación documental: `python3 scripts/ci/check_docs.py .` y
   `python3 scripts/ci/check_sdd.py --self-test` pasaron.
 - Si hay paquete `.deb`, comprobar el contenido y el ciclo de vida con

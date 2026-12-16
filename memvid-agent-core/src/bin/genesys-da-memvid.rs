@@ -1,11 +1,12 @@
 use anyhow::{Context, Result, bail};
 use memvid_agent_core::books_memory::ingest_language_books;
+use memvid_agent_core::languages_catalog::LanguagesCatalog;
 use memvid_agent_core::retrieval::KnowledgeIndex;
 use serde_json::json;
 use std::path::PathBuf;
 
 fn usage() -> &'static str {
-    "Uso:\n  genesys-da-memvid download-books --language LANG --limit N --memory-dir DIR\n  genesys-da-memvid search --query TEXT --limit N --memory-dir DIR\n  genesys-da-memvid rebuild --memory-dir DIR"
+    "Uso:\n  genesys-da-memvid download-books --language LANG --limit N --memory-dir DIR\n  genesys-da-memvid search --query TEXT --limit N --memory-dir DIR\n  genesys-da-memvid rebuild --memory-dir DIR\n  genesys-da-memvid languages --memory-dir DIR\n  genesys-da-memvid status --memory-dir DIR"
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
@@ -71,6 +72,50 @@ fn run() -> Result<()> {
             println!(
                 "{}",
                 serde_json::to_string(&json!({"ok": true, "entries": index.len()}))?
+            );
+        }
+        "languages" => {
+            let memory_dir = PathBuf::from(required_flag(&args, "--memory-dir")?);
+            std::fs::create_dir_all(&memory_dir)?;
+            let catalog = LanguagesCatalog::load_or_fetch(&memory_dir)?;
+            let languages: Vec<_> = catalog
+                .list()
+                .iter()
+                .map(|entry| {
+                    json!({
+                        "key": entry.key,
+                        "name": entry.name,
+                        "resources": entry.resources.len(),
+                    })
+                })
+                .collect();
+            println!(
+                "{}",
+                serde_json::to_string(&json!({"ok": true, "languages": languages}))?
+            );
+        }
+        "status" => {
+            let memory_dir = PathBuf::from(required_flag(&args, "--memory-dir")?);
+            let index = KnowledgeIndex::load(&memory_dir)?;
+            let manifest_path = memory_dir.join("manifest.json");
+            let knowledge_segments = std::fs::read_to_string(&manifest_path)
+                .ok()
+                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                .and_then(|manifest| {
+                    manifest
+                        .get("knowledge_segments")
+                        .and_then(|value| value.as_array())
+                        .map(|segments| segments.len())
+                })
+                .unwrap_or(0);
+            println!(
+                "{}",
+                serde_json::to_string(&json!({
+                    "ok": true,
+                    "entries": index.len(),
+                    "knowledge_segments": knowledge_segments,
+                    "memory_dir": memory_dir.display().to_string(),
+                }))?
             );
         }
         _ => bail!(usage()),

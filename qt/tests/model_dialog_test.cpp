@@ -16,6 +16,7 @@ private slots:
     void activatesAfterDownload();
     void rejectsUnsafeCatalogId();
     void selectsBackend();
+    void confirmsLocalModelWithoutCatalog();
 };
 
 void ModelDialogTest::verifiesBeforeSelecting() {
@@ -109,6 +110,34 @@ void ModelDialogTest::selectsBackend() {
     QVERIFY(cpu >= 0);
     backend->setCurrentIndex(cpu);
     QCOMPARE(dialog.selectedBackend(), QString("cpu"));
+}
+
+void ModelDialogTest::confirmsLocalModelWithoutCatalog() {
+    QTemporaryDir directory;
+    QFile model(directory.filePath("personalizado.gguf"));
+    QVERIFY(model.open(QIODevice::WriteOnly));
+    model.write("GGUFdatos");
+    model.close();
+    QFile script(directory.filePath("gestor"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write("#!/bin/sh\nprintf '[]\\n'\n");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    ModelDialog dialog(script.fileName(), directory.path(), true);
+    QSignalSpy selected(&dialog, &ModelDialog::modelSelected);
+    dialog.show();
+    auto *models = dialog.findChild<QComboBox *>("models");
+    QVERIFY(models);
+    QTRY_COMPARE(models->count(), 1);
+    QVERIFY(models->currentText().contains("personalizado"));
+    auto *confirm = dialog.findChild<QPushButton *>("confirm-model");
+    QVERIFY(confirm);
+    QCOMPARE(confirm->text(), QString("Confirmar modelo"));
+    QTRY_VERIFY(confirm->isEnabled());
+    QTest::mouseClick(confirm, Qt::LeftButton);
+    QTRY_COMPARE(selected.size(), 1);
+    QCOMPARE(selected.first().first().toString(), QFileInfo(directory.filePath("personalizado.gguf")).absoluteFilePath());
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
 }
 
 QTEST_MAIN(ModelDialogTest)

@@ -245,6 +245,19 @@ bool Conversations::setTitle(const QString &title, QString *error) {
     return true;
 }
 
+bool Conversations::clearActive(QString *error) {
+    if (!items_.contains(activeId_)) {
+        setError(error, "No hay una conversación activa.");
+        return false;
+    }
+    auto item = items_.value(activeId_);
+    item.insert("messages", QJsonArray());
+    item.insert("updated", now());
+    if (!save(item, error)) return false;
+    items_.insert(activeId_, item);
+    return true;
+}
+
 QJsonObject Conversations::memory() const {
     return items_.value(activeId_).value("memory").toObject();
 }

@@ -40,7 +40,7 @@ public:
     bool busy() const { return busy_; }
     bool canSend() const { return !switching_ && (starting_ || ready_) && !busy_; }
     bool supportsModelSelection() const { return ready_ && !busy_ && !switching_ && cppEngine_; }
-    bool canChooseModel() const { return activity() == Activity::Offline || supportsModelSelection(); }
+    bool canChooseModel() const { return !busy_ && !switching_; }
     bool supportsIndexing() const { return supportsModelSelection(); }
 
 signals:

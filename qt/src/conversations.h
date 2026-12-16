@@ -28,6 +28,7 @@ public:
     bool append(const QString &role, const QString &text, QString *error = nullptr);
     bool appendBlocks(const QString &role, const QString &text, const QJsonArray &blocks, QString *error = nullptr);
     bool setTitle(const QString &title, QString *error = nullptr);
+    bool clearActive(QString *error = nullptr);
     // Per-conversation memory index. Facts carry the timestamp of the user
     // message that stated them; forgetting adds a tombstone but keeps history.
     QJsonObject memory() const;
