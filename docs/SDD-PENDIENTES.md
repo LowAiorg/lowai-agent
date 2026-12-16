@@ -32,7 +32,7 @@ Las prioridades se separan en dos grupos:
 | P-12 | Descargar libros de C/Python e integrarlos en MV2 | Catálogo de lenguajes con alias, descarga real HTML/PDF/EPUB, deduplicación por fuente/checksum, flush de `knowledge/*.mv2` y manifiesto; `/learn` y `/download-books` persisten antes de salir | Resuelto |
 | P-13 | Retirar la interfaz GTK y usar solo la app Qt | Eliminados frontend, pruebas, empaquetado y dependencias GTK; la app activa es `genesys-da` Qt | Resuelto |
 | P-14 | Integrar Memvid en la app Qt | Sidecar `genesys-da-memvid` instalado, menú Qt y comandos de chat (`/learn`, `/buscar`, `/reindex`, `/memoria`, `/lenguajes`) para aprender libros C/Python, buscar, consultar estado y reindexar memoria; el motor C++ consulta el índice del proyecto y el índice Memvid | Resuelto |
-| P-15 | Confirmar modelo y comandos de chat en Qt | Diálogo de modelos con botón «Confirmar modelo» y detección de GGUF locales; cambio de modelo aunque el motor esté cargando; comandos `/...` en el cuadro de mensaje y ayuda completa extensa en Ayuda/F1 | Resuelto |
+| P-15 | Confirmar modelo y comandos de chat en Qt | Diálogo de modelos con botón «Confirmar modelo» y detección de GGUF locales; cambio de modelo aunque el motor esté cargando; comandos `/...` en el cuadro de mensaje y ayuda completa extensa en Ayuda/F1 con sintaxis, alias y ejemplos de uso por comando | Resuelto |
 
 ## Prioridades de medición pendiente
 

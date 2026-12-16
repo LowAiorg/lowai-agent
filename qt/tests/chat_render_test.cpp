@@ -150,6 +150,20 @@ void ChatRenderTest::menuHelp() {
     QVERIFY(helpText.contains("/learn"));
     QVERIFY(helpText.contains("Memvid"));
     QVERIFY(helpText.contains("Solución de problemas"));
+    QVERIFY(helpText.contains("Ejemplos de uso"));
+    for (const auto *command : {"/learn", "/download-books", "/buscar", "/search", "/reindex",
+                                "/memoria", "/lenguajes", "/modelos", "/modelo", "/nueva",
+                                "/limpiar", "/renombrar", "/historial", "/olvidar", "/compartir",
+                                "/proyecto", "/indexar", "/voz", "/razonamiento", "/exportar",
+                                "/config", "/estado", "/salir"}) {
+        QVERIFY2(helpText.contains(command), command);
+    }
+    for (const auto *example : {"/learn py 2", "/learn C 3", "/buscar diccionario en Python",
+                                "/modelo qwen2.5-coder-0.5b", "/modelo /home/usuario/modelos/llama-3.2-1b.gguf",
+                                "/renombrar Curso de Python", "/proyecto /home/usuario/proyecto",
+                                "/compartir off", "/voz off", "/razonamiento off", "/salir"}) {
+        QVERIFY2(helpText.contains(example), example);
+    }
     helpDialog->close();
     QTRY_VERIFY(!window.findChild<QDialog *>("help-dialog"));
     about->trigger();

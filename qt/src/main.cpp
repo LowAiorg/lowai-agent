@@ -752,33 +752,150 @@ que es un GGUF válido y que tienes espacio libre suficiente. El modelo activo y
 
 <h2 style="color:#c6b7ff">4. Comandos de chat (empiezan por /)</h2>
 <p>Escribe el comando en el mismo cuadro de mensaje y pulsa <b>Intro</b>. No se envía al modelo: Genesys Desktop Agent lo ejecuta y muestra el resultado en el chat.
-Los comandos no distinguen mayúsculas y aceptan alias en español e inglés. Si un comando falla, el motivo aparece en el chat y en la barra de estado.</p>
+Los comandos no distinguen mayúsculas y aceptan alias en español e inglés. Los textos entre <code>&lt;...&gt;</code> son obligatorios y los que van entre <code>[...]</code> son opcionales.
+Si un comando falla, el motivo aparece en el chat y en la barra de estado.</p>
 <table border="1" cellspacing="0" cellpadding="6" width="100%">
-<tr style="background:#333a51"><th align="left">Comando</th><th align="left">Qué hace</th></tr>
-<tr><td><code>/ayuda</code>, <code>/help</code>, <code>/comandos</code>, <code>/?</code></td><td>Abre esta ayuda completa.</td></tr>
-<tr><td><code>/learn &lt;lenguaje&gt; [límite]</code><br><code>/download-books</code>, <code>/aprender</code></td><td>Descarga libros y documentación del lenguaje (por ejemplo <code>/learn python</code>, <code>/learn C 3</code>, <code>/learn cpp 2</code>) y los indexa en la memoria Memvid y en MV2. El límite va de 1 a 20; por defecto 3.</td></tr>
-<tr><td><code>/buscar &lt;consulta&gt;</code><br><code>/search</code>, <code>/memvid &lt;consulta&gt;</code></td><td>Busca fragmentos en la memoria Memvid y muestra las fuentes y el texto recuperado.</td></tr>
-<tr><td><code>/memoria</code>, <code>/memvid</code>, <code>/stats</code></td><td>Muestra el estado de la memoria Memvid (entradas, segmentos MV2) y del motor.</td></tr>
-<tr><td><code>/reindex</code>, <code>/reindexar</code></td><td>Reconstruye <code>knowledge_index.jsonl</code> desde los segmentos <code>knowledge/*.mv2</code> y el manifiesto.</td></tr>
-<tr><td><code>/lenguajes</code>, <code>/languages</code>, <code>/books</code></td><td>Lista los lenguajes disponibles en el catálogo de libros gratuitos. La primera vez puede necesitar conexión a internet para actualizar el catálogo.</td></tr>
-<tr><td><code>/modelos</code>, <code>/models</code></td><td>Lista los modelos GGUF locales encontrados y marca el que está en uso.</td></tr>
-<tr><td><code>/modelo</code>, <code>/model</code><br><code>/modelo &lt;id|ruta&gt;</code></td><td>Sin argumentos o con <code>actual</code> muestra el modelo activo; con un id del catálogo o una ruta GGUF cambia de modelo y guarda la elección. <code>/modelo abrir</code> abre el diálogo de modelos.</td></tr>
-<tr><td><code>/nueva</code>, <code>/new</code>, <code>/nuevo</code></td><td>Crea una conversación nueva.</td></tr>
-<tr><td><code>/limpiar</code>, <code>/clear</code></td><td>Vacía los mensajes de la conversación actual y conserva su memoria.</td></tr>
-<tr><td><code>/renombrar &lt;título&gt;</code>, <code>/title</code></td><td>Cambia el título de la conversación actual.</td></tr>
-<tr><td><code>/historial</code>, <code>/history</code></td><td>Lista las conversaciones guardadas y la activa.</td></tr>
-<tr><td><code>/olvidar</code>, <code>/forget</code></td><td>Olvida los datos recordados de la conversación actual sin borrar los mensajes.</td></tr>
-<tr><td><code>/compartir [on|off]</code>, <code>/share</code></td><td>Activa, desactiva o alterna la memoria compartida entre conversaciones.</td></tr>
-<tr><td><code>/proyecto [ruta]</code>, <code>/carpeta</code>, <code>/project</code></td><td>Muestra o elige la carpeta del proyecto y lista su contenido.</td></tr>
-<tr><td><code>/indexar</code>, <code>/index</code></td><td>Indexa la carpeta del proyecto para que el motor recupere fragmentos al responder.</td></tr>
-<tr><td><code>/voz [on|off]</code>, <code>/speak</code></td><td>Activa, desactiva o alterna la lectura en voz alta de las respuestas.</td></tr>
-<tr><td><code>/razonamiento [on|off]</code>, <code>/think</code></td><td>Despliega u oculta el razonamiento del modelo.</td></tr>
-<tr><td><code>/exportar</code>, <code>/mv2</code></td><td>Exporta la conversación visible a una memoria MV2.</td></tr>
-<tr><td><code>/config</code></td><td>Muestra versión, motor, dispositivo, modelo activo, carpetas de modelos y de memoria, proyecto y memoria compartida.</td></tr>
-<tr><td><code>/estado</code>, <code>/status</code></td><td>Muestra el estado del motor, el modelo listo y las métricas actuales.</td></tr>
-<tr><td><code>/salir</code>, <code>/exit</code>, <code>/quit</code></td><td>Cierra Genesys Desktop Agent.</td></tr>
+<tr style="background:#333a51">
+<th align="left" width="26%">Comando y uso</th>
+<th align="left" width="15%">Alias</th>
+<th align="left" width="29%">Qué hace</th>
+<th align="left" width="30%">Ejemplos de uso</th>
+</tr>
+<tr>
+<td><code>/ayuda</code></td>
+<td><code>/help</code><br><code>/comandos</code><br><code>/?</code></td>
+<td>Abre esta ayuda completa con todos los comandos, su uso y ejemplos.</td>
+<td><code>/ayuda</code><br><code>/help</code></td>
+</tr>
+<tr>
+<td><code>/learn &lt;lenguaje&gt; [límite]</code></td>
+<td><code>/download-books</code><br><code>/aprender</code></td>
+<td>Descarga libros y documentación del lenguaje y los indexa en Memvid y MV2. <b>límite</b> opcional de 1 a 20 recursos; por defecto 3. Acepta alias como <code>py</code>, <code>c</code>, <code>cpp</code>, <code>js</code>, <code>ts</code>.</td>
+<td><code>/learn python</code><br><code>/learn py 2</code><br><code>/learn C 3</code><br><code>/learn cpp 1</code><br><code>/download-books python 5</code><br><code>/aprender javascript 2</code></td>
+</tr>
+<tr>
+<td><code>/buscar &lt;consulta&gt;</code></td>
+<td><code>/search</code><br><code>/memvid &lt;consulta&gt;</code></td>
+<td>Busca fragmentos en la memoria Memvid y muestra la fuente y el texto recuperado.</td>
+<td><code>/buscar diccionario en Python</code><br><code>/search listas enlazadas</code><br><code>/memvid punteros en C</code></td>
+</tr>
+<tr>
+<td><code>/memoria</code></td>
+<td><code>/memvid</code> sin consulta<br><code>/stats</code></td>
+<td>Muestra el estado de la memoria Memvid (entradas y segmentos MV2) y del motor.</td>
+<td><code>/memoria</code><br><code>/memvid</code><br><code>/stats</code></td>
+</tr>
+<tr>
+<td><code>/reindex</code></td>
+<td><code>/reindexar</code></td>
+<td>Reconstruye <code>knowledge_index.jsonl</code> desde los segmentos <code>knowledge/*.mv2</code> y el manifiesto.</td>
+<td><code>/reindex</code><br><code>/reindexar</code></td>
+</tr>
+<tr>
+<td><code>/lenguajes</code></td>
+<td><code>/languages</code><br><code>/books</code><br><code>/libros</code></td>
+<td>Lista los lenguajes disponibles del catálogo de libros gratuitos. La primera vez puede necesitar internet para actualizar el catálogo.</td>
+<td><code>/lenguajes</code><br><code>/languages</code><br><code>/books</code></td>
+</tr>
+<tr>
+<td><code>/modelos</code></td>
+<td><code>/models</code></td>
+<td>Lista los modelos GGUF locales encontrados y marca el que está en uso.</td>
+<td><code>/modelos</code><br><code>/models</code></td>
+</tr>
+<tr>
+<td><code>/modelo</code><br><code>/modelo actual</code><br><code>/modelo abrir</code><br><code>/modelo &lt;id|ruta&gt;</code></td>
+<td><code>/model</code></td>
+<td>Sin argumentos o con <code>actual</code> muestra el modelo activo; con <code>abrir</code> abre el diálogo de modelos; con un id del catálogo o una ruta GGUF cambia de modelo y guarda la elección.</td>
+<td><code>/modelo</code><br><code>/modelo actual</code><br><code>/modelo abrir</code><br><code>/modelo qwen2.5-coder-0.5b</code><br><code>/modelo /home/usuario/modelos/llama-3.2-1b.gguf</code></td>
+</tr>
+<tr>
+<td><code>/nueva</code></td>
+<td><code>/new</code><br><code>/nuevo</code></td>
+<td>Crea una conversación nueva y conserva la anterior.</td>
+<td><code>/nueva</code><br><code>/new</code></td>
+</tr>
+<tr>
+<td><code>/limpiar</code></td>
+<td><code>/clear</code></td>
+<td>Vacía los mensajes de la conversación actual y conserva su memoria.</td>
+<td><code>/limpiar</code><br><code>/clear</code></td>
+</tr>
+<tr>
+<td><code>/renombrar &lt;título&gt;</code></td>
+<td><code>/rename</code><br><code>/title</code></td>
+<td>Cambia el título de la conversación actual.</td>
+<td><code>/renombrar Curso de Python</code><br><code>/renombrar Proyecto web</code></td>
+</tr>
+<tr>
+<td><code>/historial</code></td>
+<td><code>/history</code></td>
+<td>Lista las conversaciones guardadas e indica cuál está activa.</td>
+<td><code>/historial</code><br><code>/history</code></td>
+</tr>
+<tr>
+<td><code>/olvidar</code></td>
+<td><code>/forget</code></td>
+<td>Olvida los datos recordados de la conversación actual sin borrar los mensajes.</td>
+<td><code>/olvidar</code><br><code>/forget</code></td>
+</tr>
+<tr>
+<td><code>/compartir [on|off]</code></td>
+<td><code>/share</code></td>
+<td>Activa, desactiva o alterna la memoria compartida entre conversaciones.</td>
+<td><code>/compartir</code><br><code>/compartir on</code><br><code>/compartir off</code><br><code>/share on</code></td>
+</tr>
+<tr>
+<td><code>/proyecto [ruta]</code></td>
+<td><code>/carpeta</code><br><code>/project</code></td>
+<td>Muestra la carpeta del proyecto y su contenido, o elige una nueva carpeta.</td>
+<td><code>/proyecto</code><br><code>/proyecto /home/usuario/proyecto</code><br><code>/carpeta ~/Documentos/curso</code><br><code>/project .</code></td>
+</tr>
+<tr>
+<td><code>/indexar</code></td>
+<td><code>/index</code></td>
+<td>Indexa la carpeta del proyecto para recuperar fragmentos al responder.</td>
+<td><code>/indexar</code><br><code>/index</code></td>
+</tr>
+<tr>
+<td><code>/voz [on|off]</code></td>
+<td><code>/speak</code><br><code>/leer</code></td>
+<td>Activa, desactiva o alterna la lectura en voz alta de las respuestas.</td>
+<td><code>/voz</code><br><code>/voz on</code><br><code>/voz off</code><br><code>/speak on</code></td>
+</tr>
+<tr>
+<td><code>/razonamiento [on|off]</code></td>
+<td><code>/think</code><br><code>/thinking</code></td>
+<td>Despliega u oculta el razonamiento del modelo.</td>
+<td><code>/razonamiento</code><br><code>/razonamiento on</code><br><code>/razonamiento off</code><br><code>/think off</code></td>
+</tr>
+<tr>
+<td><code>/exportar</code></td>
+<td><code>/mv2</code></td>
+<td>Exporta la conversación visible a una memoria MV2.</td>
+<td><code>/exportar</code><br><code>/mv2</code></td>
+</tr>
+<tr>
+<td><code>/config</code></td>
+<td>—</td>
+<td>Muestra versión, motor, dispositivo, modelo activo, carpetas de modelos y memoria, proyecto y memoria compartida.</td>
+<td><code>/config</code></td>
+</tr>
+<tr>
+<td><code>/estado</code></td>
+<td><code>/status</code></td>
+<td>Muestra el estado del motor, el modelo listo, la tarea en curso y el resumen de Memvid.</td>
+<td><code>/estado</code><br><code>/status</code></td>
+</tr>
+<tr>
+<td><code>/salir</code></td>
+<td><code>/exit</code><br><code>/quit</code></td>
+<td>Cierra Genesys Desktop Agent.</td>
+<td><code>/salir</code><br><code>/exit</code></td>
+</tr>
 </table>
-<p>Ejemplos: <code>/learn py 2</code> · <code>/learn c</code> · <code>/buscar diccionarios en Python</code> · <code>/modelo qwen2.5-coder-0.5b</code> · <code>/reindex</code> · <code>/proyecto /home/usuario/proyecto</code>.</p>
+<p><b>Recuerda:</b> puedes escribir los comandos en mayúsculas o minúsculas (<code>/LEARN Python</code> equivale a <code>/learn python</code>).
+Si un comando necesita el motor ocupado, espera a que termine la generación o pulsa <b>Detener tarea</b>. Para ver esta lista en cualquier momento escribe <code>/ayuda</code> o pulsa <b>F1</b>.</p>
 
 <h2 style="color:#c6b7ff">5. Memoria Memvid: libros, búsqueda y MV2</h2>
 <p>Memvid integra conocimiento documental en el chat mediante el ejecutable auxiliar <code>genesys-da-memvid</code>, que se instala con la aplicación.
