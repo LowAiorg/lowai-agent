@@ -17,6 +17,7 @@ private slots:
     void planRequiresMatchingId();
     void cancelsPendingRequest();
     void passesPreferredBackendAndInitialModel();
+    void passesKnowledgeDirectory();
     void switchesVerifiedModelOnCppEngine();
     void switchesBackendAndKeepsModel();
     void switchesEngineAndKeepsModel();
@@ -227,6 +228,20 @@ void BackendTest::passesPreferredBackendAndInitialModel() {
     QTRY_VERIFY(backend.ready());
     QVERIFY(!statuses.isEmpty());
     QCOMPARE(statuses.last().first().toString(), QString("opencl_gen9|/tmp/modelo-elegido.gguf"));
+}
+
+void BackendTest::passesKnowledgeDirectory() {
+    QTemporaryDir directory;
+    QFile script(directory.filePath("backend"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\",\"text\":\"%s|%s\"}\\n' \"${GENESYS_CPP_INDEX_DIR:-none}\" \"${GENESYS_CPP_KNOWLEDGE_DIR:-none}\"\nwhile IFS= read -r line; do case \"$line\" in *quit*) break;; esac; done\n");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    Backend backend;
+    backend.setIndexDirectory("/tmp/indice-proyecto");
+    backend.setKnowledgeDirectory("/tmp/memoria-memvid");
+    backend.start(script.fileName());
+    QTRY_COMPARE(backend.readyStatus(), QString("/tmp/indice-proyecto|/tmp/memoria-memvid"));
 }
 
 void BackendTest::cancelsPendingRequest() {

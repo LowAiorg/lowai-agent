@@ -13,7 +13,7 @@ dpkg-deb -f "$package" Depends | grep -qi 'libqt6widgets6'
 dpkg-deb -x "$package" "$work/root"
 
 bin="$work/root/usr/bin"
-for file in genesys-da genesys-da-dictate genesys-da-engine-cpp genesys-da-inference-engine genesys-da-model-download genesys-da-mv2-inspect; do
+for file in genesys-da genesys-da-dictate genesys-da-engine-cpp genesys-da-inference-engine genesys-da-model-download genesys-da-mv2-inspect genesys-da-memvid; do
     test -x "$bin/$file"
 done
 test -s "$work/root/usr/share/doc/genesys-da/SDD-MAESTRO.md"
@@ -46,6 +46,8 @@ for engine in genesys-da-engine-cpp genesys-da-inference-engine; do
     grep -q 'GENESYS_CPP_MODEL' "$work/engine.json"
 done
 python3 "$(dirname "$0")/../../qt/tests/inference_engine_smoke.py" "$bin/genesys-da-inference-engine"
+"$bin/genesys-da-memvid" search --query prueba --limit 1 --memory-dir "$work/memvid-empty" >"$work/memvid.json"
+grep -q '^\[\]$' "$work/memvid.json"
 status=0
 QT_QPA_PLATFORM=offscreen timeout 5 "$bin/genesys-da" || status=$?
 [[ "$status" == 124 ]]

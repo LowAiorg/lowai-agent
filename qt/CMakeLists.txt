@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(genesys_da_qt VERSION 0.1.13 LANGUAGES C CXX)
+project(genesys_da_qt VERSION 0.1.14 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -29,8 +29,12 @@ add_subdirectory(engine)
 target_link_libraries(genesys-da-qt PRIVATE genesys-da-engine-settings)
 target_compile_definitions(genesys-da-qt PRIVATE GENESYS_UI_MV2=1)
 add_dependencies(genesys-da-qt genesys-da-inference-engine genesys-da-engine-cpp genesys-da-model-download genesys-da-mv2-inspect)
+set(GENESYS_MEMVID_BINARY "" CACHE FILEPATH "Sidecar genesys-da-memvid para memoria Memvid")
 install(TARGETS genesys-da-inference-engine genesys-da-engine-cpp genesys-da-model-download genesys-da-mv2-inspect
     RUNTIME DESTINATION bin)
+if(GENESYS_MEMVID_BINARY)
+    install(PROGRAMS "${GENESYS_MEMVID_BINARY}" DESTINATION bin)
+endif()
 install(FILES third_party/inference-engine/LICENSE third_party/inference-engine/ORIGIN
     DESTINATION share/doc/genesys-da/inference-engine)
 install(FILES ../memvid-agent-core/llama-cpp-turboquant/LICENSE

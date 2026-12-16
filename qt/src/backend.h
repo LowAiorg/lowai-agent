@@ -29,6 +29,7 @@ public:
     bool sendPlan(const QString &system, const QString &text, const QString &id);
     bool indexProject(const QString &path);
     void setIndexDirectory(const QString &path) { indexDirectory_ = path; }
+    void setKnowledgeDirectory(const QString &path) { knowledgeDirectory_ = path; }
     bool switchEngine(const QString &program);
     bool switchModel(const QString &modelPath);
     void cancel();
@@ -76,6 +77,7 @@ private:
     QString modelOverride_;
     QString preferredBackend_;
     QString indexDirectory_;
+    QString knowledgeDirectory_;
     int gpuLayers_ = 0;
     bool preserveConfig_ = false;
     bool ready_ = false;

@@ -11,6 +11,10 @@ repository = "https://github.com/lordpietre/aten-ia"
 keywords = ["llm", "llama-cpp", "rag", "cli", "local-ai"]
 categories = ["command-line-utilities", "science"]
 
+[[bin]]
+name = "genesys-da-memvid"
+path = "src/bin/genesys-da-memvid.rs"
+
 [lib]
 name = "memvid_agent_core"
 

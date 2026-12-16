@@ -40,6 +40,7 @@ while IFS= read -r file; do
         usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/control-cpu-*.jsonl) ;;
         usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/pruebas-largas-2026-12-15.json|usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/documentos-sinteticos-2026-12-15.json|usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/chat-publico-fijo-2026-12-15.json|usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/chat-documento-activo-2026-12-15.json) ;;
         usr/share/doc/genesys-da/evidencias/pendientes-2026-12-15.json|usr/share/doc/genesys-da/evidencias/m06-matriz-modelos-2026-12-16.json) ;;
+        usr/bin/genesys-da-memvid) ;;
         *) echo "Archivo nuevo inesperado en el paquete: $file" >&2; exit 1 ;;
     esac
 done <"$work/added"
@@ -53,6 +54,7 @@ done <"$work/removed"
 [[ "$(dpkg-deb -f "$new" Version)" == "$new_version" ]]
 test -x "$root/usr/bin/genesys-da"
 test -x "$root/usr/bin/genesys-da-inference-engine"
+test -x "$root/usr/bin/genesys-da-memvid"
 test -s "$root/usr/share/doc/genesys-da/SDD-MAESTRO.md"
 test -s "$root/usr/share/doc/genesys-da/SDD-PENDIENTES.md"
 test -s "$root/usr/share/doc/genesys-da/REGISTRO-HISTORICO.md"

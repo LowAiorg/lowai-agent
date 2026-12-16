@@ -19,7 +19,7 @@ fn download_agent() -> ureq::Agent {
     ureq::Agent::new_with_config(config)
 }
 
-fn fold_accents(s: &str) -> String {
+pub(crate) fn fold_accents(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         out.push(match c {
@@ -155,10 +155,24 @@ impl LanguagesCatalog {
     pub fn find(&self, key_or_name: &str) -> Option<&LanguageEntry> {
         let lower = key_or_name.to_lowercase();
         let folded = fold_accents(&lower);
+        let alias = match folded.as_str() {
+            "cpp" | "cplusplus" | "c-plus-plus" => "c++",
+            "py" => "python",
+            "golang" => "go",
+            "js" => "javascript",
+            "ts" => "typescript",
+            "csharp" => "c#",
+            _ => folded.as_str(),
+        };
         self.entries.iter().find(|e| {
+            let name_folded = fold_accents(&e.name.to_lowercase());
+            let key_folded = fold_accents(&e.key);
             e.key == lower
                 || e.name.to_lowercase() == lower
-                || fold_accents(&e.name.to_lowercase()) == folded
+                || key_folded == folded
+                || name_folded == folded
+                || key_folded == alias
+                || name_folded == alias
         })
     }
 
@@ -504,6 +518,24 @@ fn strip_html(html: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn find_accepts_language_aliases_and_accents() {
+        let md = r#"# Books
+### C
+* [C Book](https://example.com/c)
+### <a id="cpp"></a>C++
+* [C++ Book](https://example.com/cpp)
+### Python
+* [Python Book](https://example.com/python)
+"#;
+        let catalog = LanguagesCatalog::parse(md).unwrap();
+        assert_eq!(catalog.find("c").unwrap().name, "C");
+        assert_eq!(catalog.find("CPP").unwrap().key, "c++");
+        assert_eq!(catalog.find("cplusplus").unwrap().key, "c++");
+        assert_eq!(catalog.find("py").unwrap().key, "python");
+        assert_eq!(catalog.find("PYTHON").unwrap().name, "Python");
+    }
 
     #[test]
     fn parse_basic_markdown() {

@@ -29,8 +29,10 @@
 #include <QInputDialog>
 #include <QImageReader>
 #include <QKeyEvent>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QEventLoop>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -161,6 +163,19 @@ public:
             "Guarda el texto visible del chat en un archivo MV2 para retomarlo más tarde.");
         exportMv2_->setObjectName("export-mv2");
         connect(exportMv2_, &QAction::triggered, this, [this] { exportConversationMv2(); });
+        chatMenu->addSeparator();
+        learnBooks_ = addAction(chatMenu, "Aprender &libros (C/Python)…", QStyle::SP_DialogOpenButton,
+            "Descarga libros de C o Python y los guarda en la memoria Memvid para usarlos en el chat.");
+        learnBooks_->setObjectName("learn-books");
+        connect(learnBooks_, &QAction::triggered, this, [this] { learnBooks(); });
+        searchMemvid_ = addAction(chatMenu, "Buscar en memoria &Memvid…", QStyle::SP_FileDialogContentsView,
+            "Busca fragmentos recuperados de la memoria documental Memvid.");
+        searchMemvid_->setObjectName("search-memvid");
+        connect(searchMemvid_, &QAction::triggered, this, [this] { searchMemvid(); });
+        reindexMemvid_ = addAction(chatMenu, "&Reindexar memoria Memvid", QStyle::SP_BrowserReload,
+            "Reconstruye el índice de búsqueda desde los segmentos de conocimiento MV2.");
+        reindexMemvid_->setObjectName("reindex-memvid");
+        connect(reindexMemvid_, &QAction::triggered, this, [this] { reindexMemvid(); });
 #endif
         modelsButton_ = addAction(engineMenu, "&Modelos…", QStyle::SP_DriveHDIcon,
             "Elige un modelo local o descarga uno del catálogo.");
@@ -654,6 +669,7 @@ public:
         else if (environmentModel.isEmpty())
             prepareFirstModel(saved, environmentModel, savedModel);
         backend_.setIndexDirectory(previewDirectory() + "/index");
+        backend_.setKnowledgeDirectory(memvidDirectory());
         backend_.start(backendPath());
     }
 
@@ -862,6 +878,137 @@ private:
         primeActiveConversation();
     }
 #ifdef GENESYS_UI_MV2
+    static QString memvidExecutable() {
+        const auto configured = qEnvironmentVariable("GENESYS_MEMVID_BIN");
+        if (!configured.isEmpty() && QFileInfo(configured).isExecutable()) return configured;
+        const auto base = QCoreApplication::applicationDirPath();
+        for (const auto &candidate : {base + "/engine/genesys-da-memvid", base + "/genesys-da-memvid"})
+            if (QFileInfo(candidate).isExecutable()) return candidate;
+        return QStandardPaths::findExecutable("genesys-da-memvid");
+    }
+
+    static QString memvidDirectory() { return previewDirectory() + "/memvid"; }
+
+    bool runMemvid(const QStringList &arguments, QByteArray *output, QString *error) {
+        const auto executable = memvidExecutable();
+        if (executable.isEmpty()) {
+            if (error) *error = "No se encontró el ejecutable genesys-da-memvid.";
+            return false;
+        }
+        QProcess process;
+        process.setProcessChannelMode(QProcess::SeparateChannels);
+        process.start(executable, arguments);
+        if (!process.waitForStarted(10000)) {
+            if (error) *error = "No se pudo iniciar la memoria Memvid: " + process.errorString();
+            return false;
+        }
+        QProgressDialog progress("Procesando memoria Memvid…", "Cancelar", 0, 0, this);
+        progress.setWindowTitle("Memoria Memvid");
+        progress.setWindowModality(Qt::ApplicationModal);
+        progress.setMinimumDuration(400);
+        progress.setAutoClose(false);
+        progress.setAutoReset(false);
+        while (process.state() != QProcess::NotRunning) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 100);
+            process.waitForFinished(100);
+            if (progress.wasCanceled()) {
+                process.kill();
+                process.waitForFinished(1000);
+                if (error) *error = "Operación de memoria Memvid cancelada.";
+                return false;
+            }
+        }
+        progress.close();
+        const auto standardOutput = process.readAllStandardOutput();
+        const auto standardError = process.readAllStandardError();
+        if (output) *output = standardOutput;
+        if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+            const auto detail = QString::fromUtf8(standardError).trimmed().isEmpty()
+                ? QString::fromUtf8(standardOutput).trimmed()
+                : QString::fromUtf8(standardError).trimmed();
+            if (error) *error = detail.isEmpty() ? "La memoria Memvid terminó con error." : detail;
+            return false;
+        }
+        return true;
+    }
+
+    void learnBooks() {
+        if (!store_ || backend_.busy() || agentActive_) return;
+        bool accepted = false;
+        const auto language = QInputDialog::getItem(this, "Aprender libros", "Lenguaje:",
+            QStringList{"Python", "C", "C++"}, 0, false, &accepted);
+        if (!accepted) return;
+        const int limit = QInputDialog::getInt(this, "Aprender libros",
+            "Máximo de recursos a descargar:", 3, 1, 20, 1, &accepted);
+        if (!accepted) return;
+        QByteArray output;
+        QString error;
+        status_->setText("Descargando libros de " + language + " a memoria Memvid…");
+        if (!runMemvid({"download-books", "--language", language.toLower(),
+                        "--limit", QString::number(limit), "--memory-dir", memvidDirectory()},
+                       &output, &error)) {
+            status_->setText("No se pudo aprender libros en Memvid.");
+            QMessageBox::warning(this, "Aprender libros", error);
+            return;
+        }
+        const auto summary = QJsonDocument::fromJson(output.trimmed()).object();
+        const auto message = QString("%1 recursos de %2; %3 fragmentos indexados en MV2 (%4 ya presentes).")
+            .arg(summary.value("resources_ingested").toInt())
+            .arg(summary.value("language_name").toString(language))
+            .arg(summary.value("chunks_indexed").toInt())
+            .arg(summary.value("chunks_skipped").toInt());
+        status_->setText(message);
+        QMessageBox::information(this, "Memoria Memvid", message);
+    }
+
+    void searchMemvid() {
+        if (backend_.busy() || agentActive_) return;
+        bool accepted = false;
+        const auto query = QInputDialog::getText(this, "Buscar en memoria Memvid",
+            "Palabras clave o pregunta:", QLineEdit::Normal, QString(), &accepted);
+        if (!accepted || query.trimmed().isEmpty()) return;
+        QByteArray output;
+        QString error;
+        status_->setText("Buscando en memoria Memvid…");
+        if (!runMemvid({"search", "--query", query.trimmed(), "--limit", "8",
+                        "--memory-dir", memvidDirectory()}, &output, &error)) {
+            status_->setText("No se pudo consultar la memoria Memvid.");
+            QMessageBox::warning(this, "Memoria Memvid", error);
+            return;
+        }
+        const auto matches = QJsonDocument::fromJson(output.trimmed()).array();
+        if (matches.isEmpty()) {
+            status_->setText("Sin resultados en memoria Memvid.");
+            QMessageBox::information(this, "Memoria Memvid",
+                "No hay fragmentos que coincidan con la búsqueda.");
+            return;
+        }
+        QStringList lines;
+        for (const auto &value : matches) {
+            const auto match = value.toObject();
+            lines.append(match.value("source").toString() + "\n" + match.value("content").toString().simplified());
+        }
+        status_->setText(QString("%1 fragmentos encontrados en memoria Memvid.").arg(matches.size()));
+        QMessageBox::information(this, "Memoria Memvid", lines.join("\n\n"));
+    }
+
+    void reindexMemvid() {
+        if (backend_.busy() || agentActive_) return;
+        QByteArray output;
+        QString error;
+        status_->setText("Reindexando memoria Memvid…");
+        if (!runMemvid({"rebuild", "--memory-dir", memvidDirectory()}, &output, &error)) {
+            status_->setText("No se pudo reindexar la memoria Memvid.");
+            QMessageBox::warning(this, "Memoria Memvid", error);
+            return;
+        }
+        const auto summary = QJsonDocument::fromJson(output.trimmed()).object();
+        const auto message = QString("Memoria Memvid reindexada: %1 entradas.")
+            .arg(summary.value("entries").toInt());
+        status_->setText(message);
+        QMessageBox::information(this, "Memoria Memvid", message);
+    }
+
     bool importMv2Conversation(const Mv2Conversation &conversation) {
         QString error;
         if (!store_->importPreview(conversation.history, &error, conversation.title)) {
@@ -1476,6 +1623,9 @@ private:
         importMv2_->setEnabled(available && !dictating);
         searchMv2_->setEnabled(available && !dictating);
         exportMv2_->setEnabled(available && !dictating);
+        learnBooks_->setEnabled(available && !dictating);
+        searchMemvid_->setEnabled(available && !dictating);
+        reindexMemvid_->setEnabled(available && !dictating);
 #endif
         send_->setEnabled(available && backend_.canSend() && !dictating);
         dictationButton_->setText(dictating ? "Terminar dictado" : "Dictar");
@@ -1522,6 +1672,9 @@ private:
     QAction *importMv2_ = nullptr;
     QAction *searchMv2_ = nullptr;
     QAction *exportMv2_ = nullptr;
+    QAction *learnBooks_ = nullptr;
+    QAction *searchMemvid_ = nullptr;
+    QAction *reindexMemvid_ = nullptr;
     QVector<Mv2Conversation> pendingMv2Conversations_;
 #endif
     QAction *modelsButton_ = nullptr;

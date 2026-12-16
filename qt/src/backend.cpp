@@ -61,6 +61,8 @@ void Backend::start(const QString &program) {
     auto environment = QProcessEnvironment::systemEnvironment();
     if (!indexDirectory_.isEmpty() && !environment.contains("GENESYS_CPP_INDEX_DIR"))
         environment.insert("GENESYS_CPP_INDEX_DIR", indexDirectory_);
+    if (!knowledgeDirectory_.isEmpty() && !environment.contains("GENESYS_CPP_KNOWLEDGE_DIR"))
+        environment.insert("GENESYS_CPP_KNOWLEDGE_DIR", knowledgeDirectory_);
     if (!modelOverride_.isEmpty()) environment.insert("GENESYS_CPP_MODEL", modelOverride_);
     if (!preferredBackend_.isEmpty()) environment.insert("GENESYS_INFERENCE_BACKEND", preferredBackend_);
     if (preserveConfig_) {

@@ -1,6 +1,7 @@
 pub mod agent;
 pub mod api;
 pub mod books_catalog;
+pub mod books_memory;
 pub mod chunker;
 pub mod config;
 pub mod context_policy;

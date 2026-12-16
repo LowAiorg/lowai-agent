@@ -1,12 +1,185 @@
 use crate::chunker;
+use crate::languages_catalog::fold_accents;
 use crate::types::{ChunkOptions, ChunkStrategy, KnowledgeEntry};
 use anyhow::{Context, Result};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 
 const JSONL_FILENAME: &str = "knowledge_index.jsonl";
 const TOMBSTONES_FILENAME: &str = "knowledge_tombstones.jsonl";
+
+fn normalize_text(text: &str) -> String {
+    fold_accents(&text.to_lowercase())
+}
+
+fn is_stopword(token: &str) -> bool {
+    matches!(
+        token,
+        "a" | "al"
+            | "algo"
+            | "algun"
+            | "alguna"
+            | "algunas"
+            | "alguno"
+            | "algunos"
+            | "an"
+            | "and"
+            | "are"
+            | "as"
+            | "at"
+            | "by"
+            | "como"
+            | "con"
+            | "cual"
+            | "cuales"
+            | "cuando"
+            | "de"
+            | "del"
+            | "desde"
+            | "donde"
+            | "durante"
+            | "e"
+            | "el"
+            | "ella"
+            | "ellas"
+            | "ellos"
+            | "en"
+            | "entre"
+            | "era"
+            | "eran"
+            | "es"
+            | "esa"
+            | "esas"
+            | "ese"
+            | "eso"
+            | "esos"
+            | "esta"
+            | "estaba"
+            | "estado"
+            | "estamos"
+            | "estan"
+            | "estar"
+            | "estas"
+            | "este"
+            | "esto"
+            | "estos"
+            | "for"
+            | "from"
+            | "fue"
+            | "fueron"
+            | "ha"
+            | "habia"
+            | "han"
+            | "has"
+            | "hasta"
+            | "hay"
+            | "have"
+            | "her"
+            | "his"
+            | "in"
+            | "is"
+            | "it"
+            | "its"
+            | "la"
+            | "las"
+            | "le"
+            | "les"
+            | "lo"
+            | "los"
+            | "mas"
+            | "me"
+            | "mi"
+            | "mis"
+            | "mucho"
+            | "muy"
+            | "nada"
+            | "ni"
+            | "no"
+            | "nos"
+            | "not"
+            | "o"
+            | "of"
+            | "on"
+            | "or"
+            | "otra"
+            | "otro"
+            | "our"
+            | "para"
+            | "pero"
+            | "poco"
+            | "por"
+            | "porque"
+            | "que"
+            | "quien"
+            | "se"
+            | "ser"
+            | "si"
+            | "sin"
+            | "sobre"
+            | "son"
+            | "su"
+            | "sus"
+            | "te"
+            | "that"
+            | "the"
+            | "this"
+            | "ti"
+            | "tiene"
+            | "tienen"
+            | "to"
+            | "todo"
+            | "todos"
+            | "tu"
+            | "tus"
+            | "un"
+            | "una"
+            | "unas"
+            | "uno"
+            | "unos"
+            | "was"
+            | "were"
+            | "with"
+            | "y"
+            | "ya"
+            | "yo"
+            | "you"
+            | "your"
+    )
+}
+
+fn tokenize(text: &str) -> Vec<String> {
+    normalize_text(text)
+        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '+' || c == '#'))
+        .filter(|token| !token.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+fn query_terms(query: &str) -> Vec<String> {
+    let mut terms = Vec::new();
+    for token in tokenize(query) {
+        if is_stopword(&token) || terms.contains(&token) {
+            continue;
+        }
+        terms.push(token);
+        if terms.len() >= 32 {
+            break;
+        }
+    }
+    terms
+}
+
+fn folded_source_matches(source: &str, filter: &str) -> bool {
+    normalize_text(source).contains(&normalize_text(filter))
+}
+
+struct EntryCounts<'a> {
+    position: usize,
+    entry: &'a KnowledgeEntry,
+    content: Vec<usize>,
+    source: Vec<usize>,
+}
 
 #[derive(Debug, Clone)]
 pub struct ScoredEntry<'a> {
@@ -94,45 +267,108 @@ impl KnowledgeIndex {
         self.search_with_filter(query, limit, None)
     }
 
-    pub fn search_with_scores(&self, query: &str, limit: usize) -> Vec<ScoredEntry<'_>> {
-        let results = self.search(query, limit);
-        let query_lower = query.to_lowercase();
-        let query_words: Vec<&str> = query_lower.split_whitespace().collect();
+    fn search_scored_with_filter(
+        &self,
+        query: &str,
+        limit: usize,
+        source_filter: Option<&str>,
+    ) -> Vec<ScoredEntry<'_>> {
+        if limit == 0 || self.entries.is_empty() {
+            return Vec::new();
+        }
+        let terms = query_terms(query);
+        if terms.is_empty() {
+            return Vec::new();
+        }
+        let term_index: HashMap<&str, usize> = terms
+            .iter()
+            .enumerate()
+            .map(|(index, term)| (term.as_str(), index))
+            .collect();
+        let mut document_frequency = vec![0usize; terms.len()];
+        let mut candidates: Vec<EntryCounts<'_>> = Vec::new();
 
-        results
-            .into_iter()
-            .map(|entry| {
-                let content_lower = entry.content.to_lowercase();
-                let source_lower = entry.source.to_lowercase();
-                let id_lower = entry.id.to_lowercase();
-                let content_word_count = content_lower.split_whitespace().count().max(1);
-
-                let mut score: f32 = 0.0;
-                for w in &query_words {
-                    // Source matches: weight 20x
-                    let source_matches = source_lower.matches(w).count() as f32;
-                    score += source_matches * 20.0;
-
-                    // Exact word boundary matches in content: weight 50x
-                    let word_pattern = format!(" {}", w);
-                    let content_matches = content_lower.matches(w).count() as f32;
-                    let exact_matches = content_lower.matches(&word_pattern).count() as f32;
-                    let density_factor = (content_word_count + 99) / 200;
-
-                    // Bonus for exact word match
-                    score += exact_matches * 50.0;
-                    // Regular matches get lower weight
-                    let non_exact = (content_matches - exact_matches) * 30.0;
-                    score += non_exact / density_factor.max(1) as f32;
-
-                    // ID matches: weight 5x
-                    let id_matches = id_lower.matches(w).count() as f32;
-                    score += id_matches * 5.0;
+        for (position, entry) in self.entries.iter().enumerate() {
+            if let Some(filter) = source_filter
+                && !folded_source_matches(&entry.source, filter)
+            {
+                continue;
+            }
+            let mut content = vec![0usize; terms.len()];
+            let mut source = vec![0usize; terms.len()];
+            let mut matched = false;
+            for token in tokenize(&entry.content) {
+                if let Some(index) = term_index.get(token.as_str()) {
+                    content[*index] += 1;
+                    matched = true;
                 }
+            }
+            for token in tokenize(&entry.source) {
+                if let Some(index) = term_index.get(token.as_str()) {
+                    source[*index] += 1;
+                    matched = true;
+                }
+            }
+            if !matched {
+                continue;
+            }
+            for index in 0..terms.len() {
+                if content[index] > 0 || source[index] > 0 {
+                    document_frequency[index] += 1;
+                }
+            }
+            candidates.push(EntryCounts {
+                position,
+                entry,
+                content,
+                source,
+            });
+        }
 
-                ScoredEntry { entry, score }
+        let corpus = candidates.len() as f32;
+        let mut scored: Vec<(f32, usize, &KnowledgeEntry)> = candidates
+            .into_iter()
+            .map(|candidate| {
+                let mut distinct = 0usize;
+                let mut score = 0.0f32;
+                for (index, _term) in terms.iter().enumerate() {
+                    let content_tf = candidate.content[index] as f32;
+                    let source_tf = candidate.source[index] as f32;
+                    if content_tf == 0.0 && source_tf == 0.0 {
+                        continue;
+                    }
+                    distinct += 1;
+                    let idf =
+                        ((corpus + 1.0) / (document_frequency[index] as f32 + 1.0)).ln() + 1.0;
+                    let tf = content_tf + source_tf * 2.5;
+                    score += idf * (1.0 + tf.ln_1p());
+                }
+                if distinct > 0 {
+                    // Prefer entries covering more distinct query terms over a
+                    // single repeated token.
+                    score += distinct as f32;
+                    if terms.len() > 1 && distinct == terms.len() {
+                        score *= 1.25;
+                    }
+                }
+                (score, candidate.position, candidate.entry)
             })
+            .filter(|(score, _, _)| *score > 0.0)
+            .collect();
+        scored.sort_by(|a, b| {
+            b.0.partial_cmp(&a.0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| b.1.cmp(&a.1))
+        });
+        scored.truncate(limit);
+        scored
+            .into_iter()
+            .map(|(score, _, entry)| ScoredEntry { entry, score })
             .collect()
+    }
+
+    pub fn search_with_scores(&self, query: &str, limit: usize) -> Vec<ScoredEntry<'_>> {
+        self.search_scored_with_filter(query, limit, None)
     }
 
     pub fn search_with_filter(
@@ -141,69 +377,10 @@ impl KnowledgeIndex {
         limit: usize,
         source_filter: Option<&str>,
     ) -> Vec<&KnowledgeEntry> {
-        if query.is_empty() || self.entries.is_empty() {
-            return Vec::new();
-        }
-
-        let query_lower = query.to_lowercase();
-        let query_words: Vec<&str> = query_lower.split_whitespace().collect();
-
-        if query_words.is_empty() {
-            return Vec::new();
-        }
-
-        let mut scored: Vec<(i64, usize, &KnowledgeEntry)> = self
-            .entries
-            .iter()
-            .enumerate()
-            .filter_map(|(i, entry)| {
-                if let Some(filter) = source_filter {
-                    if !entry.source.to_lowercase().contains(&filter.to_lowercase()) {
-                        return None;
-                    }
-                }
-
-                let content_lower = entry.content.to_lowercase();
-                let source_lower = entry.source.to_lowercase();
-                let id_lower = entry.id.to_lowercase();
-
-                // At least one query word must appear in the content.
-                if !query_words.iter().any(|w| content_lower.contains(w)) {
-                    return None;
-                }
-
-                let content_word_count = content_lower.split_whitespace().count().max(1);
-
-                let mut score: i64 = 0;
-                for w in &query_words {
-                    // Source matches: weight 20x (much higher to prioritize relevant docs)
-                    let source_matches = source_lower.matches(w).count() as i64;
-                    score += source_matches * 20;
-
-                    // Exact word boundary matches in content: weight 50x
-                    let word_pattern = format!(" {}", w);
-                    let content_matches = content_lower.matches(w).count() as i64;
-                    let exact_matches = content_lower.matches(&word_pattern).count() as i64;
-                    let density_factor = (content_word_count + 99) / 200;
-
-                    // Bonus for exact word match (not substring like "rust" in "trust")
-                    score += exact_matches * 50;
-                    // Regular matches get lower weight
-                    let non_exact = (content_matches - exact_matches) * 30;
-                    score += non_exact / density_factor.max(1) as i64;
-
-                    // ID matches: weight 5x
-                    let id_matches = id_lower.matches(w).count() as i64;
-                    score += id_matches * 5;
-                }
-
-                Some((score, i, entry))
-            })
-            .collect();
-
-        scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
-        scored.truncate(limit);
-        scored.into_iter().map(|(_, _, e)| e).collect()
+        self.search_scored_with_filter(query, limit, source_filter)
+            .into_iter()
+            .map(|scored| scored.entry)
+            .collect()
     }
 
     pub fn len(&self) -> usize {
@@ -264,6 +441,10 @@ impl KnowledgeIndex {
 
     fn flush_jsonl(&self) -> Result<()> {
         let parent = self.jsonl_path.parent().unwrap_or(Path::new("."));
+        if !parent.exists() {
+            std::fs::create_dir_all(parent)
+                .context("Failed to create parent directory for knowledge_index.jsonl")?;
+        }
         let uuid = uuid::Uuid::new_v4();
         let temp_path = parent.join(format!(".tmp_{}", uuid));
 
@@ -776,6 +957,50 @@ mod tests {
         let results = index.search("python", 5);
         assert_eq!(results.len(), 2);
         assert_eq!(results[0].source, "a");
+    }
+
+    #[test]
+    fn search_normalizes_accents_delimiters_and_stopwords() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut index = KnowledgeIndex::load(dir.path()).unwrap();
+        index
+            .add_entry(make_entry(
+                "docs/python",
+                "Programación en C++ con café, listas y color_azul. Un osito.",
+            ))
+            .unwrap();
+        index
+            .add_entry(make_entry("docs/animal", "El oso vive en el bosque."))
+            .unwrap();
+
+        assert_eq!(index.search("programacion c++", 5).len(), 1);
+        assert_eq!(index.search("cafe", 5).len(), 1);
+        assert_eq!(index.search("(café)", 5).len(), 1);
+        assert_eq!(index.search("c++", 5).len(), 1);
+        assert_eq!(index.search("color", 5).len(), 0);
+        assert_eq!(index.search("oso", 5).len(), 1);
+        assert_eq!(index.search("oso", 5)[0].source, "docs/animal");
+        assert!(index.search("de la", 5).is_empty());
+    }
+
+    #[test]
+    fn search_prefers_distinct_terms_and_scores_are_consistent() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut index = KnowledgeIndex::load(dir.path()).unwrap();
+        index
+            .add_entry(make_entry("repeat", "python python python"))
+            .unwrap();
+        index
+            .add_entry(make_entry("distinct", "python list comprehension"))
+            .unwrap();
+        let results = index.search("python list", 5);
+        assert_eq!(results.len(), 2);
+        assert_eq!(results[0].source, "distinct");
+        let scored = index.search_with_scores("python list", 5);
+        assert_eq!(scored.len(), 2);
+        assert_eq!(scored[0].entry.source, "distinct");
+        assert!(scored[0].score > scored[1].score);
+        assert!(scored.iter().all(|item| item.score > 0.0));
     }
 
     #[test]

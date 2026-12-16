@@ -28,6 +28,10 @@ Las prioridades se separan en dos grupos:
 | P-08 | Endurecer la lectura del WAL MV2 | Un resto distinto de cero al final del WAL o tras el terminador se rechaza; un WAL vacío o relleno de ceros sigue siendo válido | Resuelto |
 | P-09 | Registrar estas prioridades en la verificación documental | El nuevo SDD se instala en el paquete, se enlaza desde la SDD maestra y pasa los validadores de documentación y ciclo de vida del `.deb` | Resuelto |
 | P-10 | Elegir el fragmento documental más pertinente en documentos largos | La ventana de 1200 caracteres maximiza términos distintos y coincidencias totales; consultas reales localizan `73 de 73` y `94,3` en lugar de la primera aparición | Resuelto |
+| P-11 | Mejorar recuperación de memoria documental | Búsqueda por tokens normalizados sin acentos, palabras vacías ni partes de otros términos; cobertura de términos distintos y TF-IDF consistente | Resuelto |
+| P-12 | Descargar libros de C/Python e integrarlos en MV2 | Catálogo de lenguajes con alias, descarga real HTML/PDF/EPUB, deduplicación por fuente/checksum, flush de `knowledge/*.mv2` y manifiesto; `/learn` y `/download-books` persisten antes de salir | Resuelto |
+| P-13 | Retirar la interfaz GTK y usar solo la app Qt | Eliminados frontend, pruebas, empaquetado y dependencias GTK; la app activa es `genesys-da` Qt | Resuelto |
+| P-14 | Integrar Memvid en la app Qt | Sidecar `genesys-da-memvid` instalado, menú Qt para aprender libros C/Python, buscar y reindexar memoria; el motor C++ consulta el índice del proyecto y el índice Memvid | Resuelto |
 
 ## Prioridades de medición pendiente
 
@@ -45,20 +49,33 @@ aceptación de la [SDD maestra](SDD-MAESTRO.md):
 
 ## Plan de comprobación y verificaciones ejecutadas
 
-- Suite CTest Qt completa: **34/34 passed** en `.build/qt-genesys`
-  (`ctest -j1`, 16,20 s), incluidas `engine-knowledge`, `mv2-preflight-test`,
-  `mv2-search-test`, `conversations-test` y `chat-render-test`; la nueva
-  entrada `inference-engine-real-docs` se omite sin `GENESYS_TEST_MODEL` y se
-  ejecutó manualmente con SmolLM3.
+- Suite CTest Qt completa: **36/36 passed** en `.build/qt-package`
+  (incluidas `inference-deepseek-v2-cpu/opencl_gen9`, `engine-knowledge`,
+  `mv2-preflight`, `mv2-search`, `conversations`, `chat-render` y el backend);
+  con `GENESYS_TEST_DEEPSEEK_V2` pasan las 36 entradas sin omisiones.
 - Prueba cruzada Rust: `mv2_qt_compat.rs` abre con `memvid-core` 2.0.140 un
   segmento escrito por Qt (`qt/tests/fixtures/qt-mv2-compat.mv2`) y comprueba
   URI, título y mensajes; pasó.
 - Prueba de etiquetas de rol Rust: pasó.
-- Suite Rust de `memvid-agent-core`: **450 passed, 0 failed** con
-  `cargo test --locked --lib -- --test-threads=1`.
+- Suite Rust de `memvid-agent-core`: **455 passed, 0 failed** con
+  `cargo test --locked --lib -- --test-threads=1`; la prueba de integración
+  `memvid_cli` también pasa.
 - Suite Rust de la raíz (`genesys-da-backend`): **4 passed, 0 failed** con
   `cargo test --locked -- --test-threads=1`; la prueba cruzada
   `mv2_qt_compat` también pasó por separado.
+- Recuperación de memoria documental: `KnowledgeIndex` usa tokens normalizados,
+  pliega acentos, filtra palabras vacías, exige términos completos y puntúa por
+  cobertura + TF-IDF. Pruebas nuevas de acentos, delimitadores, `oso` frente a
+  `osito`, `color` frente a `color_azul`, palabras vacías y orden de resultados.
+- Libros a MV2: `download_and_ingest_language_books` resuelve alias
+  (`c`, `cpp`, `python`, `py`), descarga recursos reales HTML/PDF/EPUB, indexa
+  fragmentos deduplicados por fuente y checksum y llama a `flush_knowledge()`
+  para crear `knowledge/*.mv2` y actualizar `manifest.json`. La prueba local
+  HTTP verifica descarga, segmento MV2, manifiesto, deduplicación y `unlearn`.
+  `memvid-agent-core` lib: **455 passed, 0 failed**; la prueba de integración
+  `memvid_cli` valida el sidecar `genesys-da-memvid` (descarga, búsqueda y
+  reconstrucción desde MV2).
+- Integración Qt/Memvid: la app busca `genesys-da-memvid` (`GENESYS_MEMVID_BIN`, `engine/` o `PATH`), guarda la memoria en `$GENESYS_QT_HOME/memvid`, pasa `GENESYS_CPP_KNOWLEDGE_DIR` al motor junto con el índice del proyecto y ofrece acciones para aprender libros de C/Python, buscar y reindexar. La interfaz GTK/Python y su paquete `.deb` histórico fueron eliminados.
 - Validación documental: `python3 scripts/ci/check_docs.py .` y
   `python3 scripts/ci/check_sdd.py --self-test` pasaron.
 - Si hay paquete `.deb`, comprobar el contenido y el ciclo de vida con

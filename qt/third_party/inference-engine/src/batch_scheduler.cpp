@@ -28,6 +28,7 @@ struct BatchScheduler::Job {
     bool active = false;
     bool done = false;
     bool pin = false;
+    bool released = false;
     std::shared_ptr<std::atomic<bool>> cancel;
     std::unique_ptr<Sampler> sampler;
     std::unique_ptr<StopController> stop;
@@ -408,6 +409,8 @@ void BatchScheduler::release_slot_locked(const std::shared_ptr<Job> & job) {
     } else {
         free_slots_.push_back(job->slot);
     }
+    job->released = true;
+    release_cv_.notify_all();
 }
 
 void BatchScheduler::loop() {
@@ -562,6 +565,12 @@ void BatchScheduler::run(const Request & request, GenerationResult & result,
             finished = true;
             break;
         }
+    }
+    {
+        // Return only after the scheduler has released the slot and updated
+        // the pinned-session/prefix-cache bookkeeping observed by stats().
+        std::unique_lock<std::mutex> lock(mutex_);
+        release_cv_.wait(lock, [&] { return job->released; });
     }
     {
         std::lock_guard<std::mutex> lock(job->mutex);

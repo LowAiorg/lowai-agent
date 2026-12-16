@@ -36,11 +36,6 @@ REQUIRED = [
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
-    "genesys_da.py",
-    "system_tools.py",
-    "agent_loop.py",
-    "conversation_store.py",
-    "voz.py",
     "src/main.rs",
     "memvid-agent-core/Cargo.toml",
     "memvid-agent-core/config.example.json",
@@ -50,7 +45,6 @@ REQUIRED = [
     "qt/third_party/inference-engine/kernels/gen9/llama_ops.cl",
     "qt/tests/inference_engine_smoke.py",
     "scripts/ci/check_sdd.py",
-    "scripts/ci/check_deb_sdd.py",
     "scripts/ci/record_genesys_evidence.py",
     "scripts/ci/verify.sh",
     "scripts/ci/check-docs.sh",
@@ -63,11 +57,9 @@ DOC_FILES = ["docs/SDD-MAESTRO.md", "docs/SDD-PENDIENTES.md",
 
 WORKFLOWS = {
     ".github/workflows/ci.yml": [
-        "python3-gi", "gir1.2-gtk-3.0",
         "Backend tests", "Engine tests", "Python tests",
     ],
     ".gitea/workflows/ci.yml": [
-        "python3-gi", "gir1.2-gtk-3.0",
         "Backend tests", "Engine tests", "Python tests",
     ],
     ".github/workflows/verify.yml": ["scripts/ci/verify.sh"],
@@ -84,7 +76,6 @@ WORKFLOWS = {
 PACKAGING_SCRIPTS = [
     "compilar-gpu.sh",
     "compilar-portable.sh",
-    "crear-deb.sh",
     "descargar-modelo.sh",
     "iniciar.sh",
     "instalar-qt-inference-engine.sh",

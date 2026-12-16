@@ -1,8 +1,9 @@
-use crate::books_catalog::{BooksCatalog, prepare_knowledge_from_books};
+use crate::books_memory::LanguageBookIngestion;
 use crate::chunker;
 use crate::config::Config;
 use crate::context_policy::ContextPolicy;
 use crate::generation::{self, RagEntryDebug};
+use crate::languages_catalog::{LanguagesCatalog, download_language_resources};
 use crate::llama::context::LlamaContext;
 use crate::memvid::writer::MemvidWriter;
 use crate::prompt::{ChatTemplate, DEFAULT_DEVELOPER_PROMPT, PromptBuilder};
@@ -13,7 +14,7 @@ use crate::types::{
     Message, MessageRole, WriterConfig,
 };
 use crate::web_fetcher::WebFetcher;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use chrono::Utc;
 use uuid::Uuid;
 
@@ -628,21 +629,52 @@ impl Agent {
         Ok(removed)
     }
 
-    /// Download and ingest free programming books for a language from EbookFoundation index.
-    /// Returns the number of resources included in the ingested knowledge snippet.
-    pub fn download_and_ingest_books(&mut self, language: &str, limit: usize) -> Result<usize> {
-        let catalog = BooksCatalog::fetch()?;
-        let books = catalog.get_language_books(language).ok_or_else(|| {
-            anyhow::anyhow!(format!("Language '{}' not found in catalog", language))
-        })?;
-
-        let knowledge = prepare_knowledge_from_books(&books, limit);
-        let source = format!("free-programming-books:{}", language);
-        if self.store_knowledge_dedup(&source, &knowledge)? {
-            Ok(std::cmp::min(limit, books.resources.len()))
-        } else {
-            Ok(0)
+    /// Download real book/document resources for a language, chunk them,
+    /// index them, and flush the new knowledge segments to MV2.
+    pub fn download_and_ingest_language_books(
+        &mut self,
+        language: &str,
+        limit: usize,
+    ) -> Result<LanguageBookIngestion> {
+        anyhow::ensure!(limit > 0, "El límite de recursos debe ser positivo");
+        let data_dir = self.memory.playlist.config.data_dir.clone();
+        let catalog = LanguagesCatalog::load_or_fetch(&data_dir)?;
+        let entry = catalog
+            .find(language)
+            .with_context(|| format!("Language '{}' not found in catalog", language))?;
+        let resources_requested = limit.min(entry.resources.len());
+        let downloaded = download_language_resources(entry, resources_requested)?;
+        let mut chunks_indexed = 0usize;
+        let mut chunks_skipped = 0usize;
+        let mut ingested_sources = std::collections::HashSet::new();
+        for item in &downloaded {
+            if self.store_knowledge_dedup(&item.source, &item.content)? {
+                chunks_indexed += 1;
+                ingested_sources.insert(item.source.clone());
+            } else {
+                chunks_skipped += 1;
+            }
         }
+        if chunks_indexed > 0 {
+            // Ensure the downloaded books are present in knowledge/*.mv2 and
+            // in the manifest before returning to the caller.
+            self.flush_knowledge()?;
+        }
+        Ok(LanguageBookIngestion {
+            language_key: entry.key.clone(),
+            language_name: entry.name.clone(),
+            resources_requested,
+            resources_ingested: ingested_sources.len(),
+            chunks_indexed,
+            chunks_skipped,
+        })
+    }
+
+    /// Compatibility wrapper returning the number of resources incorporated.
+    pub fn download_and_ingest_books(&mut self, language: &str, limit: usize) -> Result<usize> {
+        Ok(self
+            .download_and_ingest_language_books(language, limit)?
+            .resources_ingested)
     }
 
     pub fn reindex_from_mv2(&mut self, data_dir: &std::path::Path) -> Result<()> {
@@ -1179,5 +1211,83 @@ mod tests {
             .unwrap();
         let summary = agent.memory_summary().unwrap();
         assert!(summary.contains("1 indexadas"));
+    }
+
+    #[test]
+    fn download_books_ingests_chunks_into_mv2_and_deduplicates() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = [0u8; 1024];
+                let _ = stream.read(&mut request);
+                let body = "<html><body><h1>Python</h1><p>Las listas de Python permiten recorrer colecciones y comprender el código.</p></body></html>";
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                stream.write_all(response.as_bytes()).unwrap();
+                stream.flush().unwrap();
+            }
+        });
+
+        let dir = tempfile::tempdir().unwrap();
+        let url = format!("http://{address}/python.html");
+        let catalog = serde_json::json!([{
+            "key": "python",
+            "name": "Python",
+            "resources": [{"title": "Mini Python", "url": url}]
+        }]);
+        std::fs::write(
+            dir.path().join("languages_catalog.json"),
+            serde_json::to_string(&catalog).unwrap(),
+        )
+        .unwrap();
+        let mut agent = test_agent(dir.path());
+
+        let first = agent.download_and_ingest_language_books("py", 1).unwrap();
+        assert_eq!(first.language_key, "python");
+        assert_eq!(first.resources_requested, 1);
+        assert_eq!(first.resources_ingested, 1);
+        assert!(first.chunks_indexed >= 1);
+        assert_eq!(first.chunks_skipped, 0);
+        assert!(agent.knowledge_count() >= 1);
+        assert!(!agent.search_knowledge("listas", 5).is_empty());
+        let knowledge_segments: Vec<_> = std::fs::read_dir(dir.path().join("knowledge"))
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.path().extension().and_then(|s| s.to_str()) == Some("mv2"))
+            .collect();
+        assert!(
+            !knowledge_segments.is_empty(),
+            "the downloaded book must be flushed to knowledge/*.mv2"
+        );
+        let manifest: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.path().join("manifest.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(
+            !manifest["knowledge_segments"]
+                .as_array()
+                .unwrap()
+                .is_empty(),
+            "the knowledge MV2 segment must be recorded in manifest.json"
+        );
+
+        let second = agent
+            .download_and_ingest_language_books("Python", 1)
+            .unwrap();
+        assert_eq!(second.chunks_indexed, 0);
+        assert!(second.chunks_skipped >= 1);
+
+        let removed = agent.unlearn_language("python").unwrap();
+        assert!(removed >= 1);
+        assert_eq!(agent.knowledge_count(), 0);
+        server.join().unwrap();
     }
 }

@@ -1,5 +1,7 @@
 # Registro histórico de pruebas, catálogo y licencias
 
+> La interfaz GTK/Python histórica fue retirada. Genesys Desktop Agent usa la aplicación Qt y la memoria Memvid se integra mediante el sidecar `genesys-da-memvid`.
+
 Este archivo conserva las matrices de la migración y el índice de pruebas de
 diciembre de 2026. Las cifras, cantidades de modelos y estados de cada campaña
 corresponden a su fecha. El catálogo incorporó LFM2.5-230M después de la serie

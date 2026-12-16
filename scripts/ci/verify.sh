@@ -7,8 +7,7 @@
 #
 # Environment:
 #   LLAMA_LOCAL_LIBS      reuse prebuilt llama.cpp static libraries
-#   GENESYS_DEB             also validate this .deb against the tree
-#   GENESYS_DEB_INSTALLED=1 also validate the installed package in /usr
+#   GENESYS_DEB             also validate this Qt .deb against the tree
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -46,14 +45,9 @@ step "SDD: check_sdd --strict-sources"
 step "SDD: self-test"
 /usr/bin/python3 scripts/ci/check_sdd.py --self-test
 
-if [[ "${GENESYS_DEB_INSTALLED:-0}" == "1" ]]; then
-    step "SDD: paquete instalado"
-    /usr/bin/python3 scripts/ci/check_deb_sdd.py --installed
-fi
-
 if [[ -n "${GENESYS_DEB:-}" ]]; then
-    step "SDD: paquete .deb"
-    /usr/bin/python3 scripts/ci/check_deb_sdd.py "$GENESYS_DEB"
+    step "SDD: paquete .deb Qt"
+    "$ROOT/scripts/ci/check-qt-deb.sh" "$GENESYS_DEB"
 fi
 
 step "Documentation checks"

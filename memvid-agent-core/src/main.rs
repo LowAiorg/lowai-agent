@@ -453,6 +453,9 @@ fn main() -> Result<()> {
                         added += 1;
                     }
                 }
+                if added > 0 {
+                    a.flush_knowledge()?;
+                }
                 added
             };
             spinner.finish_and_clear();
@@ -1139,22 +1142,29 @@ fn main() -> Result<()> {
 
             let result = {
                 let mut a = agent.lock().unwrap();
-                a.download_and_ingest_books(lang, limit)
+                a.download_and_ingest_language_books(lang, limit)
             };
 
             spinner.finish_and_clear();
 
             match result {
-                Ok(count) => {
-                    config.languages.mark_installed(lang);
+                Ok(summary) => {
+                    config.languages.mark_installed(&summary.language_key);
                     if let Err(e) = config.save() {
                         eprintln!("{} No se pudo guardar la configuración: {}", "✗".red(), e);
                     }
                     println!(
-                        "{} Ingested {} resource(s) for '{}'.",
+                        "{} {} libros de {}: {} recursos, {} fragmentos indexados en MV2 ({} ya presentes).",
                         "✓".green(),
-                        count,
-                        lang.bold()
+                        if summary.resources_ingested > 0 {
+                            "Descargados"
+                        } else {
+                            "Sin nuevos"
+                        },
+                        summary.language_name.bold(),
+                        summary.resources_ingested,
+                        summary.chunks_indexed,
+                        summary.chunks_skipped
                     );
                 }
                 Err(e) => {

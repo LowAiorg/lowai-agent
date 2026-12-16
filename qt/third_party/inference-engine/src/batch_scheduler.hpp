@@ -138,6 +138,7 @@ private:
 
     mutable std::mutex mutex_;
     std::condition_variable cv_;
+    std::condition_variable release_cv_;
     std::vector<std::deque<std::shared_ptr<Job>>> pending_;
     std::vector<std::shared_ptr<Job>> active_;
     std::vector<int64_t> free_slots_;

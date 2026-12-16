@@ -23,6 +23,7 @@ private slots:
     void classifiesReplyAvatars();
 #ifdef GENESYS_UI_MV2
     void exportsVisibleConversationToMv2();
+    void exposesMemvidMemoryActions();
 #endif
     void rejectedModelProposalDoesNotWrite();
     void composerHandlesEnterAndShiftEnter();
@@ -226,6 +227,21 @@ void ChatRenderTest::classifiesReplyAvatars() {
 }
 
 #ifdef GENESYS_UI_MV2
+void ChatRenderTest::exposesMemvidMemoryActions() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    qputenv("GENESYS_QT_HOME", directory.path().toUtf8());
+    qputenv("GENESYS_BACKEND", "/bin/cat");
+    qunsetenv("GENESYS_ENGINE");
+    ChatWindow window;
+    for (const auto *name : {"learn-books", "search-memvid", "reindex-memvid"}) {
+        auto *action = window.findChild<QAction *>(name);
+        QVERIFY2(action, name);
+        QVERIFY2(action->isEnabled(), name);
+    }
+    qunsetenv("GENESYS_BACKEND");
+}
+
 void ChatRenderTest::exportsVisibleConversationToMv2() {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());

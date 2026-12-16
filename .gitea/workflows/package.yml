@@ -21,9 +21,28 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build qt6-base-dev libzstd-dev libicu-dev ocl-icd-opencl-dev python3 dpkg-dev ca-certificates openssl
 
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.0
+
+      - name: Compilar sidecar Memvid
+        run: |
+          cmake -B .build/memvid-llama -S memvid-agent-core/llama-cpp-turboquant \
+            -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_SERVER=OFF -DBUILD_SHARED_LIBS=OFF -DGGML_CUDA=OFF \
+            -DGGML_METAL=OFF -DGGML_VULKAN=OFF -DGGML_NATIVE=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build .build/memvid-llama --config Release -j"$(nproc)"
+          mkdir -p .build/memvid-libs
+          find .build/memvid-llama -name '*.a' -exec cp {} .build/memvid-libs/ \;
+          LLAMA_LOCAL_LIBS="$PWD/.build/memvid-libs" \
+            cargo build --release --locked --manifest-path memvid-agent-core/Cargo.toml --bin genesys-da-memvid
+
       - name: Compilar Genesys Desktop Agent Qt y su motor
         run: |
-          cmake -S qt -B .build/qt-package -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_REQUIRE_FIND_PACKAGE_OpenCL=ON -DGENESYS_ENABLE_DEB=ON
+          cmake -S qt -B .build/qt-package -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_REQUIRE_FIND_PACKAGE_OpenCL=ON -DGENESYS_ENABLE_DEB=ON \
+            -DGENESYS_MEMVID_BINARY="$PWD/memvid-agent-core/target/release/genesys-da-memvid"
           cmake --build .build/qt-package --parallel 2
           ctest --test-dir .build/qt-package --output-on-failure --timeout 60
 
