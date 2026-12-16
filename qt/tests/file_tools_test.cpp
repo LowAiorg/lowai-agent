@@ -12,6 +12,7 @@ private slots:
     void rejectsPathsOutsideProject();
     void readsAndCreatesWithoutOverwrite();
     void rejectsSensitiveSymlinksAndBinary();
+    void editsOverwritesAndDeletes();
 };
 
 void FileToolsTest::listsSelectedProject() {
@@ -52,6 +53,21 @@ void FileToolsTest::rejectsSensitiveSymlinksAndBinary() {
     QVERIFY(!FileTools::createFile(root.path(), "enlace/salida.txt", "no").ok);
     QVERIFY(!QFile::exists(outside.filePath("salida.txt")));
     QVERIFY(!FileTools::readFile(root.path(), "../secreto").ok);
+}
+
+void FileToolsTest::editsOverwritesAndDeletes() {
+    QTemporaryDir root;
+    QVERIFY(QDir().mkdir(root.filePath("src")));
+    QVERIFY(FileTools::createFile(root.path(), "src/notas.txt", "hola mundo\n").ok);
+    QVERIFY(FileTools::editFile(root.path(), "src/notas.txt", "hola", "adiós").ok);
+    QCOMPARE(FileTools::readFile(root.path(), "src/notas.txt").text.contains("adiós mundo"), true);
+    QVERIFY(!FileTools::editFile(root.path(), "src/notas.txt", "no-existe", "x").ok);
+    QVERIFY(FileTools::writeFile(root.path(), "src/notas.txt", "nuevo\n").ok);
+    QCOMPARE(FileTools::readFile(root.path(), "src/notas.txt").text.contains("nuevo"), true);
+    QVERIFY(!FileTools::writeFile(root.path(), ".git/config", "x").ok);
+    QVERIFY(FileTools::deleteFile(root.path(), "src/notas.txt").ok);
+    QVERIFY(!QFile::exists(root.filePath("src/notas.txt")));
+    QVERIFY(!FileTools::deleteFile(root.path(), "src").ok);
 }
 
 void FileToolsTest::rejectsPathsOutsideProject() {

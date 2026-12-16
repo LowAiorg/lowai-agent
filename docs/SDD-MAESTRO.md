@@ -1,7 +1,8 @@
 # Genesys Desktop Agent · SDD de latencia en conversaciones de varios turnos
 
 Las prioridades pendientes de código y de medición se mantienen en el
-[SDD de pendientes](SDD-PENDIENTES.md).
+[SDD de pendientes](SDD-PENDIENTES.md). El modo agente unificado y sus permisos
+se especifican en el [SDD del modo agente](SDD-AGENTE.md).
 
 ## Objetivo y alcance
 

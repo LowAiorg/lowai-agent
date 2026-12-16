@@ -26,7 +26,8 @@ public:
     bool prime(const QJsonArray &history, const QJsonObject &memory,
                const QJsonObject &forgotten, const QString &conversation,
                const QJsonObject &shared = {});
-    bool sendPlan(const QString &system, const QString &text, const QString &id);
+    bool sendPlan(const QString &system, const QString &text, const QString &id,
+                  const QJsonObject &schema = {});
     bool indexProject(const QString &path);
     void setIndexDirectory(const QString &path) { indexDirectory_ = path; }
     void setKnowledgeDirectory(const QString &path) { knowledgeDirectory_ = path; }

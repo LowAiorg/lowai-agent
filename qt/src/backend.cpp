@@ -153,9 +153,11 @@ void Backend::cancel() {
     });
 }
 
-bool Backend::sendPlan(const QString &system, const QString &text, const QString &id) {
+bool Backend::sendPlan(const QString &system, const QString &text, const QString &id,
+                       const QJsonObject &schema) {
     if (!ready_ || busy_ || id.isEmpty()) return false;
-    const QJsonObject request{{"action", "plan"}, {"system", system}, {"text", text}, {"id", id}, {"max_tokens", 1024}, {"temperature", 0.1}};
+    QJsonObject request{{"action", "plan"}, {"system", system}, {"text", text}, {"id", id}, {"max_tokens", 1024}, {"temperature", 0.1}};
+    if (!schema.isEmpty()) request.insert("schema", schema);
     planId_ = id;
     busy_ = true;
     if (!writeRequest(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n')) return false;

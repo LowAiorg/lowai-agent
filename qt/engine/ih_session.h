@@ -122,7 +122,7 @@ public:
                       const std::string &conversation = {},
                       const MemoryFacts &sharedMemory = {});
     bool generatePlan(const std::string &system, const std::string &text,
-                      GenerationOutput *output);
+                      GenerationOutput *output, const std::string &schemaJson = {});
     // Prefills the stable system + memory prefix of a conversation so the first
     // turn can restore it instead of processing it again.
     bool prime(const std::vector<HistoryEntry> &history,

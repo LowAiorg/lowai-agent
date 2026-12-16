@@ -34,7 +34,7 @@ done <"$work/removed"
 while IFS= read -r file; do
     case "$file" in
         usr/share/doc/genesys-da/REGISTRO-HISTORICO.md) ;;
-        usr/share/doc/genesys-da/SDD-PENDIENTES.md|usr/share/doc/genesys-da/DEEPSEEK-V2.md) ;;
+        usr/share/doc/genesys-da/SDD-PENDIENTES.md|usr/share/doc/genesys-da/SDD-AGENTE.md|usr/share/doc/genesys-da/DEEPSEEK-V2.md) ;;
         usr/share/doc/genesys-da/SMOLLM3-OPENCL.md|usr/share/doc/genesys-da/evidencias/smollm3-opencl-2026-12-15.json|usr/share/doc/genesys-da/evidencias/smollm3-opencl-2026-12-15-experimentos.jsonl) ;;
         usr/share/doc/genesys-da/evidencias/latencia-2026-12-14/*.jsonl|usr/share/doc/genesys-da/evidencias/latencia-2026-12-14/huellas.json) ;;
         usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/control-cpu-*.jsonl) ;;
@@ -57,6 +57,7 @@ test -x "$root/usr/bin/genesys-da-inference-engine"
 test -x "$root/usr/bin/genesys-da-memvid"
 test -s "$root/usr/share/doc/genesys-da/SDD-MAESTRO.md"
 test -s "$root/usr/share/doc/genesys-da/SDD-PENDIENTES.md"
+test -s "$root/usr/share/doc/genesys-da/SDD-AGENTE.md"
 test -s "$root/usr/share/doc/genesys-da/REGISTRO-HISTORICO.md"
 test -s "$root/usr/share/doc/genesys-da/SMOLLM3-OPENCL.md"
 test -s "$root/usr/share/doc/genesys-da/DEEPSEEK-V2.md"

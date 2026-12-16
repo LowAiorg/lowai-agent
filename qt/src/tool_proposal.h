@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 #include <QString>
+#include "agent_tools.h"
 
 namespace ToolProposal {
 struct Action { bool valid = false; bool final = false; QString name; QJsonObject args; QString text; QString error; };
@@ -12,4 +13,5 @@ Action parse(const QString &response);
 // is the slowest part of a turn.
 Action fastRoute(const QString &request);
 QString systemPrompt();
+QString systemPrompt(const AgentTools::Permissions &permissions);
 }

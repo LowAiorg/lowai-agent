@@ -3,6 +3,7 @@
 #include "message_content.h"
 #include "file_tools.h"
 #include "tool_proposal.h"
+#include "agent_tools.h"
 #include "model_dialog.h"
 #ifdef GENESYS_UI_MV2
 #include "mv2_writer.h"
@@ -19,6 +20,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QComboBox>
+#include <QCheckBox>
 #include <QBuffer>
 #include <QDateTime>
 #include <QDialog>
@@ -27,6 +29,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QImageReader>
@@ -259,6 +262,10 @@ public:
             "Permite que Genesys Desktop Agent proponga operaciones sobre archivos. Tú confirmas cada operación.");
         agentButton_->setObjectName("tool-mode");
         agentButton_->setCheckable(true);
+        agentPermissionsButton_ = addAction(projectMenu, "&Permisos del agente…", QStyle::SP_FileDialogDetailedView,
+            "Elige qué herramientas puede usar el modo agente y configura el servidor MCP opcional.");
+        agentPermissionsButton_->setObjectName("agent-permissions");
+        connect(agentPermissionsButton_, &QAction::triggered, this, [this] { showAgentPermissions(); });
         speechAction_ = addAction(viewMenu, "&Leer respuestas en voz alta", QStyle::SP_MediaVolume,
             "Lee las respuestas nuevas en español mediante Speech Dispatcher.");
         speechAction_->setObjectName("speak-answers");
@@ -647,6 +654,7 @@ public:
             const QSignalBlocker blocker(shareMemory_);
             shareMemory_->setChecked(saved.value("memory/shared", false).toBool());
         }
+        loadAgentPermissions(saved);
         const auto environmentBackend = qEnvironmentVariable("GENESYS_INFERENCE_BACKEND", qEnvironmentVariable("GENESYS_IH_BACKEND")).trimmed();
         backend_.setPreferredBackend(environmentBackend.isEmpty()
                                          ? saved.value("engine/backend", "cpu").toString()
@@ -919,7 +927,8 @@ La búsqueda es local y no necesita conexión una vez descargados los libros.</l
 <li><b>Leer archivo…:</b> muestra un archivo de la carpeta del proyecto en el chat.</li>
 <li><b>Crear archivo…:</b> pide ruta relativa y contenido, muestra una confirmación y nunca sobrescribe un archivo existente.</li>
 <li><b>Indexar proyecto:</b> prepara los archivos del proyecto para recuperar fragmentos relacionados con tus preguntas. El índice se guarda en <code>$GENESYS_QT_HOME/index</code>.</li>
-<li><b>Modo herramientas:</b> permite que el modelo proponga listar, leer o crear archivos. Cada operación se confirma; hay un límite de pasos y se rechazan repeticiones. Si cancelas una confirmación, no se escribe nada.</li>
+<li><b>Modo herramientas:</b> permite que el modelo proponga herramientas del agente. Las herramientas disponibles y sus permisos se ajustan en <b>Proyecto → Permisos del agente…</b>: lectura y búsqueda (<code>fs.list</code>, <code>fs.read</code>, <code>fs.glob</code>, <code>fs.grep</code>, <code>fs.tree</code>, <code>fs.outline</code>, <code>fs.file_info</code>), creación (<code>fs.create</code>), edición/sobrescritura (<code>fs.write</code>, <code>fs.edit</code>), borrado (<code>fs.delete</code>), shell/pruebas/builds (<code>shell.run</code>, <code>project.tests</code>, <code>run_build</code>), Git (<code>git.status/diff/log/branch/add/commit/push/pull</code>), red y descargas (<code>web.fetch</code>, <code>web.download</code>, <code>web.search</code>), MCP (<code>mcp.list/call/read_resource/get_prompt</code>), sistema (<code>host.*</code>), sandbox Python con bubblewrap (<code>sandbox.run</code>) y tareas persistentes (<code>todo.read/write</code>). Las operaciones sensibles piden confirmación; hay un límite de pasos y se rechazan repeticiones. Si cancelas una confirmación, no se ejecuta nada. Por defecto las capacidades peligrosas están desactivadas y se activan de forma explícita.</li>
+<li><b>MCP:</b> en <b>Permisos del agente…</b> se configura un comando stdio o una URL HTTP de servidor MCP. El token opcional se lee de <code>GENESYS_MCP_TOKEN</code>. Las herramientas MCP se ejecutan bajo el permiso MCP y siempre piden confirmación.</li>
 </ul>
 
 <h2 style="color:#c6b7ff">7. Voz, dictado e imágenes</h2>
@@ -1000,6 +1009,119 @@ Pregunta usando palabras que aparezcan en el libro y asegúrate de que el motor 
         dialog->setIconPixmap(QIcon(":/genesys-da/app").pixmap(84, 84));
         dialog->open();
     }
+
+    void loadAgentPermissions(const QSettings &saved) {
+        agentPermissions_ = AgentTools::Permissions{};
+        agentPermissions_.files = saved.value("agent/files", true).toBool();
+        agentPermissions_.create = saved.value("agent/create", true).toBool();
+        agentPermissions_.edit = saved.value("agent/edit", false).toBool();
+        agentPermissions_.remove = saved.value("agent/delete", false).toBool();
+        agentPermissions_.shell = saved.value("agent/shell", false).toBool();
+        agentPermissions_.git = saved.value("agent/git", false).toBool();
+        agentPermissions_.network = saved.value("agent/network", false).toBool();
+        agentPermissions_.mcp = saved.value("agent/mcp", false).toBool();
+        agentPermissions_.host = saved.value("agent/host", false).toBool();
+        agentPermissions_.sandbox = saved.value("agent/sandbox", false).toBool();
+        agentPermissions_.todo = saved.value("agent/todo", true).toBool();
+        mcpServer_ = qEnvironmentVariable("GENESYS_MCP_SERVER").trimmed().isEmpty()
+                         ? saved.value("agent/mcp_server").toString()
+                         : qEnvironmentVariable("GENESYS_MCP_SERVER").trimmed();
+    }
+
+    void saveAgentPermissions() {
+        QSettings saved(previewDirectory() + "/settings.ini", QSettings::IniFormat);
+        saved.setValue("agent/files", agentPermissions_.files);
+        saved.setValue("agent/create", agentPermissions_.create);
+        saved.setValue("agent/edit", agentPermissions_.edit);
+        saved.setValue("agent/delete", agentPermissions_.remove);
+        saved.setValue("agent/shell", agentPermissions_.shell);
+        saved.setValue("agent/git", agentPermissions_.git);
+        saved.setValue("agent/network", agentPermissions_.network);
+        saved.setValue("agent/mcp", agentPermissions_.mcp);
+        saved.setValue("agent/mcp_server", mcpServer_);
+        saved.setValue("agent/host", agentPermissions_.host);
+        saved.setValue("agent/sandbox", agentPermissions_.sandbox);
+        saved.setValue("agent/todo", agentPermissions_.todo);
+        saved.sync();
+    }
+
+    QString mcpServerValue() const {
+        const auto env = qEnvironmentVariable("GENESYS_MCP_SERVER").trimmed();
+        return env.isEmpty() ? mcpServer_ : env;
+    }
+
+    QString mcpTokenValue() const {
+        return qEnvironmentVariable("GENESYS_MCP_TOKEN").trimmed();
+    }
+
+    AgentTools::Context agentContext() const {
+        AgentTools::Context context;
+        context.workspace = projectRoot_;
+        context.stateDirectory = previewDirectory() + "/agent";
+        context.mcpServer = mcpServerValue();
+        context.mcpToken = mcpTokenValue();
+        context.mcpTimeoutSeconds = 30;
+        context.permissions = agentPermissions_;
+        return context;
+    }
+
+    void showAgentPermissions() {
+        QDialog dialog(this);
+        dialog.setWindowTitle("Permisos del agente");
+        dialog.setObjectName("agent-permissions-dialog");
+        auto *layout = new QVBoxLayout(&dialog);
+        auto *intro = new QLabel("Marca las capacidades que el modo herramientas puede usar. "
+                                 "Las operaciones sensibles seguirán pidiendo confirmación.", &dialog);
+        intro->setWordWrap(true);
+        layout->addWidget(intro);
+        auto *form = new QFormLayout;
+        auto addCheck = [&](const QString &label, bool checked) {
+            auto *box = new QCheckBox(label, &dialog);
+            box->setChecked(checked);
+            form->addRow(box);
+            return box;
+        };
+        auto *files = addCheck("Lectura y búsqueda en el proyecto", agentPermissions_.files);
+        auto *create = addCheck("Crear archivos nuevos", agentPermissions_.create);
+        auto *edit = addCheck("Editar o sobrescribir archivos existentes", agentPermissions_.edit);
+        auto *remove = addCheck("Eliminar archivos", agentPermissions_.remove);
+        auto *shell = addCheck("Ejecutar shell, pruebas y builds", agentPermissions_.shell);
+        auto *git = addCheck("Usar Git (estado, diff, add, commit, push, pull)", agentPermissions_.git);
+        auto *network = addCheck("Acceder a red, buscar y descargar URLs", agentPermissions_.network);
+        auto *mcp = addCheck("Usar servidor MCP configurado", agentPermissions_.mcp);
+        auto *host = addCheck("Consultar sensores del sistema (CPU, memoria, disco, red, fecha)", agentPermissions_.host);
+        auto *sandbox = addCheck("Ejecutar Python en sandbox (bubblewrap, sin red)", agentPermissions_.sandbox);
+        auto *todo = addCheck("Usar lista de tareas persistente", agentPermissions_.todo);
+        auto *server = new QLineEdit(mcpServerValue(), &dialog);
+        server->setObjectName("mcp-server");
+        server->setPlaceholderText("python3 servidor_mcp.py o http://127.0.0.1:8077/mcp");
+        form->addRow("Servidor MCP (opcional):", server);
+        layout->addLayout(form);
+        auto *note = new QLabel("El token MCP opcional se lee de la variable GENESYS_MCP_TOKEN.", &dialog);
+        note->setWordWrap(true);
+        layout->addWidget(note);
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        layout->addWidget(buttons);
+        if (dialog.exec() != QDialog::Accepted) return;
+        agentPermissions_.files = files->isChecked();
+        agentPermissions_.create = create->isChecked();
+        agentPermissions_.edit = edit->isChecked();
+        agentPermissions_.remove = remove->isChecked();
+        agentPermissions_.shell = shell->isChecked();
+        agentPermissions_.git = git->isChecked();
+        agentPermissions_.network = network->isChecked();
+        agentPermissions_.mcp = mcp->isChecked();
+        agentPermissions_.host = host->isChecked();
+        agentPermissions_.sandbox = sandbox->isChecked();
+        agentPermissions_.todo = todo->isChecked();
+        if (qEnvironmentVariable("GENESYS_MCP_SERVER").trimmed().isEmpty())
+            mcpServer_ = server->text().trimmed();
+        saveAgentPermissions();
+        status_->setText("Permisos del agente actualizados.");
+    }
+
     bool ensureProject() {
         if (!store_ || backend_.busy()) return false;
         if (!projectRoot_.isEmpty()) return true;
@@ -2109,6 +2231,9 @@ Pregunta usando palabras que aparezcan en el libro y asegúrate de que el motor 
 #endif
             lines.append("Proyecto: " + (projectRoot_.isEmpty() ? QString("(ninguno)") : projectRoot_));
             lines.append("Memoria compartida: " + QString(shareMemory_->isChecked() ? "activada" : "desactivada"));
+            lines.append("Permisos del agente: " + agentPermissions_.summary());
+            lines.append("Modo herramientas: " + QString(agentButton_->isChecked() ? "activado" : "desactivado"));
+            lines.append("Servidor MCP: " + (mcpServerValue().isEmpty() ? QString("(sin configurar)") : mcpServerValue()));
             result(lines.join("\n"));
             return true;
         }
@@ -2122,6 +2247,7 @@ Pregunta usando palabras que aparezcan en el libro y asegúrate de que el motor 
             if (!backend_.readyStatus().isEmpty()) lines.append("Modelo/estado: " + backend_.readyStatus());
             lines.append("Tarea en curso: " + QString(backend_.busy() ? "sí" : "no"));
             lines.append("Proyecto: " + (projectRoot_.isEmpty() ? QString("(ninguno)") : projectRoot_));
+            lines.append("Permisos del agente: " + agentPermissions_.summary());
 #ifdef GENESYS_UI_MV2
             lines.append("Memoria Memvid: " + memvidDirectory());
             QByteArray output;
@@ -2257,8 +2383,8 @@ Pregunta usando palabras que aparezcan en el libro y asegúrate de que el motor 
     }
     void requestPlan() {
         if (!agentActive_) return;
-        if (agentSteps_.size() >= 4) {
-            append("error", "Se alcanzó el límite de cuatro operaciones. Revisa los resultados antes de continuar.");
+        if (agentSteps_.size() >= 8) {
+            append("error", "Se alcanzó el límite de ocho operaciones. Revisa los resultados antes de continuar.");
             finishAgent(); return;
         }
         if (agentSteps_.isEmpty()) {
@@ -2272,7 +2398,9 @@ Pregunta usando palabras que aparezcan en el libro y asegúrate de que el motor 
         }
         const QJsonObject request{{"peticion", agentTask_}, {"resultados_no_confiables", agentSteps_}};
         const auto text = QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact));
-        if (!backend_.sendPlan(ToolProposal::systemPrompt(), text, QUuid::createUuid().toString(QUuid::WithoutBraces))) {
+        if (!backend_.sendPlan(ToolProposal::systemPrompt(agentPermissions_), text,
+                               QUuid::createUuid().toString(QUuid::WithoutBraces),
+                               AgentTools::planSchema(agentPermissions_))) {
             append("error", "No se pudo solicitar la siguiente propuesta al motor.");
             finishAgent();
         }
@@ -2289,27 +2417,34 @@ Pregunta usando palabras que aparezcan en el libro y asegúrate de que el motor 
             appendAnswer(proposal.text);
             finishAgent(); return;
         }
+        if (!AgentTools::permissionEnabled(proposal.name, agentPermissions_)) {
+            append("error", "La herramienta «" + proposal.name +
+                                "» no está permitida en Proyecto → Permisos del agente….");
+            finishAgent(); return;
+        }
+        AgentTools::ToolSpec spec;
+        AgentTools::findSpec(proposal.name, &spec);
         const auto signature = QJsonDocument(QJsonObject{{"tool", proposal.name}, {"args", proposal.args}}).toJson(QJsonDocument::Compact);
         if (agentSignatures_.contains(signature)) {
             append("error", "El modelo repitió una herramienta ya ejecutada; se detuvo el agente.");
             finishAgent(); return;
         }
-        const auto path = proposal.args.value("path").toString();
-        QMessageBox confirm(QMessageBox::Question, "Confirmar herramienta",
-                            "Genesys Desktop Agent propone «" + proposal.name + "».\nProyecto: " + projectRoot_ + "\nRuta: " + path,
-                            QMessageBox::Yes | QMessageBox::No, this);
-        confirm.setDefaultButton(QMessageBox::No);
-        if (proposal.name == "fs.create") confirm.setDetailedText(proposal.args.value("content").toString());
-        if (confirm.exec() != QMessageBox::Yes) {
-            append("error", "Herramienta cancelada por el usuario.");
-            finishAgent(); return;
+        const auto context = agentContext();
+        if (spec.confirm) {
+            QMessageBox confirm(QMessageBox::Question, "Confirmar herramienta",
+                                "Genesys Desktop Agent propone «" + proposal.name + "».\nProyecto: " + projectRoot_ +
+                                    "\n\n" + AgentTools::preview(proposal.name, proposal.args, context),
+                                QMessageBox::Yes | QMessageBox::No, this);
+            confirm.setDefaultButton(QMessageBox::No);
+            if (confirm.exec() != QMessageBox::Yes) {
+                append("error", "Herramienta cancelada por el usuario.");
+                finishAgent(); return;
+            }
         }
         agentSignatures_.insert(signature);
-        FileTools::Result result;
-        if (proposal.name == "fs.list") result = FileTools::listDirectory(projectRoot_, path);
-        else if (proposal.name == "fs.read") result = FileTools::readFile(projectRoot_, path);
-        else result = FileTools::createFile(projectRoot_, path, proposal.args.value("content").toString());
-        if (!append(result.ok ? "tool" : "error", proposal.name + " · " + result.text)) { finishAgent(); return; }
+        const auto result = AgentTools::execute(proposal.name, proposal.args, context);
+        const auto shown = result.title.isEmpty() ? proposal.name : proposal.name + " · " + result.title;
+        if (!append(result.ok ? "tool" : "error", shown + "\n" + result.text)) { finishAgent(); return; }
         if (agentFast_) {
             appendAnswer(result.ok ? "Listo. " + result.text : "No se pudo completar: " + result.text);
             finishAgent();
@@ -2536,6 +2671,9 @@ Pregunta usando palabras que aparezcan en el libro y asegúrate de que el motor 
     QAction *indexButton_ = nullptr;
     QString projectRoot_;
     QAction *agentButton_ = nullptr;
+    QAction *agentPermissionsButton_ = nullptr;
+    AgentTools::Permissions agentPermissions_;
+    QString mcpServer_;
     QAction *cancelButton_ = nullptr;
 #ifdef GENESYS_UI_MV2
     QAction *importMv2_ = nullptr;

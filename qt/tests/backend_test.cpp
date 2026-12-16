@@ -15,6 +15,7 @@ private slots:
     void queuedRequestReportsFailure();
     void historyDoesNotTransmitBlocks();
     void planRequiresMatchingId();
+    void planTransmitsSchema();
     void cancelsPendingRequest();
     void passesPreferredBackendAndInitialModel();
     void passesKnowledgeDirectory();
@@ -297,6 +298,21 @@ void BackendTest::planRequiresMatchingId() {
     QVERIFY(backend.sendPlan("sistema", "solicitud", "uno"));
     QTRY_COMPARE(plans.size(), 1);
     QCOMPARE(plans.first().first().toString(), QString("correcta"));
+}
+
+void BackendTest::planTransmitsSchema() {
+    QTemporaryDir directory;
+    QFile script(directory.filePath("backend")); QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write("#!/bin/sh\nprintf '{\"type\":\"ready\"}\\n'\nIFS= read -r request\ncase \"$request\" in *'\"action\":\"plan\"'*'\"schema\":'*'\"const\":\"fs.read\"'*) printf '{\"type\":\"plan\",\"id\":\"uno\",\"text\":\"{\\\"final\\\":\\\"ok\\\"}\"}\\n';; *) printf '{\"type\":\"error\",\"text\":\"Sin esquema\"}\\n';; esac\n");
+    script.close(); QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    Backend backend;
+    QSignalSpy plans(&backend, &Backend::planReceived);
+    backend.start(script.fileName());
+    QTRY_VERIFY(backend.ready());
+    const QJsonObject schema{{"anyOf", QJsonArray{QJsonObject{{"const", "fs.read"}}}}};
+    QVERIFY(backend.sendPlan("sistema", "solicitud", "uno", schema));
+    QTRY_COMPARE(plans.size(), 1);
+    QCOMPARE(plans.first().first().toString(), QString("{\"final\":\"ok\"}"));
 }
 
 void BackendTest::historyDoesNotTransmitBlocks() {

@@ -23,7 +23,7 @@ struct Fd {
     Fd &operator=(const Fd &) = delete;
 };
 bool sensitive(const QString &name) {
-    static const QStringList names{".env", ".netrc", ".pgpass", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "credentials.json", "secrets.json", "secrets.yaml", "secrets.yml", "config.json"};
+    static const QStringList names{".env", ".netrc", ".pgpass", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "credentials.json", "secrets.json", "secrets.yaml", "secrets.yml", "config.json", ".git", ".ssh", ".gnupg", ".aws", ".kube", ".docker"};
     static const QStringList suffixes{".pem", ".key", ".p12", ".pfx", ".keystore", ".jks"};
     const auto lower = name.toLower();
     if (names.contains(lower) || lower.startsWith(".env.")) return true;
@@ -53,6 +53,67 @@ int openParent(const QString &root, const QString &relative, QByteArray *name) {
     return fd;
 }
 QString errorText() { return QString::fromLocal8Bit(std::strerror(errno)); }
+
+bool writeAll(int fd, const QByteArray &data, QString *error) {
+    qsizetype written = 0;
+    while (written < data.size()) {
+        const auto count = ::write(fd, data.constData() + written, size_t(data.size() - written));
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) {
+            if (error) *error = errorText();
+            return false;
+        }
+        written += count;
+    }
+    return true;
+}
+
+FileTools::Result atomicReplace(const QString &projectRoot, const QString &relative,
+                     const QByteArray &data, bool overwrite) {
+    if (data.size() > maxBytes) return {false, "El contenido supera el límite de 256 KiB."};
+    QByteArray name;
+    Fd parent(openParent(projectRoot, relative, &name));
+    if (parent.value < 0) return {false, "No se puede acceder a la ruta del proyecto: " + errorText()};
+    struct stat existing {};
+    const int status = ::fstatat(parent.value, name.constData(), &existing, AT_SYMLINK_NOFOLLOW);
+    if (status == 0) {
+        if (S_ISLNK(existing.st_mode)) return {false, "No se siguen enlaces simbólicos."};
+        if (!S_ISREG(existing.st_mode)) return {false, "La ruta no es un archivo normal."};
+        if (!overwrite) return {false, "El archivo ya existe; no se sobrescribe."};
+    } else if (errno != ENOENT) {
+        return {false, "No se puede comprobar el archivo: " + errorText()};
+    }
+    const auto temp = QByteArray(".genesys-da-") + QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+    Fd file(::openat(parent.value, temp.constData(), O_WRONLY | O_CLOEXEC | O_CREAT | O_EXCL | O_NOFOLLOW, 0600));
+    if (file.value < 0) return {false, "No se pudo preparar el archivo: " + errorText()};
+    QString writeError;
+    if (!writeAll(file.value, data, &writeError)) {
+        ::unlinkat(parent.value, temp.constData(), 0);
+        return {false, "No se pudo escribir: " + writeError};
+    }
+    if (::fsync(file.value) != 0) {
+        const auto error = errorText();
+        ::unlinkat(parent.value, temp.constData(), 0);
+        return {false, "No se pudo sincronizar: " + error};
+    }
+    const int target = ::openat(parent.value, name.constData(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (target >= 0) {
+        struct stat st {};
+        const bool regular = ::fstat(target, &st) == 0 && S_ISREG(st.st_mode);
+        ::close(target);
+        if (!regular) {
+            ::unlinkat(parent.value, temp.constData(), 0);
+            return {false, "La ruta no es un archivo normal."};
+        }
+    }
+    if (::renameat(parent.value, temp.constData(), parent.value, name.constData()) != 0) {
+        const auto error = errorText();
+        ::unlinkat(parent.value, temp.constData(), 0);
+        return {false, "No se pudo guardar el archivo: " + error};
+    }
+    if (::fsync(parent.value) != 0) return {false, "Archivo guardado, pero no se pudo sincronizar el directorio."};
+    return {true, QString()};
+}
 }
 
 namespace FileTools {
@@ -144,5 +205,74 @@ Result createFile(const QString &projectRoot, const QString &relative, const QSt
     if (::unlinkat(parent.value, temp.constData(), 0) != 0) return {false, "Archivo creado, pero no se pudo retirar el temporal."};
     if (::fsync(parent.value) != 0) return {false, "Archivo creado, pero no se pudo sincronizar el directorio."};
     return {true, "Archivo creado: " + relative};
+}
+
+Result writeFile(const QString &projectRoot, const QString &relative, const QString &content) {
+    const auto data = content.toUtf8();
+    const auto replaced = atomicReplace(projectRoot, relative, data, true);
+    if (!replaced.ok) return replaced;
+    return {true, "Archivo escrito: " + relative + "\nBytes: " + QString::number(data.size())};
+}
+
+Result readText(const QString &projectRoot, const QString &relative, QString *content, bool *truncated) {
+    QByteArray name;
+    Fd parent(openParent(projectRoot, relative, &name));
+    if (parent.value < 0) return {false, "No se puede acceder a la ruta del proyecto: " + errorText()};
+    Fd file(::openat(parent.value, name.constData(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
+    if (file.value < 0) return {false, "No se puede abrir el archivo: " + errorText()};
+    struct stat status {};
+    if (::fstat(file.value, &status) != 0 || !S_ISREG(status.st_mode)) return {false, "Solo se pueden leer archivos normales."};
+    QByteArray bytes;
+    char buffer[8192];
+    while (bytes.size() <= maxBytes) {
+        const auto count = ::read(file.value, buffer, qMin(qsizetype(sizeof(buffer)), maxBytes + 1 - bytes.size()));
+        if (count < 0 && errno == EINTR) continue;
+        if (count < 0) return {false, "No se pudo leer el archivo: " + errorText()};
+        if (count == 0) break;
+        bytes.append(buffer, count);
+    }
+    const bool clipped = bytes.size() > maxBytes;
+    if (clipped) bytes.truncate(maxBytes);
+    if (bytes.contains('\0')) return {false, "El archivo parece binario y no se mostrará."};
+    QStringDecoder decoder(QStringDecoder::Utf8);
+    QString text = decoder.decode(bytes);
+    if (decoder.hasError()) return {false, "El archivo no es texto UTF-8 válido."};
+    if (content) *content = text;
+    if (truncated) *truncated = clipped;
+    return {true, QString()};
+}
+
+Result editFile(const QString &projectRoot, const QString &relative,
+                const QString &oldText, const QString &newText) {
+    if (oldText.isEmpty()) return {false, "Falta el texto a reemplazar."};
+    QString text;
+    bool truncated = false;
+    const auto read = readText(projectRoot, relative, &text, &truncated);
+    if (!read.ok) return read;
+    if (truncated) return {false, "El archivo supera el límite de 256 KiB para editar."};
+    const int count = text.count(oldText);
+    if (count != 1) {
+        return {false, QString("El texto aparece %1 veces; debe aparecer exactamente una vez.").arg(count)};
+    }
+    text.replace(oldText, newText);
+    const auto replaced = atomicReplace(projectRoot, relative, text.toUtf8(), true);
+    if (!replaced.ok) return replaced;
+    return {true, "Archivo editado: " + relative + "\nReemplazos: 1"};
+}
+
+Result deleteFile(const QString &projectRoot, const QString &relative) {
+    QByteArray name;
+    Fd parent(openParent(projectRoot, relative, &name));
+    if (parent.value < 0) return {false, "No se puede acceder a la ruta del proyecto: " + errorText()};
+    struct stat status {};
+    if (::fstatat(parent.value, name.constData(), &status, AT_SYMLINK_NOFOLLOW) != 0) {
+        return {false, "No se pudo comprobar el archivo: " + errorText()};
+    }
+    if (S_ISLNK(status.st_mode)) return {false, "No se eliminan enlaces simbólicos."};
+    if (!S_ISREG(status.st_mode)) return {false, "Solo se pueden eliminar archivos normales."};
+    if (::unlinkat(parent.value, name.constData(), 0) != 0) {
+        return {false, "No se pudo eliminar el archivo: " + errorText()};
+    }
+    return {true, "Archivo eliminado: " + relative + "\nBytes: " + QString::number(qint64(status.st_size))};
 }
 }

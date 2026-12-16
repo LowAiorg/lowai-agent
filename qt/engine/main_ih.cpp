@@ -195,8 +195,13 @@ bool runGeneration(genesys_da_ih::Session *session, const QJsonObject &request,
             *error = "Faltan las instrucciones del planificador.";
             return false;
         }
+        std::string schemaJson;
+        if (request.value("schema").isObject()) {
+            const auto schema = QJsonDocument(request.value("schema").toObject()).toJson(QJsonDocument::Compact);
+            schemaJson.assign(schema.constData(), size_t(schema.size()));
+        }
         ok = session->generatePlan(toUtf8(request.value("system").toString()), text,
-                                   &output);
+                                   &output, schemaJson);
     } else if (action == "code") {
         ok = session->generateCode(text, &output);
     } else {

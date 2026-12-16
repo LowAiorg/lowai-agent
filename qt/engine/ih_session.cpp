@@ -1589,7 +1589,7 @@ bool Session::rank(const std::string &query,
 }
 
 bool Session::generatePlan(const std::string &system, const std::string &text,
-                           GenerationOutput *output) {
+                           GenerationOutput *output, const std::string &schemaJson) {
     try {
         if (impl_->plannerVocabulary.empty()) {
             std::vector<std::string> pieces;
@@ -1599,13 +1599,14 @@ bool Session::generatePlan(const std::string &system, const std::string &text,
                 pieces.push_back(impl_->tokenizer.token_bytes(int32_t(id)));
             impl_->plannerVocabulary = std::move(pieces);
         }
-        JsonGrammarFilter grammar(impl_->plannerVocabulary, ih::Json::parse(kPlanSchema),
+        const std::string &source = schemaJson.empty() ? std::string(kPlanSchema) : schemaJson;
+        JsonGrammarFilter grammar(impl_->plannerVocabulary, ih::Json::parse(source),
                                   &impl_->plannerMasks);
         std::vector<ih::ChatMessage> messages;
         messages.push_back({"system", system});
         messages.push_back({"user", text});
         return impl_->generate(
-            messages, false, 0.1, 384, output,
+            messages, false, 0.1, 1024, output,
             [&grammar](std::vector<float> &logits, const std::vector<int32_t> &generated) {
                 grammar.filter(logits, generated);
             },

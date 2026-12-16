@@ -7,6 +7,7 @@ private slots:
     void acceptsKnownSchemas();
     void rejectsUntrustedProposals();
     void routesExplicitFileCommands();
+    void acceptsCatalogToolsAndRejectsBadArguments();
 };
 
 void ToolProposalTest::acceptsKnownSchemas() {
@@ -37,6 +38,16 @@ void ToolProposalTest::routesExplicitFileCommands() {
     QVERIFY(!ToolProposal::fastRoute("¿Qué opinas de Lisboa?").valid);
     QVERIFY(!ToolProposal::fastRoute("Lee /etc/passwd").valid);
     QVERIFY(!ToolProposal::fastRoute("Resume qué contiene el archivo README.md").valid);
+}
+
+void ToolProposalTest::acceptsCatalogToolsAndRejectsBadArguments() {
+    QVERIFY(ToolProposal::parse(R"json({"tool":"fs.delete","args":{"path":"notas.txt"}})json").valid);
+    QVERIFY(ToolProposal::parse(R"json({"tool":"fs.edit","args":{"path":"a","old":"uno","new":"dos"}})json").valid);
+    QVERIFY(ToolProposal::parse(R"json({"tool":"shell.run","args":{"command":"printf hola"}})json").valid);
+    QVERIFY(ToolProposal::parse(R"json({"tool":"mcp.call","args":{"tool":"echo","args_json":"{}"}})json").valid);
+    QVERIFY(!ToolProposal::parse(R"json({"tool":"fs.delete","args":{"path":"../x"}})json").valid);
+    QVERIFY(!ToolProposal::parse(R"json({"tool":"shell.run","args":{"path":"."}})json").valid);
+    QVERIFY(!ToolProposal::parse(R"json({"tool":"todo.write","args":{"items":[1]}})json").valid);
 }
 
 QTEST_MAIN(ToolProposalTest)

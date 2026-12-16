@@ -37,6 +37,7 @@ Las prioridades se separan en dos grupos:
 | P-17 | Pruebas genéricas de Memvid en otros lenguajes | Evaluación genérica con libros reales descargados por `/learn` en Ruby, COBOL, JavaScript y Rust; cada caso se ejecuta con memoria y sin memoria; el catálogo y la recuperación no están limitados a C/Python | Resuelto |
 | P-18 | Reducir latencia de las respuestas con memoria | Recuperación por pasajes de frase (~450 caracteres), deduplicación de fragmentos solapados, coincidencia también en la fuente y menos tokens de prefill; evaluación C/Python y multilingüe repetida con la misma calidad | Resuelto |
 | P-19 | Cortar respuestas repetitivas de los modelos | Detector de bucles por tokens en `GenerationSession` y en el motor llama.cpp/DeepSeek: detecta tokens, frases y bloques de respuesta repetidos, corta la generación con `finish_reason=stop` y elimina la cola duplicada de la respuesta final; prueba unitaria `repetition-test` | Resuelto |
+| P-20 | Integrar el modo agente unificado con herramientas controladas | Catálogo ampliado en Qt con permisos explícitos y confirmación sensible: edición, borrado, búsqueda, shell, pruebas, builds, Git, red, MCP, sensores locales, sandbox Python y tareas persistentes; esquema JSON dinámico en el planificador del motor; pruebas `agent-tools`, `tool-proposal`, `file-tools`, `backend` y `ctest` 38/38; SDD en `SDD-AGENTE.md` | Resuelto |
 
 ## Prioridades de medición pendiente
 
