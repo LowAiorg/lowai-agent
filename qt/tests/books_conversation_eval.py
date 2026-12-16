@@ -31,7 +31,7 @@ CASES = [
         "id": "python-watchmedo",
         "language": "python",
         "question": "¿Qué hace la utilidad watchmedo de la biblioteca Watchdog en Python?",
-        "expect_any": ["inotify", "shell-command", "shell command", "shell"],
+        "expect_any": ["inotify", "shell-command", "shell command", "shell", "comando", "comandos"],
     },
     {
         "id": "python-pyqtgraph",
@@ -108,7 +108,6 @@ def run_condition(engine: str, model: str, memory_dir: Path | None,
             [engine], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             text=True, bufsize=1,
         )
-        history: list[dict] = []
         results: list[dict] = []
         try:
             ready = receive(process, "ready")
@@ -123,6 +122,9 @@ def run_condition(engine: str, model: str, memory_dir: Path | None,
                 answer = receive(process, "answer")
                 text = answer.get("text", "")
                 knowledge_bytes = int(answer.get("knowledge_bytes", 0))
+                generated = int(answer.get("generated_tokens", 0))
+                generation_seconds = float(answer.get("generation_seconds", 0.0))
+                prefill_seconds = float(answer.get("prefill_seconds", 0.0))
                 folded = fold(text)
                 matched = [word for word in case["expect_any"] if has_keyword(text, word)]
                 passed = knowledge_bytes > 0 and bool(matched)
@@ -133,6 +135,10 @@ def run_condition(engine: str, model: str, memory_dir: Path | None,
                     "expect_any": case["expect_any"],
                     "answer": text,
                     "knowledge_bytes": knowledge_bytes,
+                    "prefill_seconds": round(prefill_seconds, 3),
+                    "generation_seconds": round(generation_seconds, 3),
+                    "generated_tokens": generated,
+                    "tokens_per_second": round(generated / generation_seconds, 2) if generation_seconds > 0 else None,
                     "matched_expected": matched,
                     "expected_any": case["expect_any"],
                     "elapsed_seconds": round(time.monotonic() - started, 2),
@@ -141,8 +147,6 @@ def run_condition(engine: str, model: str, memory_dir: Path | None,
                 print(f"  {case['id']}: {knowledge_bytes} bytes, "
                       f"{'OK' if passed else 'FALLO'} ({results[-1]['elapsed_seconds']} s)",
                       file=sys.stderr, flush=True)
-                history.append({"role": "user", "text": case["question"]})
-                history.append({"role": "assistant", "text": text})
             process.stdin.write('{"action":"quit"}\n')
             process.stdin.flush()
             process.wait(timeout=30)

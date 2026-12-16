@@ -16,6 +16,7 @@ private slots:
     void ignoresUnrelatedChatAndFindsWholeTerms();
     void broadSyntheticCorpus();
     void expandsSpanishTermsAndMatchesAccents();
+    void citesConciseUniquePassages();
     void retrievesRealProjectDocumentation();
 };
 
@@ -46,6 +47,23 @@ void EngineKnowledgeTest::expandsSpanishTermsAndMatchesAccents() {
     const auto accents = retrieveKnowledge(directory.path(), "creacion indice depuracion");
     QVERIFY2(accents.ok, qPrintable(accents.error));
     QVERIFY(accents.context.contains("creación"));
+}
+
+void EngineKnowledgeTest::citesConciseUniquePassages() {
+    QTemporaryDir directory;
+    QFile index(directory.filePath("knowledge_index.jsonl"));
+    QVERIFY(index.open(QIODevice::WriteOnly));
+    const QString answer = "Un diccionario en Python asocia claves con valores y permite búsquedas rápidas.";
+    const QString noisy = QString(3000, 'x') + " texto de relleno sin relación.";
+    for (const auto &content : {answer + " " + noisy, noisy + " " + answer})
+        index.write(QJsonDocument(QJsonObject{{"source", "python/libro"}, {"content", content}})
+                        .toJson(QJsonDocument::Compact) + '\n');
+    index.close();
+    const auto result = retrieveKnowledge(directory.path(), "¿Qué es un diccionario en Python?");
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QCOMPARE(result.context.count("asocia claves con valores"), 1);
+    QVERIFY(result.context.contains("Un diccionario en Python"));
+    QVERIFY(result.context.size() < 1500);
 }
 
 void EngineKnowledgeTest::retrievesRealProjectDocumentation() {

@@ -143,6 +143,17 @@ QStringList queryExpansions(const QString &foldedTerm) {
         {"terminar", {"end", "ends", "terminate", "terminates", "terminated"}},
         {"oracion", {"sentence", "sentences"}},
         {"oraciones", {"sentence", "sentences"}},
+        {"comando", {"command", "commands"}},
+        {"comandos", {"command", "commands"}},
+        {"utilidad", {"utility", "utilities", "tool"}},
+        {"utilidades", {"utility", "utilities", "tools"}},
+        {"cambia", {"change", "changes", "changed", "changing"}},
+        {"valor", {"value", "values"}},
+        {"valores", {"value", "values"}},
+        {"detiene", {"stop", "stops", "break", "breaks", "breakpoint", "breakpoints", "watchpoint", "watchpoints"}},
+        {"detener", {"stop", "stops", "break", "breaks", "breakpoint", "breakpoints", "watchpoint", "watchpoints"}},
+        {"monitorear", {"monitor", "monitors", "monitoring"}},
+        {"monitorizar", {"monitor", "monitors", "monitoring"}},
         {"imagenes", {"image", "images"}},
         {"datos", {"data"}},
         {"base", {"database"}},
@@ -361,6 +372,7 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
         QString content;
         QVector<Match> matches;
         QVector<int> counts;
+        QVector<int> sourceCounts;
         QVector<int> foundTerms;
     };
     QVector<Candidate> candidates;
@@ -382,9 +394,20 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
             }
             matched.append({match.capturedStart(), index});
         }
+        QVector<int> sourceCounts(terms.size(), 0);
+        auto sourceMatches = matcher.globalMatch(document.source);
+        while (sourceMatches.hasNext()) {
+            const auto folded = foldAccents(sourceMatches.next().captured());
+            const auto it = termIndex.constFind(folded);
+            if (it == termIndex.constEnd()) continue;
+            const int index = it.value();
+            if (sourceCounts[index]++ == 0 && counts[index] == 0)
+                ++documentFrequency[index];
+        }
         if (!matched.isEmpty())
             candidates.append({document.order, document.source, document.content,
-                               std::move(matched), std::move(counts), std::move(found)});
+                               std::move(matched), std::move(counts),
+                               std::move(sourceCounts), std::move(found)});
     }
     const double corpus = double(qMax<qsizetype>(1, documents.size()));
     QVector<double> idf(terms.size(), 1.0);
@@ -393,71 +416,128 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
 
     struct Hit { double score; int totalMatches; int order; QString source; QString content; };
     QVector<Hit> hits;
+    struct SentenceSpan { qsizetype start; qsizetype end; };
+    auto splitSentences = [](const QString &content) {
+        QVector<SentenceSpan> raw;
+        qsizetype start = 0;
+        for (qsizetype i = 0; i < content.size(); ++i) {
+            const QChar ch = content.at(i);
+            bool boundary = ch == '\n';
+            if (!boundary && (ch == '.' || ch == '!' || ch == '?')) {
+                boundary = i + 1 >= content.size() || content.at(i + 1).isSpace();
+            }
+            if (!boundary) continue;
+            if (i + 1 > start) raw.append({start, i + 1});
+            start = i + 1;
+        }
+        if (start < content.size()) raw.append({start, content.size()});
+        constexpr qsizetype maxPassage = 450;
+        QVector<SentenceSpan> passages;
+        qsizetype blockStart = -1;
+        qsizetype blockEnd = -1;
+        auto flushBlock = [&]() {
+            if (blockStart >= 0 && blockEnd > blockStart)
+                passages.append({blockStart, blockEnd});
+            blockStart = blockEnd = -1;
+        };
+        for (const auto &span : raw) {
+            qsizetype from = span.start;
+            const qsizetype to = span.end;
+            if (to - from > maxPassage) {
+                flushBlock();
+                while (to - from > maxPassage) {
+                    qsizetype cut = from + maxPassage;
+                    while (cut > from && !content.at(cut).isSpace()) --cut;
+                    if (cut <= from) cut = from + maxPassage;
+                    passages.append({from, cut});
+                    from = cut;
+                    while (from < to && content.at(from).isSpace()) ++from;
+                }
+                if (to > from) passages.append({from, to});
+                continue;
+            }
+            if (blockStart < 0) {
+                blockStart = span.start;
+                blockEnd = span.end;
+            } else if (span.end - blockStart <= maxPassage) {
+                blockEnd = span.end;
+            } else {
+                flushBlock();
+                blockStart = span.start;
+                blockEnd = span.end;
+            }
+        }
+        flushBlock();
+        return passages;
+    };
     for (const auto &candidate : candidates) {
-        // Pick the 1200-character window containing the best weighted set of
-        // distinct query terms, breaking ties by total matches. Score the hit
-        // from that window so a table of contents with terms spread across
-        // the whole page does not outrank a relevant paragraph.
-        const qsizetype length = qMin<qsizetype>(800, candidate.content.size());
-        const qsizetype maxStart = std::max<qsizetype>(0, candidate.content.size() - length);
-        QVector<int> windowCounts(terms.size(), 0);
-        QVector<int> bestCounts;
-        double windowDistinctWeight = 0.0;
-        int windowTotal = 0;
-        std::size_t left = 0, right = 0;
-        qsizetype bestStart = -1;
-        double bestDistinctWeight = -1.0;
-        int bestTotal = -1;
-        qsizetype previousStart = -1;
+        const auto sentences = splitSentences(candidate.content);
+        if (sentences.isEmpty()) continue;
+        QVector<QVector<int>> sentenceCounts(
+            sentences.size(), QVector<int>(terms.size(), 0));
+        int sentenceIndex = 0;
         for (const auto &match : candidate.matches) {
-            const auto start = std::clamp<qsizetype>(match.position - 400, 0, maxStart);
-            if (start == previousStart) continue;
-            previousStart = start;
-            while (left < right && candidate.matches[left].position < start) {
-                const int index = candidate.matches[left].term;
-                if (--windowCounts[index] == 0)
-                    windowDistinctWeight -= terms[index].weight;
-                --windowTotal;
-                ++left;
+            while (sentenceIndex + 1 < sentences.size() &&
+                   match.position >= sentences[sentenceIndex].end)
+                ++sentenceIndex;
+            if (match.position >= sentences[sentenceIndex].start &&
+                match.position < sentences[sentenceIndex].end)
+                sentenceCounts[sentenceIndex][match.term]++;
+        }
+        double bestSentenceScore = -1.0;
+        int bestSentence = -1;
+        int bestMatches = 0;
+        for (int s = 0; s < sentences.size(); ++s) {
+            const auto &counts = sentenceCounts[s];
+            int total = 0;
+            for (const int count : counts) total += count;
+            if (total <= 0) continue;
+            double score = 0.0;
+            double distinct = 0.0;
+            QSet<int> groups;
+            for (int index = 0; index < terms.size(); ++index) {
+                const int count = qMin(2, counts[index] +
+                                              candidate.sourceCounts.value(index, 0));
+                if (count <= 0) continue;
+                score += terms[index].weight * idf[index] *
+                         (1.0 + std::log1p(double(count)));
+                if (!groups.contains(terms[index].group)) {
+                    groups.insert(terms[index].group);
+                    distinct += 1.0;
+                }
             }
-            while (right < candidate.matches.size() &&
-                   candidate.matches[right].position < start + length) {
-                const int index = candidate.matches[right].term;
-                if (windowCounts[index]++ == 0)
-                    windowDistinctWeight += terms[index].weight;
-                ++windowTotal;
-                ++right;
-            }
-            if (windowDistinctWeight > bestDistinctWeight ||
-                (windowDistinctWeight == bestDistinctWeight && windowTotal > bestTotal)) {
-                bestStart = start;
-                bestDistinctWeight = windowDistinctWeight;
-                bestTotal = windowTotal;
-                bestCounts = windowCounts;
+            score += distinct * 1.5;
+            if (score > bestSentenceScore ||
+                (score == bestSentenceScore && total >= bestMatches)) {
+                bestSentenceScore = score;
+                bestSentence = s;
+                bestMatches = total;
             }
         }
-        if (bestStart < 0) {
-            bestStart = std::clamp<qsizetype>(candidate.matches.front().position - 400, 0, maxStart);
-            bestCounts = windowCounts;
-        }
-        double score = 0.0;
-        double weightedDistinct = 0.0;
-        int totalMatches = 0;
-        QSet<int> groups;
-        for (int index = 0; index < terms.size(); ++index) {
-            const int count = bestCounts.value(index, 0);
-            if (count <= 0) continue;
-            score += terms[index].weight * idf[index] * (1.0 + std::log1p(double(count)));
-            if (!groups.contains(terms[index].group)) {
-                groups.insert(terms[index].group);
-                weightedDistinct += 1.0;
+        if (bestSentence < 0) continue;
+        const auto &span = sentences[bestSentence];
+        qsizetype snippetStart = span.start;
+        qsizetype snippetEnd = span.end;
+        while (snippetStart < snippetEnd && candidate.content.at(snippetStart).isSpace())
+            ++snippetStart;
+        while (snippetEnd > snippetStart && candidate.content.at(snippetEnd - 1).isSpace())
+            --snippetEnd;
+        // Very long sentences (for example minified HTML) are trimmed around
+        // the first query match to keep the injected context small and fast.
+        constexpr qsizetype maxSnippet = 600;
+        if (snippetEnd - snippetStart > maxSnippet) {
+            qsizetype firstMatch = snippetStart;
+            for (const auto &match : candidate.matches) {
+                if (match.position >= snippetStart && match.position < snippetEnd) {
+                    firstMatch = match.position;
+                    break;
+                }
             }
-            totalMatches += count;
+            snippetStart = std::max(snippetStart, firstMatch - 200);
+            snippetEnd = std::min(span.end, snippetStart + maxSnippet);
         }
-        if (totalMatches <= 0) continue;
-        score += weightedDistinct * 1.5;
-        hits.append({score, totalMatches, candidate.order, candidate.source,
-                     candidate.content.mid(bestStart, length)});
+        hits.append({bestSentenceScore, bestMatches, candidate.order, candidate.source,
+                     candidate.content.mid(snippetStart, snippetEnd - snippetStart)});
     }
     std::stable_sort(hits.begin(), hits.end(), [](const Hit &a, const Hit &b) {
         if (a.score != b.score) return a.score > b.score;
@@ -465,9 +545,19 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
         return a.order > b.order;
     });
     QString context;
-    for (size_t i = 0; i < std::min<size_t>(2, size_t(hits.size())); ++i) {
-        const auto part = QString("Fuente: %1\n%2\n").arg(hits[i].source.left(300), hits[i].content);
-        context += part;
+    QSet<QString> seenSnippets;
+    int included = 0;
+    for (const auto &hit : hits) {
+        if (included >= 2) break;
+        const auto normalized = hit.content.simplified();
+        if (normalized.isEmpty()) continue;
+        const auto prefix = hit.source + "|" + normalized.left(140);
+        const auto full = hit.source + "|" + normalized;
+        if (seenSnippets.contains(full) || seenSnippets.contains(prefix)) continue;
+        seenSnippets.insert(full);
+        seenSnippets.insert(prefix);
+        context += QString("Fuente: %1\n%2\n").arg(hit.source.left(300), hit.content);
+        ++included;
     }
     return {true, context, {}};
 }
