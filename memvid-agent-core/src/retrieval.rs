@@ -156,15 +156,114 @@ fn tokenize(text: &str) -> Vec<String> {
         .collect()
 }
 
+fn query_expansions(term: &str) -> &'static [&'static str] {
+    match term {
+        "diccionario" => &["dictionary", "dict"],
+        "diccionarios" => &["dictionary", "dictionaries", "dict"],
+        "lista" | "listas" => &["list", "lists"],
+        "funcion" | "funciones" => &["function", "functions", "def"],
+        "variable" | "variables" => &["variable", "variables"],
+        "puntero" | "punteros" => &["pointer", "pointers"],
+        "arreglo" | "arreglos" => &["array", "arrays"],
+        "matriz" | "matrices" => &["array", "matrix", "arrays"],
+        "cadena" | "cadenas" => &["string", "strings"],
+        "texto" => &["text", "string"],
+        "bucle" | "bucles" | "ciclo" => &["loop", "loops"],
+        "clase" | "clases" => &["class", "classes"],
+        "objeto" => &["object", "objects"],
+        "metodo" | "metodos" => &["method", "methods"],
+        "modulo" | "modulos" => &["module", "modules"],
+        "paquete" => &["package", "packages"],
+        "archivo" | "archivos" | "fichero" => &["file", "files"],
+        "leer" => &["read", "reads", "reading"],
+        "escribir" => &["write", "writes", "writing", "written"],
+        "compilar" => &["compile", "compiler"],
+        "compilador" => &["compiler", "compile"],
+        "depurar" => &["debug", "debugger"],
+        "depuracion" => &["debug", "debugging"],
+        "depurador" => &["debugger", "debug"],
+        "error" | "errores" => &["error", "errors"],
+        "excepcion" | "excepciones" => &["exception", "exceptions"],
+        "memoria" => &["memory"],
+        "asignar" => &["allocate", "allocation", "assign"],
+        "asignacion" => &["allocation", "assignment"],
+        "reservar" => &["allocate", "allocation", "malloc"],
+        "liberar" => &["free", "release"],
+        "recursion" => &["recursion", "recursive"],
+        "recursivo" | "recursiva" => &["recursive", "recursion"],
+        "ordenar" => &["sort", "sorting"],
+        "ordenacion" => &["sorting", "sort"],
+        "buscar" => &["search", "searching", "find"],
+        "busqueda" => &["search", "searching", "lookup"],
+        "entero" | "enteros" => &["integer", "int"],
+        "flotante" => &["float", "floating"],
+        "caracter" => &["char", "character"],
+        "caracteres" => &["char", "characters"],
+        "estructura" | "estructuras" => &["struct", "structure", "structures"],
+        "referencia" | "referencias" => &["reference", "references"],
+        "hilo" => &["thread", "threading"],
+        "hilos" => &["thread", "threads"],
+        "proceso" | "procesos" => &["process", "processes"],
+        "fecha" | "fechas" => &["date", "dates", "datetime"],
+        "tiempo" => &["time", "datetime"],
+        "prueba" => &["test", "testing"],
+        "pruebas" => &["test", "tests", "testing"],
+        "biblioteca" | "bibliotecas" => &["library", "libraries"],
+        "decorador" | "decoradores" => &["decorator", "decorators"],
+        "generador" | "generadores" => &["generator", "generators"],
+        "iterador" | "iteradores" => &["iterator", "iterators"],
+        "contexto" => &["context"],
+        "concurrencia" => &["concurrency", "concurrent"],
+        "servidor" | "servidores" => &["server", "servers"],
+        "cliente" => &["client", "clients"],
+        "interfaz" => &["interface", "interfaces"],
+        "herencia" => &["inheritance", "inherit"],
+        "heredar" => &["inherit", "inheritance"],
+        "argumento" | "argumentos" => &["argument", "arguments"],
+        "parametro" | "parametros" => &["parameter", "parameters"],
+        "retorno" | "devolver" => &["return"],
+        "salida" => &["output"],
+        "entrada" => &["input"],
+        "grafico" => &["graph", "plot", "chart"],
+        "graficos" => &["graph", "plots", "charts"],
+        "imagen" | "imagenes" => &["image", "images"],
+        "datos" => &["data"],
+        "base" => &["database"],
+        "versionar" | "versionado" | "versionada" => &["version", "versions", "versioning"],
+        "version" => &["version", "versions"],
+        "lectura" | "lecturas" => &["read", "reads", "reading"],
+        "escritura" | "escrituras" => &["write", "writes", "writing", "written"],
+        "detectar" | "detecta" | "detectan" => &["detect", "detects", "detecting", "detection"],
+        "alternativa" | "alternativo" | "alternativas" => &["alternative", "alternatives"],
+        "crecer" => &["grow", "grows", "growing", "growth"],
+        "tamano" => &["size", "sizes"],
+        "fijo" | "fija" => &["fixed"],
+        _ => &[],
+    }
+}
+
 fn query_terms(query: &str) -> Vec<String> {
     let mut terms = Vec::new();
-    for token in tokenize(query) {
-        if is_stopword(&token) || terms.contains(&token) {
+    let tokens: Vec<String> = tokenize(query);
+    for token in &tokens {
+        if is_stopword(token) || terms.contains(token) {
             continue;
         }
-        terms.push(token);
+        terms.push(token.clone());
         if terms.len() >= 32 {
             break;
+        }
+    }
+    let base = terms.clone();
+    for token in &base {
+        for extra in query_expansions(token) {
+            let extra = extra.to_string();
+            if !terms.contains(&extra) {
+                terms.push(extra);
+                if terms.len() >= 40 {
+                    return terms;
+                }
+            }
         }
     }
     terms
@@ -981,6 +1080,34 @@ mod tests {
         assert_eq!(index.search("oso", 5).len(), 1);
         assert_eq!(index.search("oso", 5)[0].source, "docs/animal");
         assert!(index.search("de la", 5).is_empty());
+    }
+
+    #[test]
+    fn search_expands_spanish_terms_to_english_books() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut index = KnowledgeIndex::load(dir.path()).unwrap();
+        index
+            .add_entry(make_entry(
+                "python/book",
+                "A dictionary maps keys to values. A function is defined with def.",
+            ))
+            .unwrap();
+        index
+            .add_entry(make_entry(
+                "c/pointers",
+                "Pointers store memory addresses and use malloc.",
+            ))
+            .unwrap();
+
+        let dictionary = index.search("¿Qué es un diccionario en Python?", 5);
+        assert_eq!(dictionary.len(), 1);
+        assert_eq!(dictionary[0].source, "python/book");
+        let function = index.search("¿Cómo se define una función?", 5);
+        assert_eq!(function.len(), 1);
+        assert_eq!(function[0].source, "python/book");
+        let pointer = index.search("¿Qué es un puntero?", 5);
+        assert_eq!(pointer.len(), 1);
+        assert_eq!(pointer[0].source, "c/pointers");
     }
 
     #[test]

@@ -51,8 +51,14 @@ fn chunk_by_headings(text: &str, options: &ChunkOptions, source: &str) -> Vec<Ch
         current_section.push_str(line);
         current_section.push('\n');
 
-        if current_section.len() >= options.max_size {
-            let content = current_section.trim().to_string();
+        // A long line (common in stripped HTML) must still be split so a
+        // single book page does not become one huge, unmatchable chunk.
+        while current_section.len() >= options.max_size {
+            let cut = floor_char_boundary(&current_section, options.max_size);
+            if cut == 0 {
+                break;
+            }
+            let content = current_section[..cut].trim().to_string();
             if !content.is_empty() {
                 chunks.push(Chunk {
                     content,
@@ -62,16 +68,18 @@ fn chunk_by_headings(text: &str, options: &ChunkOptions, source: &str) -> Vec<Ch
                 });
                 chunk_idx += 1;
             }
-
-            let overlap_chars = options.overlap.min(current_section.len());
-            let overlap_start = current_section.len().saturating_sub(overlap_chars);
-            let overlap_start = floor_char_boundary(&current_section, overlap_start);
-            let overlap_text = &current_section[overlap_start..];
-            current_section = if let Some(pos) = overlap_text.rfind('\n') {
-                overlap_text[pos..].to_string()
+            let overlap_chars = options.overlap.min(cut.saturating_sub(1));
+            let mut overlap_start = floor_char_boundary(&current_section, cut - overlap_chars);
+            if overlap_start >= cut {
+                overlap_start = floor_char_boundary(&current_section, cut.saturating_sub(1));
+            }
+            let tail = if overlap_start < cut {
+                current_section[overlap_start..cut].to_string()
             } else {
-                overlap_text.to_string()
+                String::new()
             };
+            let rest = current_section[cut..].to_string();
+            current_section = format!("{tail}{rest}");
         }
     }
 
@@ -348,6 +356,20 @@ mod tests {
         assert_eq!(chunks[0].content, "ABCDE");
         assert_eq!(chunks[1].content, "DEFGH");
         assert_eq!(chunks[2].content, "GHIJ");
+    }
+
+    #[test]
+    fn chunk_heading_splits_long_single_line() {
+        let text = "abcde ".repeat(100);
+        let opts = ChunkOptions {
+            max_size: 120,
+            overlap: 20,
+            strategy: ChunkStrategy::Heading,
+        };
+        let chunks = chunk_text(&text, &opts, "long");
+        assert!(chunks.len() >= 4);
+        assert!(chunks.iter().all(|chunk| chunk.content.len() <= 120));
+        assert!(chunks[0].content.starts_with("abcde"));
     }
 
     #[test]

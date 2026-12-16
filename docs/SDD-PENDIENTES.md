@@ -33,6 +33,7 @@ Las prioridades se separan en dos grupos:
 | P-13 | Retirar la interfaz GTK y usar solo la app Qt | Eliminados frontend, pruebas, empaquetado y dependencias GTK; la app activa es `genesys-da` Qt | Resuelto |
 | P-14 | Integrar Memvid en la app Qt | Sidecar `genesys-da-memvid` instalado, menú Qt y comandos de chat (`/learn`, `/buscar`, `/reindex`, `/memoria`, `/lenguajes`) para aprender libros C/Python, buscar, consultar estado y reindexar memoria; el motor C++ consulta el índice del proyecto y el índice Memvid | Resuelto |
 | P-15 | Confirmar modelo y comandos de chat en Qt | Diálogo de modelos con botón «Confirmar modelo» y detección de GGUF locales; cambio de modelo aunque el motor esté cargando; comandos `/...` en el cuadro de mensaje y ayuda completa extensa en Ayuda/F1 con sintaxis, alias y ejemplos de uso por comando | Resuelto |
+| P-16 | Calidad de libros C/Python y respuestas razonadas con Memvid | Extracción HTML sin scripts/estilos/navegación, troceado de líneas largas, expansión bilingüe español→inglés y ranking ponderado; contexto documental inyectado antes de la pregunta con instrucción de razonar, citar fuente y no inventar; evaluación de conversación C/Python con y sin memoria | Resuelto |
 
 ## Prioridades de medición pendiente
 
@@ -58,7 +59,7 @@ aceptación de la [SDD maestra](SDD-MAESTRO.md):
   segmento escrito por Qt (`qt/tests/fixtures/qt-mv2-compat.mv2`) y comprueba
   URI, título y mensajes; pasó.
 - Prueba de etiquetas de rol Rust: pasó.
-- Suite Rust de `memvid-agent-core`: **455 passed, 0 failed** con
+- Suite Rust de `memvid-agent-core`: **459 passed, 0 failed** con
   `cargo test --locked --lib -- --test-threads=1`; la prueba de integración
   `memvid_cli` también pasa.
 - Suite Rust de la raíz (`genesys-da-backend`): **4 passed, 0 failed** con
@@ -73,10 +74,11 @@ aceptación de la [SDD maestra](SDD-MAESTRO.md):
   fragmentos deduplicados por fuente y checksum y llama a `flush_knowledge()`
   para crear `knowledge/*.mv2` y actualizar `manifest.json`. La prueba local
   HTTP verifica descarga, segmento MV2, manifiesto, deduplicación y `unlearn`.
-  `memvid-agent-core` lib: **455 passed, 0 failed**; la prueba de integración
+  `memvid-agent-core` lib: **459 passed, 0 failed**; la prueba de integración
   `memvid_cli` valida el sidecar `genesys-da-memvid` (descarga, búsqueda,
   reconstrucción desde MV2, catálogo de lenguajes y estado).
 - Integración Qt/Memvid: la app busca `genesys-da-memvid` (`GENESYS_MEMVID_BIN`, `engine/` o `PATH`), guarda la memoria en `$GENESYS_QT_HOME/memvid`, pasa `GENESYS_CPP_KNOWLEDGE_DIR` al motor junto con el índice del proyecto y ofrece acciones de menú y comandos de chat (`/learn`, `/download-books`, `/buscar`, `/reindex`, `/memoria`, `/lenguajes`) para aprender libros de C/Python, buscar, consultar estado y reindexar. La interfaz GTK/Python y su paquete `.deb` histórico fueron eliminados.
+- Libros C/Python y respuestas razonadas: `strip_html` elimina scripts, estilos, navegación, cabeceras, pies y comentarios y decodifica entidades; el troceado `Heading` divide líneas largas; la recuperación normaliza acentos, amplía términos técnicos español→inglés y puntúa con IDF/cobertura; el contexto se inyecta como evidencia no confiable justo antes de la pregunta con instrucción de razonar, explicar, citar y no inventar. Evaluación de conversación de 6 turnos (3 Python y 3 C) con `qwen2.5-coder-1.5b` sobre libros reales descargados por `/learn`: **6/6 respuestas correctas con memoria** (2,5 kB de contexto inyectado por turno) frente a **1/6 sin memoria** (0 bytes de contexto), con fallos claros sin memoria en `pyqtgraph`→`seaborn`, `hug`→`Flask-RESTful`, `rwatch/awatch`→`watch` y tamaño fijo de arrays C→`malloc`. Evidencia reproducible: `qt/tests/books_conversation_eval.py`.
 - Selección de modelos Qt: el diálogo `Motor → Modelos…` descubre también los `.gguf` locales y ofrece «Confirmar modelo» además de «Verificar y usar»; el cambio de modelo guarda `settings.ini` y reinicia el motor aunque estuviera cargando otro modelo. El chat acepta comandos `/ayuda`, `/modelo`, `/modelos`, `/aprender`, `/proyecto`, `/indexar`, `/limpiar`, `/olvidar`, `/compartir`, `/voz`, `/razonamiento`, `/exportar`, `/config`, `/estado` y `/salir`; la ayuda de F1 es extensa y con índice de secciones.
 - Validación documental: `python3 scripts/ci/check_docs.py .` y
   `python3 scripts/ci/check_sdd.py --self-test` pasaron.

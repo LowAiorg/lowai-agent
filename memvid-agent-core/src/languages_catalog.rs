@@ -404,98 +404,245 @@ fn strip_html(html: &str) -> String {
         char::from_u32(num_str)
     }
 
-    fn is_known_entity(name: &str) -> bool {
-        matches!(name, "amp" | "lt" | "gt" | "quot" | "apos" | "nbsp")
+    fn decode_entity(name: &str) -> Option<char> {
+        Some(match name {
+            "amp" => '&',
+            "lt" => '<',
+            "gt" => '>',
+            "quot" => '"',
+            "apos" => '\'',
+            "nbsp" => ' ',
+            "mdash" => '—',
+            "ndash" => '–',
+            "hellip" => '…',
+            "copy" => '©',
+            "reg" => '®',
+            "trade" => '™',
+            "laquo" => '«',
+            "raquo" => '»',
+            "lsquo" => '‘',
+            "rsquo" => '’',
+            "ldquo" => '“',
+            "rdquo" => '”',
+            "middot" => '·',
+            "bull" => '•',
+            "deg" => '°',
+            "times" => '×',
+            "divide" => '÷',
+            "plusmn" => '±',
+            "euro" => '€',
+            "pound" => '£',
+            "yen" => '¥',
+            "cent" => '¢',
+            "aacute" => 'á',
+            "eacute" => 'é',
+            "iacute" => 'í',
+            "oacute" => 'ó',
+            "uacute" => 'ú',
+            "Aacute" => 'Á',
+            "Eacute" => 'É',
+            "Iacute" => 'Í',
+            "Oacute" => 'Ó',
+            "Uacute" => 'Ú',
+            "ntilde" => 'ñ',
+            "Ntilde" => 'Ñ',
+            "uuml" => 'ü',
+            "Uuml" => 'Ü',
+            "iexcl" => '¡',
+            "iquest" => '¿',
+            _ => return None,
+        })
     }
 
+    const SKIPPED_TAGS: &[&str] = &[
+        "script", "style", "noscript", "template", "svg", "nav", "header", "footer", "aside",
+        "form", "button", "select", "iframe", "canvas",
+    ];
+    const BLOCK_TAGS: &[&str] = &[
+        "address",
+        "article",
+        "aside",
+        "blockquote",
+        "br",
+        "dd",
+        "div",
+        "dl",
+        "dt",
+        "footer",
+        "form",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "header",
+        "hr",
+        "li",
+        "main",
+        "nav",
+        "ol",
+        "p",
+        "pre",
+        "section",
+        "table",
+        "tbody",
+        "td",
+        "tfoot",
+        "th",
+        "thead",
+        "tr",
+        "ul",
+    ];
+
+    let bytes = html.as_bytes();
+    let len = bytes.len();
     let mut result = String::with_capacity(html.len());
-    let mut in_tag = false;
-    let mut in_entity = false;
-    let mut entity_buf = String::new();
+    let mut i = 0;
+    let mut skipping: Option<&'static str> = None;
 
-    // Flush a half-parsed entity back as a literal `&` + its buffered text.
-    // Used for a lone `&` that never reaches a `;` (e.g. "AT&T").
-    fn flush_entity(result: &mut String, buf: &mut String) {
-        result.push('&');
-        result.push_str(buf);
-        buf.clear();
-    }
-
-    for c in html.chars() {
-        if in_tag {
-            if c == '>' {
-                in_tag = false;
+    while i < len {
+        if let Some(tag) = skipping {
+            if bytes[i] == b'<' && i + 1 < len && bytes[i + 1] == b'/' {
+                let mut j = i + 2;
+                while j < len && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+                let name_start = j;
+                while j < len && bytes[j].is_ascii_alphanumeric() {
+                    j += 1;
+                }
+                if j > name_start && html[name_start..j].eq_ignore_ascii_case(tag) {
+                    let mut end = j;
+                    while end < len && bytes[end] != b'>' {
+                        end += 1;
+                    }
+                    i = if end < len { end + 1 } else { len };
+                    skipping = None;
+                    continue;
+                }
             }
+            // The skipped content is inert markup; advancing one byte skips
+            // ASCII and UTF-8 continuation bytes alike until the closing tag.
+            i += 1;
             continue;
         }
-        match c {
-            '<' => {
-                if in_entity {
-                    result.push('&');
-                    result.push_str(&entity_buf);
-                    in_entity = false;
+        if bytes[i] == b'<' {
+            if bytes[i..].starts_with(b"<!--") {
+                if let Some(pos) = html[i + 4..].find("-->") {
+                    i = i + 4 + pos + 3;
+                } else {
+                    i = len;
                 }
-                in_tag = true;
+                continue;
             }
-            '>' if in_tag => in_tag = false,
-            _ if !in_tag => {
-                if c == '&' {
-                    if in_entity {
-                        flush_entity(&mut result, &mut entity_buf);
-                    }
-                    in_entity = true;
-                    entity_buf.clear();
-                } else if in_entity {
-                    if c == ';' {
-                        if entity_buf.starts_with('#') {
-                            if let Some(ch) = decode_numeric_entity(&entity_buf) {
-                                result.push(ch);
-                            }
-                        } else if is_known_entity(entity_buf.as_str()) {
-                            let decoded = match entity_buf.as_str() {
-                                "amp" => "&",
-                                "lt" => "<",
-                                "gt" => ">",
-                                "quot" => "\"",
-                                "apos" => "'",
-                                "nbsp" => " ",
-                                _ => "",
-                            };
-                            result.push_str(decoded);
-                        } else {
-                            result.push('&');
-                            result.push_str(&entity_buf);
+            if i + 1 < len && (bytes[i + 1] == b'!' || bytes[i + 1] == b'?') {
+                if let Some(pos) = html[i + 2..].find('>') {
+                    i = i + 2 + pos + 1;
+                } else {
+                    i = len;
+                }
+                continue;
+            }
+            let mut j = i + 1;
+            let closing = j < len && bytes[j] == b'/';
+            if closing {
+                j += 1;
+            }
+            let name_start = j;
+            while j < len
+                && (bytes[j].is_ascii_alphanumeric() || bytes[j] == b'-' || bytes[j] == b':')
+            {
+                j += 1;
+            }
+            if j > name_start {
+                let name = html[name_start..j].to_ascii_lowercase();
+                // Find the closing '>' outside quoted attributes.
+                let mut end = j;
+                let mut quote: Option<u8> = None;
+                while end < len {
+                    let b = bytes[end];
+                    if let Some(q) = quote {
+                        if b == q {
+                            quote = None;
                         }
-                        in_entity = false;
-                    } else if entity_buf.len() > 16 {
-                        result.push('&');
-                        result.push_str(&entity_buf);
-                        result.push(c);
-                        in_entity = false;
-                    } else {
-                        entity_buf.push(c);
+                    } else if b == b'"' || b == b'\'' {
+                        quote = Some(b);
+                    } else if b == b'>' {
+                        break;
                     }
-                } else {
-                    result.push(c);
+                    end += 1;
                 }
-            }
-            _ if in_entity => {
-                // Entity names are [A-Za-z0-9#]; anything else (or an overlong
-                // run) means the '&' was literal — flush and treat c normally.
-                if (c.is_ascii_alphanumeric() || c == '#') && entity_buf.len() <= 16 {
-                    entity_buf.push(c);
-                } else {
-                    flush_entity(&mut result, &mut entity_buf);
-                    in_entity = false;
-                    result.push(c);
+                if end >= len {
+                    i = len;
+                    continue;
                 }
+                if !closing && SKIPPED_TAGS.contains(&name.as_str()) {
+                    skipping = Some(match name.as_str() {
+                        "script" => "script",
+                        "style" => "style",
+                        "noscript" => "noscript",
+                        "template" => "template",
+                        "svg" => "svg",
+                        "nav" => "nav",
+                        "header" => "header",
+                        "footer" => "footer",
+                        "aside" => "aside",
+                        "form" => "form",
+                        "button" => "button",
+                        "select" => "select",
+                        "iframe" => "iframe",
+                        _ => "canvas",
+                    });
+                    i = end + 1;
+                    continue;
+                }
+                if BLOCK_TAGS.contains(&name.as_str()) {
+                    result.push(' ');
+                }
+                i = end + 1;
+                continue;
             }
-            _ => result.push(c),
+            result.push('<');
+            i += 1;
+            continue;
         }
-    }
-    // End of input with a still-open entity → it was a lone '&'.
-    if in_entity {
-        flush_entity(&mut result, &mut entity_buf);
+        if bytes[i] == b'&' {
+            let start = i + 1;
+            let mut j = start;
+            while j < len
+                && j - start <= 16
+                && (bytes[j].is_ascii_alphanumeric() || bytes[j] == b'#')
+            {
+                j += 1;
+            }
+            if j < len && bytes[j] == b';' && j > start {
+                let entity = &html[start..j];
+                let decoded = if entity.starts_with('#') {
+                    decode_numeric_entity(entity)
+                } else {
+                    decode_entity(entity)
+                };
+                if let Some(ch) = decoded {
+                    result.push(ch);
+                } else if entity.starts_with('#') {
+                    // Invalid numeric entities are discarded, matching the
+                    // historical HTML cleanup behavior.
+                } else {
+                    result.push('&');
+                    result.push_str(entity);
+                    result.push(';');
+                }
+                i = j + 1;
+                continue;
+            }
+            result.push('&');
+            i += 1;
+            continue;
+        }
+        let ch = html[i..].chars().next().unwrap();
+        result.push(ch);
+        i += ch.len_utf8();
     }
 
     let mut cleaned = String::with_capacity(result.len());
@@ -511,7 +658,6 @@ fn strip_html(html: &str) -> String {
             prev_space = false;
         }
     }
-
     cleaned.trim().to_string()
 }
 
@@ -641,9 +787,29 @@ mod tests {
     fn strip_html_script_style() {
         let html = "<p>text</p><script>alert('x')</script><style>.cls{}</style>";
         let text = strip_html(html);
-        // strip_html doesn't remove script/style content — it only strips tags
-        // So script/style body text is preserved
-        assert!(text.contains("text"));
+        assert_eq!(text, "text");
+    }
+
+    #[test]
+    fn strip_html_removes_comments_blocks_and_common_entities() {
+        let html = concat!(
+            "<!-- oculto --><nav>menú</nav><div>Hola&nbsp;mundo&mdash;fin &amp; <b>más</b></div>",
+            "<noscript>no</noscript><p>Línea&nbsp;dos</p><footer>pie</footer>"
+        );
+        let text = strip_html(html);
+        assert!(!text.contains("oculto"));
+        assert!(!text.contains("menú"));
+        assert!(!text.contains("pie"));
+        assert!(!text.contains("no"));
+        assert!(text.contains("Hola mundo—fin & más"));
+        assert!(text.contains("Línea dos"));
+    }
+
+    #[test]
+    fn strip_html_skips_attributes_with_gt() {
+        let html = r#"<a title="1 > 0" href="x">enlace</a> visible"#;
+        let text = strip_html(html);
+        assert_eq!(text, "enlace visible");
     }
 
     #[test]

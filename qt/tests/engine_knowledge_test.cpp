@@ -15,8 +15,38 @@ private slots:
     void searchesBothWithoutDuplicates();
     void ignoresUnrelatedChatAndFindsWholeTerms();
     void broadSyntheticCorpus();
+    void expandsSpanishTermsAndMatchesAccents();
     void retrievesRealProjectDocumentation();
 };
+
+void EngineKnowledgeTest::expandsSpanishTermsAndMatchesAccents() {
+    QTemporaryDir directory;
+    QFile index(directory.filePath("knowledge_index.jsonl"));
+    QVERIFY(index.open(QIODevice::WriteOnly));
+    const QList<QPair<QString, QString>> entries{
+        {"python/book", "A dictionary maps keys to values with dict()."},
+        {"python/functions", "A function is defined with def and returns a value."},
+        {"c/pointers", "Pointers store memory addresses and use malloc."},
+        {"docs/acentos", "La creación del índice requiere depuración."},
+    };
+    for (const auto &entry : entries)
+        index.write(QJsonDocument(QJsonObject{{"source", entry.first},
+                                              {"content", entry.second}})
+                        .toJson(QJsonDocument::Compact) + '\n');
+    index.close();
+    const auto dictionary = retrieveKnowledge(directory.path(), "¿Qué es un diccionario en Python?");
+    QVERIFY2(dictionary.ok, qPrintable(dictionary.error));
+    QVERIFY(dictionary.context.contains("dictionary"));
+    const auto function = retrieveKnowledge(directory.path(), "¿Cómo se define una función?");
+    QVERIFY2(function.ok, qPrintable(function.error));
+    QVERIFY(function.context.contains("function"));
+    const auto pointer = retrieveKnowledge(directory.path(), "¿Qué es un puntero?");
+    QVERIFY2(pointer.ok, qPrintable(pointer.error));
+    QVERIFY(pointer.context.contains("Pointers"));
+    const auto accents = retrieveKnowledge(directory.path(), "creacion indice depuracion");
+    QVERIFY2(accents.ok, qPrintable(accents.error));
+    QVERIFY(accents.context.contains("creación"));
+}
 
 void EngineKnowledgeTest::retrievesRealProjectDocumentation() {
     QTemporaryDir directory;
