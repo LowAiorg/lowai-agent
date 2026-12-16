@@ -1,5 +1,8 @@
 # Genesys Desktop Agent · SDD de latencia en conversaciones de varios turnos
 
+Las prioridades pendientes de código y de medición se mantienen en el
+[SDD de pendientes](SDD-PENDIENTES.md).
+
 ## Objetivo y alcance
 
 Reducir el tiempo desde el envío de las preguntas tercera y cuarta hasta que
@@ -471,3 +474,8 @@ ELF de compilación y a la hora de compilación. Las tres huellas se incluyen
 en `huellas.json`.
 
 Ninguna cifra de esta campaña de CPU mide el rendimiento de OpenCL.
+
+Las comprobaciones y mediciones de las prioridades pendientes del
+[SDD de pendientes](SDD-PENDIENTES.md) se conservan en la
+[evidencia de pendientes](evidencias/pendientes-2026-12-15.json) y en la
+[matriz de modelos del 16 de diciembre](evidencias/m06-matriz-modelos-2026-12-16.json).

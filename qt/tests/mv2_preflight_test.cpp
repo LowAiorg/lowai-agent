@@ -14,7 +14,7 @@
 #include <blake3.h>
 
 namespace {
-QByteArray fixture(bool pendingWal = false) {
+QByteArray fixture(bool pendingWal = false, int walPayload = 3) {
     constexpr int walSize = 128;
     QByteArray data(4096, '\0');
     data.replace(0, 4, QByteArray("MV2\0", 4));
@@ -36,10 +36,15 @@ QByteArray fixture(bool pendingWal = false) {
     if (pendingWal) {
         auto *raw = reinterpret_cast<uchar *>(wal.data());
         qToLittleEndian<quint64>(1, raw);
-        qToLittleEndian<quint32>(3, raw + 8);
-        const auto digest = QByteArray::fromHex("6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85");
-        wal.replace(16, 32, digest);
-        wal.replace(48, 3, "abc");
+        qToLittleEndian<quint32>(quint32(walPayload), raw + 8);
+        const QByteArray payload = walPayload == 3 ? QByteArray("abc")
+                                                   : QByteArray(walPayload, 'a');
+        blake3_hasher record; blake3_hasher_init(&record);
+        blake3_hasher_update(&record, payload.constData(), size_t(payload.size()));
+        unsigned char digest[BLAKE3_OUT_LEN];
+        blake3_hasher_finalize(&record, digest, sizeof(digest));
+        wal.replace(16, 32, QByteArray(reinterpret_cast<const char *>(digest), sizeof(digest)));
+        wal.replace(48, payload.size(), payload);
     }
     data += wal + toc;
     QByteArray footer(56, '\0'); footer.replace(0, 8, "MV2FOOT!");
@@ -128,6 +133,14 @@ void Mv2PreflightTest::verifiesWalAndReportsPending() {
     bytes[4096 + 48] = 'z';
     QVERIFY(write(path, bytes));
     QVERIFY(QJsonDocument(inspectMv2Memory(directory.path())).toJson().contains("BLAKE3 del registro WAL"));
+    bytes = fixture(true);
+    bytes[4096 + 120] = 'z';  // non-zero byte after the WAL terminator
+    QVERIFY(write(path, bytes));
+    QVERIFY(QJsonDocument(inspectMv2Memory(directory.path())).toJson().contains("terminador"));
+    bytes = fixture(true, 72);  // valid record ends at byte 120, leaving 8 trailing bytes
+    bytes[4096 + 120] = 'z';
+    QVERIFY(write(path, bytes));
+    QVERIFY(QJsonDocument(inspectMv2Memory(directory.path())).toJson().contains("Resto de WAL"));
 }
 
 void Mv2PreflightTest::readsAndVerifiesCanonicalFrame() {

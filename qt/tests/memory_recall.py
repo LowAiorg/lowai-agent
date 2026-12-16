@@ -105,6 +105,11 @@ def verify(engine, model, backend):
         if shared.get("source") != "conversation_memory" or shared["text"] != "Tu gato se llama Nube.":
             raise RuntimeError(f"No recuperó la memoria compartida: {shared}")
 
+        shared_forgotten = session.chat("¿Cómo se llama mi gato?", forgotten={"cat": T2},
+                                        shared=stored)
+        if shared_forgotten.get("source") == "conversation_memory":
+            raise RuntimeError("El tombstone local permitió reintroducir el dato compartido")
+
         local_wins = session.chat(
             "¿Cómo se llama mi gato?",
             memory={"cat": {"value": "Luna", "updated": T3}},

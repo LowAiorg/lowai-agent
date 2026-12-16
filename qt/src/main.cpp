@@ -929,6 +929,17 @@ private:
                                                  "Palabras clave o pregunta:", QLineEdit::Normal,
                                                  QString(), &accepted);
         if (!accepted) return;
+        constexpr int kSemanticLimit = 64;
+        if (conversations.size() > kSemanticLimit) {
+            QMessageBox::information(this, "Buscar en MV2",
+                                     QString("Esta memoria contiene %1 conversaciones. "
+                                             "La búsqueda semántica local procesa hasta %2 por "
+                                             "consulta; se usará la búsqueda léxica sobre todas.")
+                                         .arg(conversations.size())
+                                         .arg(kSemanticLimit));
+            showMv2Matches(conversations, searchMv2Conversations(conversations, query, 8));
+            return;
+        }
         if (backend_.ready() && !backend_.busy()) {
             QJsonArray documents;
             QJsonArray ids;
@@ -975,7 +986,9 @@ private:
         };
         const auto core = frame({{"agent", "Genesys Desktop Agent"}, {"version", "1.0.0"}, {"created_at", timestamp}},
                                 {"type=core", "section=identity"});
-        QJsonObject conversation{{"id", active.value("id")}, {"timestamp", timestamp},
+        QJsonObject conversation{{"id", active.value("id")},
+                                 {"title", active.value("title").toString()},
+                                 {"timestamp", timestamp},
                                  {"messages", messages}, {"model_used", QString()}, {"tokens_used", 0}};
         if (!active.value("memory").toObject().isEmpty())
             conversation.insert("memory", active.value("memory"));

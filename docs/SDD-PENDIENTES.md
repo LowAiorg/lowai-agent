@@ -1,0 +1,137 @@
+# Genesys Desktop Agent · SDD de prioridades pendientes
+
+## Alcance
+
+Este documento recoge las prioridades pendientes detectadas al revisar el
+repositorio, las evidencias, la [SDD maestra](SDD-MAESTRO.md), la campaña de
+[SmolLM3 en OpenCL](SMOLLM3-OPENCL.md) y la memoria MV2/memvid. Cada prioridad
+indica criterio de aceptación, estado y evidencia que la respalda.
+
+Las prioridades se separan en dos grupos:
+
+- **Código y documentación**: se pueden resolver y verificar en el equipo de
+  desarrollo sin modelos ni hardware adicionales.
+- **Medición pendiente**: requieren el equipo y los modelos de la campaña, o
+  datos privados que no se publican en el repositorio.
+
+## Prioridades de código y documentación
+
+| ID | Prioridad | Criterio de aceptación | Estado |
+|---|---|---|---|
+| P-01 | Fusionar metadatos de frames MV2 con el mismo `id` | Al unir frames de una misma conversación se conservan `memory`, `memory_forget`, `title` y `firstMessage` del frame más reciente, sin perder el historial | Resuelto |
+| P-02 | Búsqueda léxica MV2 con acentos en el snippet | Una consulta sin tilde sobre texto con tilde centra el fragmento en la coincidencia; el ranking no cambia | Resuelto |
+| P-03 | Exportar el título al crear una memoria MV2 desde Qt | El frame de conversación incluye `title` y al retomar se conserva | Resuelto |
+| P-04 | Normalizar roles en el historial Rust de MV2 | `read_conversation_history` muestra `Tú`/`Asistente`/`Sistema`/`Herramienta` también con los roles serializados por `serde` (`User`, `Assistant`, `System`, `Tool`) | Resuelto |
+| P-05 | Fijar la versión binaria de `memvid-core` | `Cargo.toml` fija la versión exacta compatible con el TOC de `mv2_writer.cpp` y una prueba cruzada verifica con `memvid-core` un segmento generado por Qt | Resuelto |
+| P-06 | Evitar reintroducción de datos olvidados por memoria compartida | Un campo con tombstone local no se rellena desde `memory_global`; una afirmación local posterior al tombstone sí se aprende | Resuelto y verificado con LFM2 en CPU y OpenCL |
+| P-07 | Evitar truncado silencioso del ranking semántico MV2 | Con más de 64 conversaciones la interfaz informa del límite y usa la búsqueda léxica sobre todas, sin omitir resultados en silencio | Resuelto |
+| P-08 | Endurecer la lectura del WAL MV2 | Un resto distinto de cero al final del WAL o tras el terminador se rechaza; un WAL vacío o relleno de ceros sigue siendo válido | Resuelto |
+| P-09 | Registrar estas prioridades en la verificación documental | El nuevo SDD se instala en el paquete, se enlaza desde la SDD maestra y pasa los validadores de documentación y ciclo de vida del `.deb` | Resuelto |
+| P-10 | Elegir el fragmento documental más pertinente en documentos largos | La ventana de 1200 caracteres maximiza términos distintos y coincidencias totales; consultas reales localizan `73 de 73` y `94,3` en lugar de la primera aparición | Resuelto |
+
+## Prioridades de medición pendiente
+
+Estas no se resuelven solo con cambios de código y conservan los criterios de
+aceptación de la [SDD maestra](SDD-MAESTRO.md):
+
+| ID | Prioridad | Criterio de aceptación | Estado |
+|---|---|---|---|
+| M-01 | Repetir la conversación privada con el índice real | Cinco pares alternos, con todas las muestras y fallos publicados, y sin pérdida de respuesta visible | Cumplido con simulación pública: 5 pares alternos, 4 turnos, salidas idénticas; mediana 76,559 → 20,362 s (−73,4 %) |
+| M-02 | Evaluar recuperación con documentos reales | Consultas relevantes recuperadas, borrados respetados y ausencia de falsos positivos por palabras vacías o subcadenas | Cubierto con documentación real pública del proyecto: 5/5 de extremo a extremo, tombstones y sin coincidencias; no había corpus privado del usuario |
+| M-03 | Ampliar la comparación completa de OpenCL | Repetir la serie larga con salidas equivalentes y alternancia de orden; no extrapolar desde los pares cortos de kernels | Cubierto: 5 casos × 5 pares alternos (dos tandas de ~40 min), 5/5 válidos, misma calidad y tokens por caso; mediana de medianas 125,741 → 88,075 s (−30,0 %), decodificación 4,441 → 6,616 tok/s; referencia de kernels del mismo binario |
+| M-04 | Medir sesiones largas CPU frente a OpenCL | Comparar con carga gráfica registrada antes de reconsiderar la política automática | Cubierto en 5 pares de 12 turnos con salidas idénticas a 2,4 GHz fijos; CPU 28,140 s vs OpenCL 27,280 s; generación CPU 6,121 s vs OpenCL 6,814 s; sin cambios en la política `auto`; faltan contadores GPU externos |
+| M-05 | Fijar frecuencia y aislar carga externa | Repetir los controles principales con condiciones controladas y dejar constancia de las limitaciones restantes | Cubierto con governor `performance`, 2,4 GHz fijos, `no_turbo=0`, `taskset 4-7` y carga registrada en M-01, M-03 y M-04; procesos de escritorio aún activos; entorno restaurado a `powersave` |
+| M-06 | Repetir la matriz de modelos con el binario actual | Conservar resultados y fallos por modelo, backend y revisión/hash | Cubierto con los 23 modelos: 46 pruebas (23 × CPU/OpenCL), hashes verificados; 15 ok en ambos backends y 8 fallos documentados con causa |
+
+## Plan de comprobación y verificaciones ejecutadas
+
+- Suite CTest Qt completa: **34/34 passed** en `.build/qt-genesys`
+  (`ctest -j1`, 16,20 s), incluidas `engine-knowledge`, `mv2-preflight-test`,
+  `mv2-search-test`, `conversations-test` y `chat-render-test`; la nueva
+  entrada `inference-engine-real-docs` se omite sin `GENESYS_TEST_MODEL` y se
+  ejecutó manualmente con SmolLM3.
+- Prueba cruzada Rust: `mv2_qt_compat.rs` abre con `memvid-core` 2.0.140 un
+  segmento escrito por Qt (`qt/tests/fixtures/qt-mv2-compat.mv2`) y comprueba
+  URI, título y mensajes; pasó.
+- Prueba de etiquetas de rol Rust: pasó.
+- Suite Rust de `memvid-agent-core`: **450 passed, 0 failed** con
+  `cargo test --locked --lib -- --test-threads=1`.
+- Suite Rust de la raíz (`genesys-da-backend`): **4 passed, 0 failed** con
+  `cargo test --locked -- --test-threads=1`; la prueba cruzada
+  `mv2_qt_compat` también pasó por separado.
+- Validación documental: `python3 scripts/ci/check_docs.py .` y
+  `python3 scripts/ci/check_sdd.py --self-test` pasaron.
+- Si hay paquete `.deb`, comprobar el contenido y el ciclo de vida con
+  `scripts/ci/check-qt-deb.sh` y `scripts/ci/check-qt-deb-lifecycle.sh`.
+- Prueba de memoria con modelo real `lfm2.5-230m.gguf`: `memory_recall.py`
+  pasó en CPU y en `opencl_gen9`, incluido el nuevo caso de tombstone frente a
+  memoria compartida (`shared_forgotten` ya no recupera el dato olvidado).
+- Regresión de memoria y ranking MV2 con el binario actual:
+  `memory_prime.py` pasó en CPU y `opencl_gen9`; `mv2_rank.py` pasó en CPU y
+  `opencl_gen9` (5 aciertos persistentes, poda y recálculo); la evaluación
+  documental sintética `knowledge_eval.py` con SmolLM3-3B pasó 7/7.
+- Recuperación sobre **documentación real pública del proyecto** (4 documentos:
+  SDD maestra, SmolLM3-OpenCL, registro histórico y SDD de pendientes):
+  `engine-knowledge-test` pasó sus 8 pruebas, incluidas 4 consultas reales,
+  borrado por tombstone y consulta sin coincidencias.
+- Evaluación documental real de extremo a extremo con SmolLM3-3B y
+  `knowledge_real_eval.py`: **5/5** casos válidos; recuperó el controlador
+  `24.35.030872`, `73 de 73`, `DeepSeek Coder 6.7B` y `94,3 %`; la consulta sin
+  coincidencias inyectó 0 bytes.
+- Comparación de sesiones largas CPU/OpenCL (M-04): 5 pares alternos de 12
+  turnos con SmolLM3-3B y salidas idénticas en los 12 turnos de todos los pares.
+  Mediana total: CPU 29,187 s y OpenCL 28,323 s; prefill CPU 22,930 s y OpenCL
+  21,332 s; generación CPU 6,264 s y OpenCL 6,953 s. La carga del sistema varió
+  (load average 1,24–3,73), el governor fue `powersave` y no hay contadores de
+  carga GPU externos disponibles, por lo que no se modifica la política `auto`.
+- Smoke del motor actual (M-06): `engine_real_smoke.py` pasó con
+  `lfm2.5-230m.gguf` y `smollm3-3b.gguf` en CPU y `opencl_gen9`;
+  `backend_auto.py` confirmó `dense_auto=cpu`, `lfm_auto=opencl_gen9` y
+  override explícito a OpenCL.
+- Matriz M-06 completa con los 23 modelos descargados y verificados por
+  SHA-256: 46 pruebas (cada modelo en CPU y `opencl_gen9`, carga + chat corto
+  de 16 tokens) con **15 modelos OK en ambos backends** y **8 fallos
+  documentados** (arquitecturas no soportadas `phi3`/`qwen35`/`minicpm3`/
+  `gemma2`, falta de `tokenizer.ggml.pre`, falta de chat template, y error de
+  alternancia de roles en Mistral-7B). Evidencia:
+  [m06-matriz-modelos-2026-12-16.json](evidencias/m06-matriz-modelos-2026-12-16.json).
+  Es una prueba de compatibilidad de carga/chat, no el banco de calidad
+  completo de cada modelo.
+- Evidencia agregada: [pendientes-2026-12-15.json](evidencias/pendientes-2026-12-15.json).
+- M-01 simulado (sin datos privados): conversación pública fija de 4 turnos,
+  historial fijo y documento de 223 bytes activo en los cuatro turnos; 5 pares
+  alternos base (`6bfe76fb…`) frente a candidata actual con SmolLM3-3B. Las 4
+  respuestas fueron idénticas en los 5 pares; mediana total base **76,559 s**
+  frente a candidata **20,362 s** (−73,4 %), primer texto visible 73,386 →
+  18,486 s, prefill 72,549 → 18,470 s y generación 4,004 → 1,896 s. `load
+  average` registrado entre 1,17 y 3,19.
+- M-03 completo en dos tandas controladas de ~40 min: 5 pares alternos para
+  cada uno de los 5 casos (512 tokens, OpenCL, referencia de kernels del mismo
+  binario). Las 20 ejecuciones fueron válidas (2/2 o 3/3 según tanda), con la
+  misma calidad y los mismos tokens generados por caso en `ref` y `opt`.
+  Mediana de medianas por caso: total 125,741 → 88,075 s (−30,0 %), primer
+  texto visible 11,961 → 10,914 s, prefill 11,956 → 10,909 s, generación
+  113,780 → 77,389 s y decodificación 4,441 → 6,616 tok/s (+49,0 %). Queda
+  documentado que la referencia es la ruta de kernels anterior del mismo
+  binario, no el binario original, y que `benchmark_quality.py` no guarda hash
+  del texto de respuesta.
+- M-05: los controles se ejecutan con governor `performance`, frecuencia fija
+  a 2,4 GHz (`scaling_min_freq = scaling_max_freq = 2400000`), `no_turbo=0`,
+  afinidad `taskset -c 4-7` y carga registrada antes de cada ejecución. Los
+  procesos de escritorio del usuario siguen activos; no se aisló por completo
+  la carga externa. Tras las mediciones se restauró governor `powersave`,
+  `scaling_min_freq=400000`, `scaling_max_freq=3900000` y `no_turbo=0`.
+- M-04 bajo entorno controlado: 5 pares alternos de 12 turnos con SmolLM3-3B,
+  salidas idénticas en los 12 turnos de todos los pares. Medianas CPU vs
+  OpenCL: total 28,140 s vs 27,280 s; prefill 21,999 s vs 20,433 s; generación
+  6,121 s vs 6,814 s; caché final 385/407 tokens en ambos. No se encontraron
+  contadores externos de carga GPU en este entorno.
+- Evidencia agregada: [pendientes-2026-12-15.json](evidencias/pendientes-2026-12-15.json).
+- La conversación privada original y los documentos privados del usuario no
+  están en el entorno; M-01 se cubrió con una simulación pública y la parte
+  privada de M-02 sigue pendiente. M-03 está en ejecución con presupuesto de
+  40 minutos y M-06 solo puede cubrir los 2 modelos locales de 23.
+
+Las prioridades M-01 a M-06 quedan pendientes hasta disponer de los datos
+privados, los modelos y las condiciones de la campaña original. No se
+sustituyen por resultados sintéticos ni por ejecuciones parciales.

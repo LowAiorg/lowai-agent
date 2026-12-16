@@ -26,6 +26,35 @@ QString fold(QString text) {
     return out;
 }
 
+// Returns the folded text and, for each folded UTF-16 unit, its originating
+// position in the original string so snippets can be centered even when the
+// query omits accents present in the document.
+QString foldWithOrigins(const QString &text, QVector<int> *origins) {
+    origins->clear();
+    origins->reserve(text.size());
+    QString out;
+    out.reserve(text.size());
+    for (int index = 0; index < text.size(); ++index) {
+        QString piece;
+        const bool pair = text.at(index).isHighSurrogate() && index + 1 < text.size() &&
+                          text.at(index + 1).isLowSurrogate();
+        piece = pair ? text.mid(index, 2) : QString(text.at(index));
+        const auto start = index;
+        if (pair) ++index;
+        piece = piece.normalized(QString::NormalizationForm_D).toLower();
+        for (const QChar character : piece) {
+            const auto category = character.category();
+            if (category == QChar::Mark_NonSpacing ||
+                category == QChar::Mark_SpacingCombining ||
+                category == QChar::Mark_Enclosing)
+                continue;
+            out.append(character);
+            origins->append(start);
+        }
+    }
+    return out;
+}
+
 const QSet<QString> &stopWords() {
     static const QSet<QString> words{
         "a", "al", "algo", "algun", "alguna", "algunas", "alguno", "algunos", "ante",
@@ -74,9 +103,12 @@ QHash<QString, int> termCounts(const QString &text) {
 }
 
 QString snippetFor(const QString &text, const QStringList &words) {
+    QVector<int> origins;
+    const auto folded = foldWithOrigins(text, &origins);
     for (const auto &word : words) {
-        const auto position = text.indexOf(word, 0, Qt::CaseInsensitive);
-        if (position < 0) continue;
+        const auto foldedPosition = folded.indexOf(word);
+        if (foldedPosition < 0) continue;
+        const auto position = origins.value(foldedPosition, 0);
         const auto start = std::max<qsizetype>(0, position - 50);
         auto snippet = text.mid(start, 180).simplified();
         if (start > 0) snippet.prepend("…");
@@ -127,20 +159,30 @@ QVector<Mv2Conversation> extractMv2Conversations(const QJsonObject &report) {
             }
             if (history.isEmpty()) continue;
             auto id = record.value("id").toString();
+            const auto recordTitle = record.value("title").toString().simplified();
+            const auto recordMemory = record.value("memory").toObject();
+            const auto recordForgotten = record.value("memory_forget").toObject();
             if (!id.isEmpty() && byId.contains(id)) {
                 auto &existing = conversations[byId.value(id)];
                 for (const auto &entry : history) existing.history.append(entry);
                 existing.text = (existing.text + '\n' + text).left(kMaxText);
+                for (auto item = recordMemory.constBegin(); item != recordMemory.constEnd(); ++item)
+                    existing.memory.insert(item.key(), item.value());
+                for (auto item = recordForgotten.constBegin(); item != recordForgotten.constEnd(); ++item)
+                    existing.forgotten.insert(item.key(), item.value());
+                if (existing.firstMessage.isEmpty())
+                    existing.firstMessage = firstUserText(history);
+                if (!recordTitle.isEmpty()) existing.title = recordTitle;
                 continue;
             }
             Mv2Conversation conversation;
             conversation.id = id;
             conversation.history = history;
             conversation.text = text.left(kMaxText);
-            conversation.memory = record.value("memory").toObject();
-            conversation.forgotten = record.value("memory_forget").toObject();
+            conversation.memory = recordMemory;
+            conversation.forgotten = recordForgotten;
             conversation.firstMessage = firstUserText(history);
-            conversation.title = record.value("title").toString().simplified();
+            conversation.title = recordTitle;
             if (conversation.title.isEmpty())
                 conversation.title = conversation.firstMessage.left(60);
             if (conversation.title.isEmpty())

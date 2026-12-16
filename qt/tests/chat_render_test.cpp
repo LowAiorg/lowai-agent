@@ -274,6 +274,7 @@ void ChatRenderTest::exportsVisibleConversationToMv2() {
     const auto data = QByteArray::fromBase64(exported.value("contenido_base64").toString().toLatin1());
     QVERIFY(data.contains("Respuesta visible"));
     QVERIFY(!data.contains("razonamiento privado"));
+    QCOMPARE(QJsonDocument::fromJson(data).object().value("title").toString(), QString("Prueba"));
 
     auto *resume = window.findChild<QAction *>("import-mv2");
     QVERIFY(resume && resume->isEnabled());

@@ -361,18 +361,22 @@ void applyForget(MemoryFacts &facts, const MemoryFacts &forgotten) {
     applyForget(facts.likes, forgotten.likes);
 }
 
-// Shared memory only fills fields the current conversation does not know.
-// Local statements and corrections always win.
-void mergeMissing(MemoryEntry &target, const MemoryEntry &source) {
+// Shared memory only fills fields the current conversation does not know and
+// that were not explicitly forgotten here. Local statements and corrections
+// always win.
+void mergeMissing(MemoryEntry &target, const MemoryEntry &source,
+                  const MemoryEntry &forgotten) {
+    if (!forgotten.updated.empty()) return;
     if (target.empty() && !source.empty()) target = source;
 }
 
-void mergeMissing(MemoryFacts &target, const MemoryFacts &source) {
-    mergeMissing(target.name, source.name);
-    mergeMissing(target.cat, source.cat);
-    mergeMissing(target.dog, source.dog);
-    mergeMissing(target.trip, source.trip);
-    mergeMissing(target.likes, source.likes);
+void mergeMissing(MemoryFacts &target, const MemoryFacts &source,
+                  const MemoryFacts &forgotten) {
+    mergeMissing(target.name, source.name, forgotten.name);
+    mergeMissing(target.cat, source.cat, forgotten.cat);
+    mergeMissing(target.dog, source.dog, forgotten.dog);
+    mergeMissing(target.trip, source.trip, forgotten.trip);
+    mergeMissing(target.likes, source.likes, forgotten.likes);
 }
 
 std::string memoryCard(const MemoryFacts &facts) {
@@ -1415,7 +1419,7 @@ bool Session::generateChat(const std::string &text,
     mergeFacts(localFacts, factsFromHistory(history, forgottenMemory));
     mergeFacts(localFacts, factsFromHistory({{"user", text, nowUtc()}}, forgottenMemory));
     MemoryFacts facts = localFacts;
-    mergeMissing(facts, sharedMemory);
+    mergeMissing(facts, sharedMemory, forgottenMemory);
     // Only this conversation's facts are persisted; shared facts stay shared.
     output->memory = localFacts;
     if (const auto direct = answerFromMemory(text, facts); !direct.empty()) {
@@ -1456,7 +1460,7 @@ bool Session::prime(const std::vector<HistoryEntry> &history,
         applyForget(localFacts, forgottenMemory);
         mergeFacts(localFacts, factsFromHistory(history, forgottenMemory));
         MemoryFacts facts = localFacts;
-        mergeMissing(facts, sharedMemory);
+        mergeMissing(facts, sharedMemory, forgottenMemory);
         const auto remembered = memoryCard(facts);
         if (!remembered.empty())
             system.content += "\nMemoria de esta conversación: " + remembered;

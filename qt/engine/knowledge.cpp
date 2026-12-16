@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -96,19 +97,55 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
         for (const auto &prefix : tombstones) if (source.startsWith(prefix)) { removed = true; break; }
         if (removed || words.isEmpty()) continue;
         const auto content = entry.value("content").toString();
-        auto matches = matcher.globalMatch(content);
+        struct Match { qsizetype position; QString term; };
+        QVector<Match> matched;
         QSet<QString> found;
-        qsizetype first = -1;
-        while (matches.hasNext() && found.size() < words.size()) {
+        auto matches = matcher.globalMatch(content);
+        while (matches.hasNext() && matched.size() < 20000) {
             const auto match = matches.next();
-            if (first < 0) first = match.capturedStart();
-            found.insert(match.captured().toCaseFolded());
+            const auto term = match.captured().toCaseFolded();
+            matched.append({match.capturedStart(), term});
+            found.insert(term);
         }
-        if (first >= 0) {
-            // Return the passage that matched, even in a long source file.
-            const auto start = std::clamp<qsizetype>(first - 400, 0,
-                                                     std::max<qsizetype>(0, content.size() - 1200));
-            hits.push_back({int(found.size()), order, source, content.mid(start, 1200)});
+        if (!matched.isEmpty()) {
+            // Pick the 1200-character window containing the most distinct search
+            // terms, breaking ties by total matches, instead of always taking the
+            // first occurrence in a long document.
+            const qsizetype length = qMin<qsizetype>(1200, content.size());
+            const qsizetype maxStart = std::max<qsizetype>(0, content.size() - length);
+            QHash<QString, int> counts;
+            int distinct = 0;
+            int total = 0;
+            std::size_t left = 0, right = 0;
+            qsizetype bestStart = -1;
+            int bestDistinct = -1;
+            int bestTotal = -1;
+            qsizetype previousStart = -1;
+            for (const auto &candidate : matched) {
+                const auto start = std::clamp<qsizetype>(candidate.position - 400, 0, maxStart);
+                if (start == previousStart) continue;
+                previousStart = start;
+                while (left < right && matched[left].position < start) {
+                    const auto &term = matched[left].term;
+                    if (--counts[term] == 0) --distinct;
+                    --total;
+                    ++left;
+                }
+                while (right < matched.size() && matched[right].position < start + length) {
+                    const auto &term = matched[right].term;
+                    if (counts[term]++ == 0) ++distinct;
+                    ++total;
+                    ++right;
+                }
+                if (distinct > bestDistinct ||
+                    (distinct == bestDistinct && total > bestTotal)) {
+                    bestStart = start;
+                    bestDistinct = distinct;
+                    bestTotal = total;
+                }
+            }
+            if (bestStart < 0) bestStart = std::clamp<qsizetype>(matched.front().position - 400, 0, maxStart);
+            hits.push_back({int(found.size()), order, source, content.mid(bestStart, length)});
         }
         ++order;
     }

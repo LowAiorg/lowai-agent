@@ -15,7 +15,56 @@ private slots:
     void searchesBothWithoutDuplicates();
     void ignoresUnrelatedChatAndFindsWholeTerms();
     void broadSyntheticCorpus();
+    void retrievesRealProjectDocumentation();
 };
+
+void EngineKnowledgeTest::retrievesRealProjectDocumentation() {
+    QTemporaryDir directory;
+    QFile index(directory.filePath("knowledge_index.jsonl"));
+    QVERIFY(index.open(QIODevice::WriteOnly));
+    const QStringList sources{"docs/SDD-MAESTRO.md", "docs/SMOLLM3-OPENCL.md",
+                              "docs/REGISTRO-HISTORICO.md", "docs/SDD-PENDIENTES.md"};
+    for (const auto &relative : sources) {
+        const auto root = QStringLiteral(GENESYS_SOURCE_DIR);
+        QFile source(root + "/" + relative);
+        QVERIFY2(source.open(QIODevice::ReadOnly), qPrintable(relative));
+        const auto content = QString::fromUtf8(source.readAll());
+        index.write(QJsonDocument(QJsonObject{{"source", relative}, {"content", content}})
+                        .toJson(QJsonDocument::Compact) + '\n');
+    }
+    index.close();
+
+    const auto driver = retrieveKnowledge(directory.path(),
+                                          "¿Qué controlador OpenCL NEO se usó?");
+    QVERIFY2(driver.ok, qPrintable(driver.error));
+    QVERIFY(driver.context.contains("24.35.030872"));
+
+    const auto checks = retrieveKnowledge(
+        directory.path(), "¿Cuántas comprobaciones pasó el diagnóstico de operadores OpenCL?");
+    QVERIFY2(checks.ok, qPrintable(checks.error));
+    QVERIFY(checks.context.contains("73 de 73"));
+
+    const auto utf8 = retrieveKnowledge(directory.path(), "92da6238854f");
+    QVERIFY2(utf8.ok, qPrintable(utf8.error));
+    QVERIFY(utf8.context.contains("U+FFFD"));
+
+    const auto percent = retrieveKnowledge(directory.path(), "¿Qué porcentaje bajó el turno 3?");
+    QVERIFY2(percent.ok, qPrintable(percent.error));
+    QVERIFY(percent.context.contains("94,3"));
+
+    const auto absent = retrieveKnowledge(directory.path(), "¿Qué es un ornitorrinco?");
+    QVERIFY(absent.ok);
+    QVERIFY(absent.context.isEmpty());
+
+    QFile tombstones(directory.filePath("knowledge_tombstones.jsonl"));
+    QVERIFY(tombstones.open(QIODevice::WriteOnly));
+    tombstones.write("\"docs/SMOLLM3-OPENCL.md\"\n\"docs/SDD-PENDIENTES.md\"\n");
+    tombstones.close();
+    const auto deleted = retrieveKnowledge(directory.path(),
+                                           "¿Qué controlador OpenCL NEO se usó?");
+    QVERIFY2(deleted.ok, qPrintable(deleted.error));
+    QVERIFY(!deleted.context.contains("24.35.030872"));
+}
 
 void EngineKnowledgeTest::broadSyntheticCorpus() {
     QTemporaryDir directory;

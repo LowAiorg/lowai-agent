@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(genesys_da_qt VERSION 0.1.11 LANGUAGES C CXX)
+project(genesys_da_qt VERSION 0.1.12 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -37,8 +37,9 @@ install(FILES ../memvid-agent-core/llama-cpp-turboquant/LICENSE
     DESTINATION share/doc/genesys-da RENAME LICENSE-llama.cpp)
 install(TARGETS genesys-da-qt genesys-da-dictate RUNTIME DESTINATION bin)
 install(FILES assets/genesys-avatar-found.png DESTINATION share/genesys-da RENAME genesys-da.png)
-install(FILES ../docs/SDD-MAESTRO.md ../docs/REGISTRO-HISTORICO.md
-    ../docs/SMOLLM3-OPENCL.md ../LICENSE DESTINATION share/doc/genesys-da)
+install(FILES ../docs/SDD-MAESTRO.md ../docs/SDD-PENDIENTES.md
+    ../docs/REGISTRO-HISTORICO.md ../docs/SMOLLM3-OPENCL.md ../LICENSE
+    DESTINATION share/doc/genesys-da)
 install(DIRECTORY ../docs/evidencias DESTINATION share/doc/genesys-da)
 if(BUILD_TESTING)
     find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
@@ -123,12 +124,17 @@ if(BUILD_TESTING)
         add_test(NAME inference-engine-cache-points COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/cache_points.py"
             $<TARGET_FILE:genesys-da-inference-engine>)
+        add_test(NAME inference-engine-real-docs COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/knowledge_real_eval.py"
+            $<TARGET_FILE:genesys-da-inference-engine>)
     endif()
     add_executable(engine-settings-test tests/engine_settings_test.cpp)
     target_link_libraries(engine-settings-test PRIVATE genesys-da-engine-settings Qt6::Test)
     add_test(NAME engine-settings COMMAND engine-settings-test)
     add_executable(engine-knowledge-test tests/engine_knowledge_test.cpp)
     target_link_libraries(engine-knowledge-test PRIVATE genesys-da-engine-settings Qt6::Test)
+    target_compile_definitions(engine-knowledge-test PRIVATE
+        GENESYS_SOURCE_DIR="${CMAKE_SOURCE_DIR}/..")
     add_test(NAME engine-knowledge COMMAND engine-knowledge-test)
     add_executable(engine-catalog-test tests/engine_catalog_test.cpp)
     target_link_libraries(engine-catalog-test PRIVATE genesys-da-engine-settings Qt6::Test)

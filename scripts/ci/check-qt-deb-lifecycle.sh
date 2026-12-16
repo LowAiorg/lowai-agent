@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export LC_ALL=C
 
 if [[ $# != 2 ]]; then
     echo "Uso: $0 paquete-anterior.deb paquete-nuevo.deb" >&2
@@ -33,10 +34,12 @@ done <"$work/removed"
 while IFS= read -r file; do
     case "$file" in
         usr/share/doc/genesys-da/REGISTRO-HISTORICO.md) ;;
+        usr/share/doc/genesys-da/SDD-PENDIENTES.md) ;;
         usr/share/doc/genesys-da/SMOLLM3-OPENCL.md|usr/share/doc/genesys-da/evidencias/smollm3-opencl-2026-12-15.json|usr/share/doc/genesys-da/evidencias/smollm3-opencl-2026-12-15-experimentos.jsonl) ;;
         usr/share/doc/genesys-da/evidencias/latencia-2026-12-14/*.jsonl|usr/share/doc/genesys-da/evidencias/latencia-2026-12-14/huellas.json) ;;
         usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/control-cpu-*.jsonl) ;;
         usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/pruebas-largas-2026-12-15.json|usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/documentos-sinteticos-2026-12-15.json|usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/chat-publico-fijo-2026-12-15.json|usr/share/doc/genesys-da/evidencias/latencia-2026-12-15/chat-documento-activo-2026-12-15.json) ;;
+        usr/share/doc/genesys-da/evidencias/pendientes-2026-12-15.json|usr/share/doc/genesys-da/evidencias/m06-matriz-modelos-2026-12-16.json) ;;
         *) echo "Archivo nuevo inesperado en el paquete: $file" >&2; exit 1 ;;
     esac
 done <"$work/added"
@@ -51,6 +54,7 @@ done <"$work/removed"
 test -x "$root/usr/bin/genesys-da"
 test -x "$root/usr/bin/genesys-da-inference-engine"
 test -s "$root/usr/share/doc/genesys-da/SDD-MAESTRO.md"
+test -s "$root/usr/share/doc/genesys-da/SDD-PENDIENTES.md"
 test -s "$root/usr/share/doc/genesys-da/REGISTRO-HISTORICO.md"
 test -s "$root/usr/share/doc/genesys-da/SMOLLM3-OPENCL.md"
 test ! -e "$root/usr/share/doc/genesys-da/SDD-OPENCL-MOE-7B.md"

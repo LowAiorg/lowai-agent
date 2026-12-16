@@ -55,14 +55,29 @@ QByteArray blake3Region(QFile &file, quint64 length) {
 // in the file header is the committed sequence; checkpoint_pos is a byte offset.
 QString scanWal(QFile &file, quint64 offset, quint64 size, quint64 checkpointSequence, int *pending) {
     constexpr quint64 recordHeaderSize = 48;
-    for (quint64 cursor = 0; size - cursor >= recordHeaderSize;) {
+    const auto restIsZero = [&](quint64 cursor) {
+        if (!file.seek(qint64(offset + cursor))) return false;
+        quint64 remaining = size - cursor;
+        while (remaining > 0) {
+            const auto part = file.read(qint64(qMin<quint64>(remaining, 4096)));
+            if (part.isEmpty()) return false;
+            for (const char byte : part)
+                if (byte != 0) return false;
+            remaining -= quint64(part.size());
+        }
+        return true;
+    };
+    quint64 cursor = 0;
+    for (; size - cursor >= recordHeaderSize;) {
         if (!file.seek(qint64(offset + cursor))) return "No se pudo acceder al WAL.";
         const auto header = file.read(recordHeaderSize);
         if (header.size() != recordHeaderSize) return "Cabecera de registro WAL incompleta.";
         const auto *raw = reinterpret_cast<const uchar *>(header.constData());
         const auto sequence = qFromLittleEndian<quint64>(raw);
         const auto length = qFromLittleEndian<quint32>(raw + 8);
-        if (sequence == 0 && length == 0) return {};
+        if (sequence == 0 && length == 0)
+            return restIsZero(cursor) ? QString()
+                                      : QString("El WAL contiene datos tras el terminador.");
         if (sequence == 0 || length == 0 || length > size - cursor - recordHeaderSize)
             return "Registro WAL con secuencia o longitud fuera de rango.";
         if (blake3Region(file, length) != header.mid(16, 32))
@@ -70,6 +85,7 @@ QString scanWal(QFile &file, quint64 offset, quint64 size, quint64 checkpointSeq
         if (sequence > checkpointSequence) ++*pending;
         cursor += recordHeaderSize + length;
     }
+    if (!restIsZero(cursor)) return "Resto de WAL incompleto o no válido.";
     return {};
 }
 // The inspected memvid-core variants encode the checksum as the last 32

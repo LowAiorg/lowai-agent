@@ -48,6 +48,7 @@ private slots:
     void ranksByRelevance();
     void handlesEmptyAndLimit();
     void mergesFramesWithSameId();
+    void snippetCentersAccentlessQuery();
 };
 
 void Mv2SearchTest::extractsOnlyConversations() {
@@ -92,15 +93,52 @@ void Mv2SearchTest::handlesEmptyAndLimit() {
 }
 
 void Mv2SearchTest::mergesFramesWithSameId() {
-    const auto first = frame("same", {message("user", "primera parte")});
+    auto first = frame("same", {message("user", "primera parte")},
+                       QJsonObject{{"cat", QJsonObject{{"value", "Nube"},
+                                                       {"updated", "2026-12-12T10:00:00Z"}}}});
+    auto firstRecord = QJsonDocument::fromJson(QByteArray::fromBase64(
+        first.value("contenido_base64").toString().toLatin1())).object();
+    firstRecord.insert("title", "Título inicial");
+    first.insert("contenido_base64", QString::fromLatin1(
+        QJsonDocument(firstRecord).toJson(QJsonDocument::Compact).toBase64()));
     const auto second = frame("same", {message("user", "segunda parte")});
+    auto secondRecord = QJsonDocument::fromJson(QByteArray::fromBase64(
+        second.value("contenido_base64").toString().toLatin1())).object();
+    secondRecord.insert("title", "Título final");
+    secondRecord.insert("memory", QJsonObject{{"cat", QJsonObject{{"value", "Luna"},
+                                                                   {"updated", "2026-12-12T11:00:00Z"}}}});
+    secondRecord.insert("memory_forget", QJsonObject{{"dog", "2026-12-12T11:05:00Z"}});
+    auto updatedSecond = second;
+    updatedSecond.insert("contenido_base64", QString::fromLatin1(
+        QJsonDocument(secondRecord).toJson(QJsonDocument::Compact).toBase64()));
     const QJsonObject merged{{"segmentos", QJsonArray{
         QJsonObject{{"segmento", "conversation_segments/chat.mv2"},
-                    {"frames", QJsonArray{first, second}}}}}};
+                    {"frames", QJsonArray{first, updatedSecond}}}}}};
     const auto conversations = extractMv2Conversations(merged);
     QCOMPARE(conversations.size(), 1);
     QCOMPARE(conversations.first().history.size(), 2);
     QVERIFY(conversations.first().text.contains("segunda parte"));
+    QCOMPARE(conversations.first().title, QString("Título final"));
+    QCOMPARE(conversations.first().memory.value("cat").toObject().value("value").toString(),
+             QString("Luna"));
+    QCOMPARE(conversations.first().forgotten.value("dog").toString(),
+             QString("2026-12-12T11:05:00Z"));
+}
+
+void Mv2SearchTest::snippetCentersAccentlessQuery() {
+    const auto text = QString(220, QChar('x')) + " El café está caliente " + QString(80, QChar('y'));
+    const QJsonObject record{{"id", "accent"}, {"messages", QJsonArray{
+        message("user", "relleno"),
+        message("user", text),
+    }}};
+    const QJsonObject report{{"segmentos", QJsonArray{
+        QJsonObject{{"segmento", "conversation_segments/chat.mv2"},
+                    {"frames", QJsonArray{QJsonObject{{"contenido_base64",
+                        QString::fromLatin1(QJsonDocument(record).toJson(QJsonDocument::Compact).toBase64())}}}}}}}};
+    const auto conversations = extractMv2Conversations(report);
+    const auto matches = searchMv2Conversations(conversations, "cafe");
+    QCOMPARE(matches.size(), 1);
+    QVERIFY(matches.first().snippet.contains("café", Qt::CaseInsensitive));
 }
 
 QTEST_MAIN(Mv2SearchTest)

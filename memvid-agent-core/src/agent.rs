@@ -17,6 +17,16 @@ use anyhow::Result;
 use chrono::Utc;
 use uuid::Uuid;
 
+fn role_label(role: &str) -> &str {
+    match role.to_ascii_lowercase().as_str() {
+        "user" => "Tú",
+        "assistant" => "Asistente",
+        "system" => "Sistema",
+        "tool" => "Herramienta",
+        _ => role,
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct BatchResult {
     pub success: Vec<String>,
@@ -759,13 +769,7 @@ impl Agent {
                     for msg in messages {
                         let role = msg["role"].as_str().unwrap_or("unknown");
                         let content = msg["content"].as_str().unwrap_or("");
-                        let label = match role {
-                            "user" => "Tú",
-                            "assistant" => "Asistente",
-                            "system" => "Sistema",
-                            "tool" => "Herramienta",
-                            _ => role,
-                        };
+                        let label = role_label(role);
                         // UTF-8-safe truncation: byte slicing `&content[..500]`
                         // panics when byte 500 falls inside a multi-byte char.
                         let display = crate::utils::truncate_chars(content, 500, "...");
@@ -1152,6 +1156,17 @@ mod tests {
             .store_knowledge_chunked("src", &"word ".repeat(50), &opts)
             .unwrap();
         assert!(agent.knowledge_count() > 1);
+    }
+
+    #[test]
+    fn role_labels_accept_serde_and_lowercase_names() {
+        assert_eq!(role_label("User"), "Tú");
+        assert_eq!(role_label("Assistant"), "Asistente");
+        assert_eq!(role_label("user"), "Tú");
+        assert_eq!(role_label("assistant"), "Asistente");
+        assert_eq!(role_label("System"), "Sistema");
+        assert_eq!(role_label("Tool"), "Herramienta");
+        assert_eq!(role_label("other"), "other");
     }
 
     #[test]
