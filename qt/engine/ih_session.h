@@ -24,6 +24,7 @@ struct SessionOptions {
     // internal reasoning, optionally bounded by reasoningBudget.
     // -1 derives a budget from maxTokens; 0 forces the closing tag.
     bool enableThinking = false;
+    bool traceTokenIds = false;
     int64_t reasoningBudget = -1;
     int threads = 4;
     int64_t batch = 128;
@@ -75,6 +76,10 @@ struct GenerationOutput {
     MemoryFacts memory;
     int64_t draftProposed = 0;
     int64_t draftAccepted = 0;
+    int64_t verificationBlocks = 0;
+    bool draftFallback = false;
+    bool gpuGreedy = false;
+    std::vector<int32_t> tokenIds;
     int64_t cachePointBytes = 0;
     int64_t cachePointTotalBytes = 0;
     int64_t cachePointCount = 0;
@@ -147,6 +152,8 @@ public:
     bool opencl() const;
     bool openclProfiling() const;
     bool smollm3Fast() const;
+    bool packedQ6() const;
+    bool interleavedQ4() const;
     const std::string &decodeVariant() const;
     const std::string &kvType() const;
     bool moeIntel() const;

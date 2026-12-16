@@ -1,5 +1,7 @@
 #include <llama.h>
-#include "settings.h"
+#include "llama_session.h"
+#include <ggml-backend.h>
+#include <QStringDecoder>
 #include "knowledge.h"
 #include "catalog.h"
 #include "indexer.h"
@@ -31,6 +33,9 @@ struct Generation {
     QString text;
     int generatedTokens = 0;
     double generationSeconds = 0;
+    int promptTokens = 0;
+    double prefillSeconds = 0;
+    bool stopped = false;
 };
 
 Generation generate(llama_model *model, const QJsonObject &request, const EngineSettings &settings) {
@@ -111,12 +116,16 @@ Generation generate(llama_model *model, const QJsonObject &request, const Engine
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(float(temperature)));
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
     }
+    QElapsedTimer prefill;
+    prefill.start();
     for (size_t offset = 0; offset < prompt.size();) {
         const auto chunk = std::min<size_t>(params.n_batch, prompt.size() - offset);
         auto batch = llama_batch_get_one(prompt.data() + offset, int32_t(chunk));
         if (llama_decode(context.get(), batch) != 0) return {false, "Falló el procesamiento del mensaje."};
         offset += chunk;
     }
+    llama_synchronize(context.get());
+    const double prefillSeconds = prefill.nsecsElapsed() / 1e9;
     int requested = settings.maxTokens;
     if (request.contains("max_tokens")) {
         const auto value = request.value("max_tokens");
@@ -129,10 +138,13 @@ Generation generate(llama_model *model, const QJsonObject &request, const Engine
     QElapsedTimer timer;
     timer.start();
     int generated = 0;
+    QStringDecoder decoder(QStringDecoder::Utf8);
+    const bool stream = request.value("stream").toBool() && action == "chat";
     for (int i = 0; i < limit; ++i) {
         llama_token token = llama_sampler_sample(sampler.get(), context.get(), -1);
         if (llama_vocab_is_eog(vocab, token)) break;
         ++generated;
+        const auto start = output.size();
         if (const auto *piece = llama_vocab_get_text(vocab, token);
             piece && (qstrcmp(piece, "<think>") == 0 || qstrcmp(piece, "</think>") == 0)) {
             output.append(piece);
@@ -147,6 +159,10 @@ Generation generate(llama_model *model, const QJsonObject &request, const Engine
                 output.append(piece.constData(), n);
             } else output.append(buffer, n);
         }
+        if (stream) {
+            const QString delta = decoder(QByteArrayView(output).sliced(start));
+            if (!delta.isEmpty()) event({{"type", "delta"}, {"text", delta}});
+        }
         if (i + 1 < limit && llama_decode(context.get(), llama_batch_get_one(&token, 1)) != 0)
             return {false, "Falló la generación de la respuesta."};
     }
@@ -158,19 +174,54 @@ Generation generate(llama_model *model, const QJsonObject &request, const Engine
         !answer.startsWith("<think>")) {
         answer.prepend("<think>");
     }
-    return {true, answer, generated, generationSeconds};
+    return {true, answer, generated, generationSeconds, int(prompt.size()), prefillSeconds, generated < limit};
 }
 }
 
-int main() {
-    EngineSettings settings;
-    QString error;
-    if (!loadEngineSettings(QProcessEnvironment::systemEnvironment(), &settings, &error)) {
-        event({{"type", "error"}, {"text", error}}); return 1;
+int runLlamaSession(EngineSettings settings, const QString &backend) {
+    const bool deepseek = !backend.isEmpty();
+    const bool opencl = backend == "opencl_gen9";
+    if (deepseek && !opencl && backend != "cpu" && backend != "auto") {
+        event({{"type", "error"}, {"text", "Backend no válido para DeepSeek V2."}});
+        return 1;
     }
     llama_backend_init();
     {
         auto params = llama_model_default_params();
+        ggml_backend_dev_t devices[] = {nullptr, nullptr};
+        llama_model_tensor_buft_override experts[] = {
+            {"ffn_.*_exps", ggml_backend_cpu_buffer_type()}, {nullptr, nullptr}};
+        QString deviceName;
+        if (deepseek) {
+            settings.gpuLayers = 0;
+            params.devices = devices;
+            // Keep the 9.65 GiB GGUF mapped. Repacking its experts on this
+            // machine allocates another 5.4 GiB before the first request.
+            params.use_extra_bufts = false;
+            if (opencl) {
+                const auto filter = qEnvironmentVariable("GENESYS_INFERENCE_DEVICE",
+                                    qEnvironmentVariable("GENESYS_IH_DEVICE")).trimmed();
+                for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+                    auto dev = ggml_backend_dev_get(i);
+                    auto reg = ggml_backend_dev_backend_reg(dev);
+                    if (qstrcmp(ggml_backend_reg_name(reg), "OpenCL") != 0) continue;
+                    const auto name = QString::fromUtf8(ggml_backend_dev_description(dev));
+                    if (!filter.isEmpty() && !name.contains(filter, Qt::CaseInsensitive) &&
+                        filter != ggml_backend_dev_name(dev)) continue;
+                    devices[0] = dev;
+                    deviceName = name;
+                    break;
+                }
+                if (!devices[0]) {
+                    event({{"type", "error"}, {"text", "DeepSeek V2 requiere un dispositivo OpenCL y llama.cpp con GGML_OPENCL. Selecciona CPU si no están disponibles."}});
+                    llama_backend_free();
+                    return 1;
+                }
+                // K-quant routed experts use CPU MUL_MAT_ID on Gen9.
+                params.tensor_buft_overrides = experts;
+                settings.gpuLayers = 99;
+            }
+        }
         if (settings.gpuLayers > 0 && !llama_supports_gpu_offload()) {
             event({{"type", "error"}, {"text", "Se solicitaron capas GPU, pero no hay un backend de GPU disponible."}});
             llama_backend_free(); return 1;
@@ -183,11 +234,21 @@ int main() {
             ? QStringLiteral("Lista · llama.cpp (GPU solicitada)")
             : QStringLiteral("Lista · llama.cpp (CPU)");
         const auto modelName = QFileInfo(settings.modelPath).completeBaseName();
-        event({{"type", "ready"},
+        QJsonObject ready{{"type", "ready"},
                {"text", modelName.isEmpty() ? engineStatus : modelName + " · " + engineStatus},
                {"model_path", settings.modelPath},
                {"engine", "genesys-da-cpp"}, {"inference_engine", "llama.cpp"}, {"n_ctx", settings.context},
-               {"gpu_layers_requested", settings.gpuLayers}, {"gpu_offload_supported", llama_supports_gpu_offload()}});
+               {"gpu_layers_requested", settings.gpuLayers}, {"gpu_offload_supported", llama_supports_gpu_offload()}};
+        if (deepseek) {
+            ready["engine"] = "genesys-da-inference-engine";
+            ready["family"] = "deepseek2";
+            ready["backend"] = opencl ? "opencl_gen9" : "cpu";
+            ready["opencl"] = opencl;
+            ready["device"] = opencl ? deviceName : "CPU";
+            ready["chat_template"] = "deepseek2";
+            ready["text"] = modelName + (opencl ? " · OpenCL + CPU · " + deviceName : " · CPU");
+        }
+        event(ready);
         QTextStream input(stdin);
         while (!input.atEnd()) {
             const auto line = input.readLine();
@@ -221,7 +282,10 @@ int main() {
             const auto action = request.value("action").toString();
             QJsonObject response{{"type", "answer"}, {"text", result.text},
                                  {"generated_tokens", result.generatedTokens},
-                                 {"generation_seconds", result.generationSeconds}};
+                                 {"generation_seconds", result.generationSeconds},
+                                 {"prompt_tokens", result.promptTokens},
+                                 {"prefill_seconds", result.prefillSeconds},
+                                 {"finish_reason", result.stopped ? "stop" : "length"}};
             if (action == "plan" || action == "title") {
                 response.insert("type", action);
                 response.insert("id", request.value("id"));

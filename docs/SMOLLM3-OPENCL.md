@@ -1,5 +1,60 @@
 # SmolLM3-3B en OpenCL
 
+## Cierre parcial del 16 de diciembre de 2026
+
+El control fue el ejecutable de `2d0d05a`, ya optimizado, con SmolLM3-3B
+Q4_K_M en la Intel UHD 620. El banco usó OpenCL, temperatura cero, contexto
+2048, lote 256, cuatro hilos, un calentamiento y un máximo de 1024 tokens.
+Se conservaron los primeros 104 tokens de entrada entre peticiones.
+
+| Caso | Tokens | Tokens/s de generación | Fin | Puntuación |
+|---|---:|---:|---|---:|
+| Arquitectura API | 1024 | 2,04 | límite | 100 |
+| Código Python | 219 | 2,11 | parada del modelo | 100 |
+| SQL | 1024 | 5,43 | límite | 100 |
+
+La prueba de Python pasó los casos funcionales de la caché LRU. El cuarto
+turno se canceló tras 884 tokens y el quinto quedó sin respuesta al cerrar
+el proceso. Se excluyen ambos. La carga de otros clientes de GPU tuvo una
+mediana del 63,22 % durante la campaña y bajó temporalmente a menos del 2 %.
+No se completó el recorrido del candidato. Estas medidas no permiten
+atribuir una ganancia de velocidad ni afirmar equivalencia de calidad.
+
+### Cambios implementados
+
+1. `IH_OPENCL_PACK_Q6=1` separa los bits y las escalas Q6_K en grupos de
+   32 bloques. `IH_OPENCL_INTERLEAVE_Q4=1` intercala pares de filas de
+   gate y up. Ambas variantes son opcionales, conservan los bytes del GGUF
+   y comparten la representación entre preparación y generación.
+2. Con `GENESYS_SPECULATIVE_MODEL` apuntando al GGUF compatible de Llama
+   3.2 1B, el objetivo verifica bloques sin copiar la KV lineal. Se comparan
+   tres bloques con cuatro pasos normales y se reduce la anchura o se
+   abandona el borrador cuando sale más caro. El usuario debe activar el
+   borrador. `GENESYS_OPENCL_DENSE_SPEC=0` conserva la ruta anterior.
+3. En chat SmolLM3 con temperatura cero y sin filtros ni razonamiento, la
+   reducción OpenCL devuelve cuatro bytes por fila en lugar de 513 024.
+   Se mantiene la proyección completa. `GENESYS_OPENCL_GREEDY=0` restaura
+   la lectura de logits en CPU. Las gramáticas y el muestreo siguen en CPU.
+
+Pasaron 820 comprobaciones del motor, 10 pruebas Python y 82 comprobaciones
+de kernels Intel con `ihengine kernels --model "$modelo" --repeat 1`.
+Las comparaciones de Q6_K, los lotes Q4_K y el máximo por fila dieron
+error absoluto cero. SwiGLU intercalado dio 2,38 × 10⁻⁷ con tolerancia
+10⁻⁴. Esto valida operaciones individuales. Queda pendiente comparar
+secuencias completas, tiempos y paradas en condiciones semejantes.
+
+```bash
+python3 benchmark_quality.py --engine "$motor" --model "$modelo" \
+  --backend opencl_gen9 --context 2048 --max-tokens 1024 --batch 256 \
+  --threads 4 --warmup 1 --timeout 1200 --trace-token-ids \
+  --opencl-pack-q6 --opencl-interleave-q4 --opencl-greedy
+```
+
+Para aislar variantes se puede anteponer `no-` a cada opción `opencl-*`.
+Para ensayar el borrador se añade `--speculative-model "$borrador"`
+y `--speculative-tokens 4`. Los informes incluyen SHA-256 de la respuesta,
+los identificadores solicitados y las propuestas aceptadas y descartadas.
+
 ## Objetivo del 15 de diciembre de 2026
 
 Generar más tokens por segundo en la Intel UHD Graphics 620 manteniendo

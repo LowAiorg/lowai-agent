@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "utc": "2026-12-08T09:25:59.720686+00:00",
-  "scope": "Revisión fijada, tamaño y SHA-256 LFS publicados por la API de Hugging Face. No descarga pesos ni demuestra inferencia; la licencia es metadato para revisión.",
-  "checked": 23,
-  "ok": 23,
+  "scope": "Revisión fijada, tamaño y SHA-256 LFS publicados por la API de Hugging Face. No descarga pesos ni demuestra inferencia; la licencia es metadato para revisión. Ampliación del 16 de diciembre para DeepSeek V2 Lite con fecha propia. El resto conserva la fecha original.",
+  "checked": 24,
+  "ok": 24,
   "status": "ok",
   "entries": [
     {
@@ -351,6 +351,22 @@
       "license": "other",
       "size_mb_hf": 146,
       "sha256_hf": "7bbd90384d3deffe4c646ec9643b212802d32d4ce417c90a1ec9282100650062"
+    },
+    {
+      "id": "deepseek-coder-v2-lite",
+      "repo": "lmstudio-community/DeepSeek-Coder-V2-Lite-Instruct-GGUF",
+      "revision": "81793aca588452deb110103ff5400cc32c44e7f9",
+      "file": "DeepSeek-Coder-V2-Lite-Instruct-Q4_K_M.gguf",
+      "size_bytes": 10364416768,
+      "size_mb_catalog": 9884,
+      "size_mb_hf": 9884,
+      "size_ok": true,
+      "sha256_catalog": "603bd3f8a0281d16571da7c08bd661ee17ff0d1be6fcbd1b42242da257ef0bb8",
+      "sha256_hf": "603bd3f8a0281d16571da7c08bd661ee17ff0d1be6fcbd1b42242da257ef0bb8",
+      "sha256_ok": true,
+      "license": "other",
+      "status": "ok",
+      "utc": "2026-12-16T05:25:07.339494+00:00"
     }
   ]
 }

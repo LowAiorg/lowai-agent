@@ -84,6 +84,10 @@ struct GenerationRequest {
     int64_t top_logprobs = 0;
     SamplerParams sampler;
     GenerationHooks hooks;
+    // Opt in per request. Sampling transforms and consumers of logits keep the
+    // normal host path. A fixed token can still be imposed after projection.
+    bool use_greedy_token = false;
+    std::function<int32_t(const std::vector<int32_t> &)> forced_token;
 };
 
 // One generation loop for CPU, OpenCL and hybrid backends. The session owns

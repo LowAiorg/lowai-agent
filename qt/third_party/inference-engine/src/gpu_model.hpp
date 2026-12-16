@@ -63,6 +63,9 @@ public:
     std::vector<float> forward(const std::vector<int32_t> & tokens,
                                std::optional<int64_t> start_pos = std::nullopt,
                                LogitRows rows = LogitRows::all, int32_t * greedy_token = nullptr);
+    // One greedy ID for every projected row, in input order.
+    std::vector<int32_t> forward_greedy(const std::vector<int32_t> & tokens, int64_t start,
+                                        LogitRows rows);
     // G2.2: batched decode with per-sequence KV. One token per sequence per
     // call; matmuls run for the whole batch, rope/kv/attention per token
     // against its own sequence cache. Dense Llama/Qwen/Gemma only.
@@ -124,6 +127,8 @@ public:
     bool vec_decode() const { return vec_decode_; }
     bool decode_sg() const { return decode_sg_; }
     bool smollm3_fast() const { return smollm3_fast_; }
+    bool packed_q6() const { return packed_q6_bytes_ != 0; }
+    bool interleaved_q4() const { return interleaved_q4_bytes_ != 0; }
     bool q6k_vec() const { return q6k_vec_; }
     bool q4k_vec() const { return q4k_vec_; }
     bool moe_intel() const { return moe_intel_; }
@@ -162,6 +167,9 @@ private:
         int64_t experts = 1;
         uint64_t bytes = 0;
         bool matrix = false;
+        // Zero = GGUF. Q6_K view 1 is tiled. For interleaved Q4_K,
+        // views 1 and 2 share a buffer for gate and up respectively.
+        int32_t layout = 0;
         // Streamed layers keep the host bytes and share a per-role staging
         // buffer; stage_layer() refreshes the buffer before each layer.
         bool streamed = false;
@@ -252,6 +260,7 @@ private:
     enum class StreamRole { q, k, v, o, gate, up, down };
     Tensor upload(const std::string & name, bool matrix, bool stream = false,
                   StreamRole stream_role = StreamRole::q);
+    bool upload_interleaved_ffn(Layer & layer, const std::string & prefix);
     Tensor upload_experts(const std::string & prefix, const std::string & stem,
                           int64_t experts, bool matrix);
     void stage_layer(Layer & layer);
@@ -273,6 +282,10 @@ private:
     void run_attention(int64_t layer, int64_t tokens, int64_t start, void * q, void * scores,
                        void * output, void * key_cache = nullptr, void * value_cache = nullptr);
     void advance_positions(int64_t start, int64_t count);
+    void read_greedy(int32_t * tokens, size_t rows);
+    std::vector<float> forward_impl(const std::vector<int32_t> & tokens,
+                                    std::optional<int64_t> start, LogitRows rows,
+                                    int32_t * greedy_token, size_t capacity);
     std::vector<float> forward_mamba3(const std::vector<int32_t> & tokens, int64_t start,
                                       LogitRows rows, int32_t * greedy_token);
     void dump_hidden(const std::string & stage, int64_t tokens);
@@ -320,6 +333,10 @@ private:
     bool vec_decode_ = true;
     bool decode_sg_ = false;
     bool smollm3_fast_ = false;
+    bool pack_q6_ = false;
+    bool interleave_q4_ = false;
+    uint64_t packed_q6_bytes_ = 0;
+    uint64_t interleaved_q4_bytes_ = 0;
     bool moe_sg8_ = false;
     bool attn_sg32_ = false;
     bool q6k_vec_ = true;

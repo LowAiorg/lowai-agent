@@ -538,6 +538,17 @@ def engine_env(home: str, model: Path, args) -> dict[str, str]:
     )
     if getattr(args, "smollm3_opencl_reference", False):
         env["IH_OPENCL_SMOLLM3"] = "0"
+    for option, name in (("opencl_pack_q6", "IH_OPENCL_PACK_Q6"),
+                         ("opencl_interleave_q4", "IH_OPENCL_INTERLEAVE_Q4"),
+                         ("opencl_greedy", "GENESYS_OPENCL_GREEDY")):
+        enabled = getattr(args, option, None)
+        if enabled is not None:
+            env[name] = "1" if enabled else "0"
+    if getattr(args, "speculative_model", None):
+        env["GENESYS_SPECULATIVE_MODEL"] = str(args.speculative_model.resolve())
+        env["GENESYS_SPECULATIVE_TOKENS"] = str(args.speculative_tokens)
+    if getattr(args, "trace_token_ids", False):
+        env["GENESYS_TRACE_TOKEN_IDS"] = "1"
     return env
 
 
@@ -547,6 +558,7 @@ def run_model(engine: Path, model: Path, args, cases: tuple[Case, ...]) -> dict[
     errors: list[str] = []
     ready: dict[str, Any] = {}
     load_seconds: float | None = None
+    peak_rss_kib: int | None = None
     with tempfile.TemporaryDirectory(prefix="genesys-da-quality-") as home:
         proc = EngineProcess([str(engine)], engine_env(home, model, args), args.timeout)
         try:
@@ -608,6 +620,12 @@ def run_model(engine: Path, model: Path, args, cases: tuple[Case, ...]) -> dict[
                     "generation_seconds": round(generation_s, 4),
                     "prompt_tokens": prompt_tokens,
                     "cached_tokens": cached_tokens,
+                    "answer_sha256": hashlib.sha256(raw_text.encode("utf-8")).hexdigest(),
+                    "gpu_greedy": answer.get("gpu_greedy"),
+                    "draft_proposed": answer.get("draft_proposed", 0),
+                    "draft_accepted": answer.get("draft_accepted", 0),
+                    "verification_blocks": answer.get("verification_blocks", 0),
+                    "draft_fallback": answer.get("draft_fallback", False),
                     "generated_tokens": generated,
                     "decode_tokens_per_second": round(generated / generation_s, 2) if generation_s > 0 else None,
                     "total_tokens_per_second": round(generated / wall, 2) if wall > 0 else None,
@@ -615,10 +633,19 @@ def run_model(engine: Path, model: Path, args, cases: tuple[Case, ...]) -> dict[
                     "finish_reason": answer.get("finish_reason", "error" if not answer else ""),
                     "quality": grade,
                 }
+                if getattr(args, "trace_token_ids", False):
+                    result["generated_ids"] = answer.get("generated_ids")
                 results.append(result)
         except (TimeoutError, RuntimeError) as error:
             errors.append(str(error))
         finally:
+            try:
+                status = Path(f"/proc/{proc.process.pid}/status").read_text()
+                high_water = re.search(r"^VmHWM:\s+(\d+) kB", status, re.MULTILINE)
+                if high_water:
+                    peak_rss_kib = int(high_water.group(1))
+            except OSError:
+                pass
             proc.close()
     successful = [r for r in results if r["quality"]["valid"]]
     def stats(values):
@@ -635,6 +662,7 @@ def run_model(engine: Path, model: Path, args, cases: tuple[Case, ...]) -> dict[
         "model_bytes": model.stat().st_size,
         "model_sha256": sha256(model),
         "load_seconds": load_seconds,
+        "peak_rss_kib": peak_rss_kib,
         "ready": ready,
         "errors": errors,
         "cases": results,
@@ -770,6 +798,16 @@ def main() -> int:
     parser.add_argument("--backend", choices=("cpu", "opencl_gen9", "auto"), default="auto")
     parser.add_argument("--smollm3-opencl-reference", action="store_true",
                         help="Usar los kernels anteriores de SmolLM3 con --backend opencl_gen9")
+    parser.add_argument("--opencl-pack-q6", action=argparse.BooleanOptionalAction,
+                        help="Separar bits y escalas Q6_K en la GPU Intel")
+    parser.add_argument("--opencl-interleave-q4", action=argparse.BooleanOptionalAction,
+                        help="Intercalar gate y up Q4_K en la GPU Intel")
+    parser.add_argument("--opencl-greedy", action=argparse.BooleanOptionalAction,
+                        help="Elegir el token ganador en GPU para el chat sin filtros")
+    parser.add_argument("--speculative-model", type=Path, help="GGUF del borrador compatible")
+    parser.add_argument("--speculative-tokens", type=int, choices=range(2, 9), default=4)
+    parser.add_argument("--trace-token-ids", action="store_true",
+                        help="Guardar los identificadores emitidos para cotejar secuencias")
     parser.add_argument("--context", type=int, default=2048)
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--threads", type=int, default=4)
@@ -779,6 +817,11 @@ def main() -> int:
     args = parser.parse_args()
     if args.smollm3_opencl_reference and args.backend != "opencl_gen9":
         parser.error("--smollm3-opencl-reference requiere --backend opencl_gen9")
+    if args.speculative_model and not args.speculative_model.is_file():
+        parser.error("No se encontró el GGUF del borrador")
+    if args.backend != "opencl_gen9" and any(v is not None for v in (
+            args.opencl_pack_q6, args.opencl_interleave_q4, args.opencl_greedy)):
+        parser.error("Las opciones --opencl-* requieren --backend opencl_gen9")
     engine = args.engine
     if engine is None:
         for candidate in DEFAULT_ENGINE_CANDIDATES:
@@ -807,6 +850,13 @@ def main() -> int:
         "parameters": {
             "backend": args.backend, "context": args.context, "max_tokens": args.max_tokens,
             "smollm3_opencl_reference": args.smollm3_opencl_reference,
+            "opencl_pack_q6": args.opencl_pack_q6,
+            "opencl_interleave_q4": args.opencl_interleave_q4,
+            "opencl_greedy": args.opencl_greedy,
+            "speculative_model": str(args.speculative_model) if args.speculative_model else None,
+            "speculative_sha256": sha256(args.speculative_model) if args.speculative_model else None,
+            "speculative_tokens": args.speculative_tokens if args.speculative_model else None,
+            "trace_token_ids": args.trace_token_ids,
             "threads": args.threads, "batch": args.batch, "warmup": args.warmup,
             "temperature": 0.0, "timeout_seconds": args.timeout,
         },

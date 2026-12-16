@@ -16014,7 +16014,8 @@ static void ggml_cl_glu(ggml_backend_t backend, const ggml_tensor * src0, const 
     }
 
     const size_t nrows = ggml_nrows(src0);
-    size_t nth = 512;
+    const size_t max_wg = backend_ctx->get_kernel_workgroup_size(kernel);
+    const size_t nth = max_wg < 512 ? max_wg : 512;
     size_t global_work_size[] = {nrows*nth, 1, 1};
     size_t local_work_size[] = {nth, 1, 1};
 

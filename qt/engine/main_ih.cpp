@@ -19,6 +19,8 @@
 #include <vector>
 
 #include "catalog.h"
+#include "gguf.hpp"
+#include "llama_session.h"
 #include "ih_session.h"
 #include "indexer.h"
 #include "knowledge.h"
@@ -109,9 +111,19 @@ QJsonObject describeOutput(const genesys_da_ih::GenerationOutput &output,
         event.insert("generated_tokens", qint64(output.generatedTokens));
         event.insert("finish_reason", fromUtf8(output.finishReason));
         event.insert("generation_seconds", output.totalSeconds - output.prefillSeconds);
+        event.insert("gpu_greedy", output.gpuGreedy);
+        if (!output.tokenIds.empty()) {
+            QJsonArray ids;
+            for (int32_t id : output.tokenIds) ids.append(id);
+            event.insert("generated_ids", ids);
+        }
         if (output.draftProposed > 0) {
             event.insert("draft_proposed", qint64(output.draftProposed));
             event.insert("draft_accepted", qint64(output.draftAccepted));
+        }
+        if (output.verificationBlocks > 0) {
+            event.insert("verification_blocks", qint64(output.verificationBlocks));
+            event.insert("draft_fallback", output.draftFallback);
         }
         if (output.dsparkDraftSeconds > 0.0) {
             event.insert("dspark_draft_seconds", output.dsparkDraftSeconds);
@@ -322,6 +334,27 @@ int main() {
         return 1;
     }
 
+    // Metadata, never the filename, selects the MLA + MoE implementation.
+    // Release the probe mapping before llama.cpp loads the tensors.
+    bool deepseek = false;
+    try {
+        ih::GgufModel probe(toUtf8(settings.modelPath), std::nullopt, false);
+        probe.open();
+        deepseek = probe.architecture() == "deepseek2";
+    } catch (const std::exception &) {
+        // Keep the normal loader's diagnostics for invalid or missing models.
+    }
+    if (deepseek) {
+        if (!qEnvironmentVariable("GENESYS_SPECULATIVE_MODEL").trimmed().isEmpty()) {
+            event({{"type", "error"}, {"text", "DeepSeek V2 no admite borrador especulativo."}});
+            return 1;
+        }
+        auto backend = qEnvironmentVariable("GENESYS_INFERENCE_BACKEND",
+                       qEnvironmentVariable("GENESYS_IH_BACKEND")).trimmed();
+        if (backend.isEmpty()) backend = settings.gpuLayers > 0 ? "opencl_gen9" : "cpu";
+        return runLlamaSession(settings, backend);
+    }
+
     genesys_da_ih::SessionOptions options;
     options.modelPath = toUtf8(settings.modelPath);
     options.embeddingModelPath = toUtf8(qEnvironmentVariable("GENESYS_EMBEDDING_MODEL"));
@@ -335,6 +368,7 @@ int main() {
     options.topP = settings.topP;
     options.temperature = settings.temperature;
     const auto thinking = qEnvironmentVariable("GENESYS_ENABLE_THINKING").trimmed().toLower();
+    options.traceTokenIds = qEnvironmentVariableIntValue("GENESYS_TRACE_TOKEN_IDS") == 1;
     options.enableThinking = thinking == "1" || thinking == "true" || thinking == "yes";
     if (qEnvironmentVariableIsSet("GENESYS_REASONING_TOKENS")) {
         bool valid = false;
@@ -399,13 +433,20 @@ int main() {
         ready.insert("embedding_model", fromUtf8(session->embeddingModel()));
     if (speculative) {
         ready.insert("speculative", true);
+        ready.insert("dense_verification", speculative->denseVerification());
+        ready.insert("packed_q6", speculative->packedQ6());
+        ready.insert("interleaved_q4", speculative->interleavedQ4());
         ready.insert("draft_model", fromUtf8(speculative->draftModel()));
         ready.insert("draft_backend", fromUtf8(speculative->draftBackend()));
         ready.insert("draft_tokens", int(speculative->draftTokens()));
     }
     if (session && opencl) {
         ready.insert("opencl_profiling", session->openclProfiling());
-        if (familyName == "smollm3") ready.insert("smollm3_fast", session->smollm3Fast());
+        if (familyName == "smollm3") {
+            ready.insert("smollm3_fast", session->smollm3Fast());
+            ready.insert("packed_q6", session->packedQ6());
+            ready.insert("interleaved_q4", session->interleavedQ4());
+        }
         ready.insert("decode_variant", fromUtf8(session->decodeVariant()));
         ready.insert("kv_type", fromUtf8(session->kvType()));
         ready.insert("moe_intel", session->moeIntel());

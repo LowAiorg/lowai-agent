@@ -199,7 +199,7 @@ struct DSparkGpu::Impl {
                          KernelArg::buffer_arg(output),
                          KernelArg::int_arg(static_cast<int32_t>(weights.cols)),
                          KernelArg::int_arg(static_cast<int32_t>(weights.rows)),
-                         KernelArg::int_arg(0), KernelArg::int_arg(0)});
+                         KernelArg::int_arg(0), KernelArg::int_arg(0), KernelArg::int_arg(0)});
             return;
         }
         if (sg8 && tokens == 4) {
@@ -217,7 +217,7 @@ struct DSparkGpu::Impl {
                          KernelArg::buffer_arg(output),
                          KernelArg::int_arg(static_cast<int32_t>(weights.cols)),
                          KernelArg::int_arg(static_cast<int32_t>(weights.rows)),
-                         KernelArg::int_arg(0), KernelArg::int_arg(0)});
+                         KernelArg::int_arg(0), KernelArg::int_arg(0), KernelArg::int_arg(0)});
             return;
         }
         runtime.run(runtime.kernel(weights.type == "Q4_K" ? "matvec_q4k_batch"

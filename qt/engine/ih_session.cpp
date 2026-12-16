@@ -1233,6 +1233,9 @@ struct Session::Impl {
             request.sampler = sampler;
             bool cancelled = false;
             request.logits_filter = filter;
+            request.use_greedy_token = cacheable && !filter && gpu && family == "smollm3" &&
+                temperature == 0.0 && !options.enableThinking && envFlag("GENESYS_OPENCL_GREEDY", true);
+            output->gpuGreedy = request.use_greedy_token;
             request.stop_condition = [this, &cancelled, &stop](
                                          const std::vector<int32_t> &generated) {
                 if (options.cancelled && options.cancelled()) {
@@ -1269,12 +1272,9 @@ struct Session::Impl {
                 const int32_t opening = thinkStartId;
                 const int32_t closing = thinkEndId;
                 const ih::GgufTokenizer *tokenizerPtr = &tokenizer;
-                auto baseFilter = request.logits_filter;
-                request.logits_filter =
-                    [baseFilter, state, budget, opening, closing, tokenizerPtr](
-                        std::vector<float> &logits,
-                        const std::vector<int32_t> &generated) {
-                        if (baseFilter) baseFilter(logits, generated);
+                auto forcedClosing =
+                    [state, budget, opening, closing, tokenizerPtr](
+                        const std::vector<int32_t> &generated) -> int32_t {
                         while (state->processed < generated.size()) {
                             const int32_t token = generated[state->processed++];
                             const std::string piece =
@@ -1290,13 +1290,22 @@ struct Session::Impl {
                                 ++state->tokens;
                             }
                         }
-                        if (!state->inside || state->tokens < budget) return;
+                        return state->inside && state->tokens >= budget ? closing : -1;
+                    };
+                if (request.use_greedy_token) {
+                    request.forced_token = forcedClosing;
+                } else {
+                    request.logits_filter = [filter, forcedClosing](
+                        std::vector<float> &logits, const std::vector<int32_t> &generated) {
+                        if (filter) filter(logits, generated);
+                        const int32_t forced = forcedClosing(generated);
+                        if (forced < 0) return;
                         std::fill(logits.begin(), logits.end(),
                                   -std::numeric_limits<float>::infinity());
-                        if (closing >= 0 &&
-                            closing < static_cast<int32_t>(logits.size()))
-                            logits[static_cast<size_t>(closing)] = 0.0f;
+                        if (forced < static_cast<int32_t>(logits.size()))
+                            logits[static_cast<size_t>(forced)] = 0.0f;
                     };
+                }
             }
 
             std::vector<int32_t> advanced;
@@ -1313,6 +1322,7 @@ struct Session::Impl {
                 output->cachedTokens = common;
                 output->promptTokens = int64_t(ids.size());
                 output->generatedTokens = int64_t(result.generated_tokens.size());
+            if (options.traceTokenIds) output->tokenIds = result.generated_tokens;
                 output->prefillSeconds = result.prefill_seconds;
                 output->totalSeconds = result.total_seconds;
                 output->finishReason = "cancelled";
@@ -1347,6 +1357,7 @@ struct Session::Impl {
             output->cachedTokens = common;
             output->promptTokens = int64_t(ids.size());
             output->generatedTokens = int64_t(result.generated_tokens.size());
+            if (options.traceTokenIds) output->tokenIds = result.generated_tokens;
             output->prefillSeconds = result.prefill_seconds;
             output->totalSeconds = result.total_seconds;
             output->finishReason = result.finish_reason;
@@ -1617,6 +1628,8 @@ int64_t Session::vocabSize() const { return impl_->spec.vocab_size; }
 int Session::threads() const { return impl_->threads; }
 bool Session::opencl() const { return impl_->opencl; }
 bool Session::openclProfiling() const { return impl_->gpuProfiling; }
+bool Session::packedQ6() const { return impl_->gpu && impl_->gpu->packed_q6(); }
+bool Session::interleavedQ4() const { return impl_->gpu && impl_->gpu->interleaved_q4(); }
 bool Session::smollm3Fast() const { return impl_->gpu && impl_->gpu->smollm3_fast(); }
 const std::string &Session::decodeVariant() const { return impl_->decodeVariant; }
 const std::string &Session::kvType() const { return impl_->kvType; }

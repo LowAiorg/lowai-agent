@@ -9,7 +9,9 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -24,6 +26,7 @@
 #include "gpu_model.hpp"
 #include "opencl_runtime.hpp"
 #include "tokenizer.hpp"
+#include "stop.hpp"
 #include "weights.hpp"
 
 namespace genesys_da_ih {
@@ -86,9 +89,9 @@ std::vector<float> forwardModel(Model &model, const std::vector<int32_t> &tokens
 int32_t argmax(const float *values, int64_t count) {
     if (count <= 0) return -1;
     int32_t best = 0;
-    float bestValue = values[0];
-    for (int64_t index = 1; index < count; ++index) {
-        if (values[index] > bestValue) {
+    float bestValue = -std::numeric_limits<float>::infinity();
+    for (int64_t index = 0; index < count; ++index) {
+        if (std::isfinite(values[index]) && values[index] > bestValue) {
             bestValue = values[index];
             best = static_cast<int32_t>(index);
         }
@@ -223,6 +226,11 @@ struct SpeculativeSession::Impl {
     std::vector<int32_t> stopIds;
     int64_t context = 0;
     bool opencl = false;
+    bool denseBlocks = false;
+    bool gpuGreedy = false;
+    int32_t thinkStart = -1;
+    int32_t thinkEnd = -1;
+    std::vector<int32_t> commonPrompt;
 
     Impl(SessionOptions value, std::string path, int64_t tokens)
         : options(std::move(value)), draftPath(std::move(path)),
@@ -312,19 +320,38 @@ struct SpeculativeSession::Impl {
                 }
             }
         }
+        if (!draft.dspark) draftBackendName = draft.gpu ? "opencl_gen9" : "cpu";
+        const char * dense = std::getenv("GENESYS_OPENCL_DENSE_SPEC");
+        denseBlocks = target.gpu && draft.gpu && target.spec.architecture == "smollm3" &&
+                      options.temperature == 0.0 && !options.enableThinking && !(dense && dense[0] == '0') &&
+                      target.gpu->rewind_dense(0) && draft.gpu->rewind_dense(0);
+        if (denseBlocks && draft.spec.context_length > 0)
+            context = std::min(context, draft.spec.context_length);
+        const char * greedy = std::getenv("GENESYS_OPENCL_GREEDY");
+        gpuGreedy = denseBlocks && !(greedy && greedy[0] == '0');
+        if (denseBlocks) {
+            auto single = [this](const char *tag) -> int32_t {
+                const auto ids = target.tokenizer.encode(tag, false, true);
+                return ids.size() == 1 ? ids.front() : -1;
+            };
+            thinkStart = single("<think>");
+            thinkEnd = single("</think>");
+        }
         templateName = target.chat.name();
         stopIds = stopIdsFor(target.tokenizer, target.chat);
         return true;
     }
 
     std::vector<float> prefill(Model &model, const std::vector<int32_t> &ids,
-                               double *seconds) {
-        resetModel(model);
+                               double *seconds, int64_t start = 0, bool project = true,
+                               int32_t *winner = nullptr) {
+        if (start == 0) resetModel(model);
+        const int64_t batch = denseBlocks && options.batch > 0 ? options.batch : 128;
         const int64_t chunkSize =
-            model.gpu ? std::min<int64_t>(128, model.gpu->max_batch()) : 128;
+            model.gpu ? std::min<int64_t>(batch, model.gpu->max_batch()) : 128;
         std::vector<float> logits;
         const auto started = std::chrono::steady_clock::now();
-        for (int64_t offset = 0; offset < static_cast<int64_t>(ids.size());
+        for (int64_t offset = start; offset < static_cast<int64_t>(ids.size());
              offset += chunkSize) {
             const int64_t count =
                 std::min<int64_t>(chunkSize, static_cast<int64_t>(ids.size()) - offset);
@@ -332,12 +359,159 @@ struct SpeculativeSession::Impl {
                 ids.begin() + static_cast<std::ptrdiff_t>(offset),
                 ids.begin() + static_cast<std::ptrdiff_t>(offset + count));
             const bool last = offset + count >= static_cast<int64_t>(ids.size());
-            logits = forwardModel(model, chunk, offset,
-                                  last ? ih::LogitRows::last : ih::LogitRows::none);
+            if (last && winner) {
+                *winner = winners(model, chunk, offset, false).front();
+            } else {
+                logits = forwardModel(model, chunk, offset,
+                                      last && project ? ih::LogitRows::last : ih::LogitRows::none);
+            }
         }
         const auto finished = std::chrono::steady_clock::now();
         *seconds = std::chrono::duration<double>(finished - started).count();
         return logits;
+    }
+
+    // Each row predicts the token *after* its input. Only the target decides
+    // which proposal to accept, including the first correction on a mismatch.
+    std::vector<int32_t> winners(Model &model, const std::vector<int32_t> &input,
+                                 int64_t position, bool all) {
+        if (gpuGreedy) {
+            using Rows = ih::OpenCLModel::LogitRows;
+            return model.gpu->forward_greedy(input, position, all ? Rows::all : Rows::last);
+        }
+        const auto logits = forwardModel(model, input, position,
+                                         all ? ih::LogitRows::all : ih::LogitRows::last);
+        const size_t rows = all ? input.size() : 1;
+        const size_t vocab = model.spec.vocab_size;
+        if (logits.size() != rows * vocab) throw std::runtime_error("Invalid verification rows");
+        std::vector<int32_t> result(rows);
+        for (size_t i = 0; i < rows; ++i) result[i] = argmax(logits.data() + i * vocab, vocab);
+        return result;
+    }
+
+    bool generateDense(const std::vector<int32_t> &ids, int64_t limit,
+                       GenerationOutput *out, const std::function<void(const std::string &)> &delta) {
+        using Clock = std::chrono::steady_clock;
+        const auto started = Clock::now();
+        int64_t common = 0;
+        while (common + 1 < int64_t(ids.size()) && common < int64_t(commonPrompt.size()) &&
+               ids[common] == commonPrompt[common]) ++common;
+        commonPrompt.clear();
+        if (common && (!target.gpu->rewind_dense(common) || !draft.gpu->rewind_dense(common)))
+            common = 0;
+        double targetTime = 0.0, draftTime = 0.0;
+        out->gpuGreedy = gpuGreedy;
+        int32_t pending = -1;
+        prefill(target, ids, &targetTime, common, true, &pending);
+        int64_t position = int64_t(ids.size());
+        const int64_t baselineSteps = 4;
+        bool speculate = limit > baselineSteps + 1;
+        if (speculate) {
+            prefill(draft, ids, &draftTime, common, false);
+            commonPrompt = ids;
+        }
+        const auto prepared = Clock::now();
+        ih::StopController stream({});
+        std::string answer;
+        bool stopped = false, cancelled = false;
+        int64_t emitted = 0;
+        bool forceClose = false;
+        auto select = [&](int32_t predicted) { return forceClose ? thinkEnd : predicted; };
+        auto emit = [&](int32_t token) {
+            if (std::find(stopIds.begin(), stopIds.end(), token) != stopIds.end()) {
+                stopped = true;
+                return false;
+            }
+            const auto piece = target.tokenizer.token_text(token, false);
+            // The chat template disables reasoning. Match its zero budget even
+            // when the model emits an opening tag inside a speculative block.
+            forceClose = thinkEnd >= 0 && token != thinkEnd &&
+                (token == thinkStart || piece.find("<think>") != std::string::npos);
+            const auto part = stream.push(piece);
+            answer += part.text;
+            if (delta && !part.text.empty()) delta(part.text);
+            if (options.traceTokenIds) out->tokenIds.push_back(token);
+            ++emitted;
+            cancelled = options.cancelled && options.cancelled();
+            return !cancelled && emitted < limit;
+        };
+
+        // Take a local, target-only timing sample. Feed these committed tokens
+        // to the draft once when the first block actually needs them.
+        double serial = 0.0, trial = 0.0;
+        int64_t steps = 0, verified = 0, trials = 0;
+        int64_t width = draftTokens >= 8 ? 8 : std::min<int64_t>(4, draftTokens);
+        std::vector<int32_t> lag;
+        while (emit(pending)) {
+            const int64_t remaining = limit - emitted;
+            if (!speculate || steps < baselineSteps || remaining < 2) {
+                const auto t = Clock::now();
+                if (speculate) lag.push_back(pending);
+                pending = select(winners(target, {pending}, position++, false).front());
+                serial += std::chrono::duration<double>(Clock::now() - t).count();
+                ++steps;
+                continue;
+            }
+
+            // The first input is already committed. A rejected suffix can
+            // simply be overwritten at the next forward, without KV copies.
+            const auto t = Clock::now();
+            const int64_t count = std::min(width, remaining);
+            std::vector<int32_t> input{pending};
+            for (int64_t i = 0; i < count - 1; ++i) {
+                const auto draftPosition = position + i - int64_t(lag.size());
+                lag.push_back(input.back());
+                input.push_back(winners(draft, lag, draftPosition, false).front());
+                lag.clear();
+            }
+            const auto predictions = winners(target, input, position, true);
+            ++out->verificationBlocks;
+            out->draftProposed += count - 1;
+            int64_t kept = 1;
+            while (kept < count && input[kept] == select(predictions[kept - 1])) {
+                ++out->draftAccepted;
+                if (!emit(input[kept])) break;
+                ++kept;
+            }
+            if (stopped || cancelled || emitted >= limit) break;
+            pending = select(predictions[kept - 1]);
+            position += kept;
+            // On a full match, draft has not consumed the last candidate yet.
+            // Combine it with the next seed instead of issuing a replay.
+            if (kept == count) lag.push_back(input.back());
+            if (!target.gpu->rewind_dense(position) ||
+                !draft.gpu->rewind_dense(position - int64_t(lag.size())))
+                throw std::runtime_error("Cannot rewind dense verification block");
+
+            verified += kept;
+            trial += std::chrono::duration<double>(Clock::now() - t).count();
+            if (++trials == 3) {
+                if (trial / verified >= serial / steps) {
+                    if (width > 4) width = 4;
+                    else {
+                        speculate = false;
+                        out->draftFallback = true;
+                    }
+                } else if (width == 4 && draftTokens >= 8 && verified >= 11) {
+                    width = 8;
+                }
+                trials = verified = 0;
+                trial = 0.0;
+            }
+        }
+        const auto tail = stream.flush();
+        if (delta && !tail.empty()) delta(tail);
+        out->text = trimUtf8(answer + tail);
+        if (!cancelled && (out->text.empty() || out->text.find("\xEF\xBF\xBD") != std::string::npos))
+            throw std::runtime_error("Respuesta vacía o con UTF-8 no válido");
+        out->cachedTokens = common;
+        out->generatedTokens = emitted;
+        out->promptTokens = int64_t(ids.size());
+        out->finishReason = cancelled ? "cancelled" : stopped ? "stop" : "length";
+        out->prefillSeconds = std::chrono::duration<double>(prepared - started).count();
+        out->totalSeconds = std::chrono::duration<double>(Clock::now() - started).count();
+        out->ok = true;
+        return true;
     }
 
     bool generateDspark(const std::vector<int32_t> & ids, int64_t maxNew,
@@ -597,8 +771,18 @@ struct SpeculativeSession::Impl {
                 messages.push_back({entry.role, entry.text.substr(0, kHistoryTextLimit)});
             }
             messages.push_back({"user", text});
-            const auto rendered = target.chat.render(messages, true);
-            const auto ids = target.tokenizer.encode(rendered, true, true);
+            auto rendered = denseBlocks
+                ? target.chat.render(messages, true, {}, options.enableThinking)
+                : target.chat.render(messages, true);
+            auto ids = target.tokenizer.encode(rendered, true, true);
+            while (denseBlocks && messages.size() > 2 &&
+                   int64_t(ids.size()) + std::min<int64_t>(options.maxTokens, context / 4) > context) {
+                size_t next = 1 + (messages.size() - 2 + 1) / 2;
+                while (next < messages.size() - 1 && messages[next].role != "user") ++next;
+                messages.erase(messages.begin() + 1, messages.begin() + next);
+                rendered = target.chat.render(messages, true, {}, options.enableThinking);
+                ids = target.tokenizer.encode(rendered, true, true);
+            }
             if (int64_t(ids.size()) >= context) {
                 error = "La petición no cabe en el contexto configurado.";
                 return false;
@@ -610,6 +794,7 @@ struct SpeculativeSession::Impl {
                 return false;
             }
 
+            if (denseBlocks) return generateDense(ids, maxNew, output, delta);
             if (draft.dspark) {
                 return generateDspark(ids, maxNew, output, delta);
             }
@@ -774,6 +959,13 @@ const std::string &SpeculativeSession::draftBackend() const {
 }
 int64_t SpeculativeSession::context() const { return impl_->context; }
 int64_t SpeculativeSession::draftTokens() const { return impl_->draftTokens; }
+bool SpeculativeSession::denseVerification() const { return impl_->denseBlocks; }
+bool SpeculativeSession::packedQ6() const {
+    return impl_->target.gpu && impl_->target.gpu->packed_q6();
+}
+bool SpeculativeSession::interleavedQ4() const {
+    return impl_->target.gpu && impl_->target.gpu->interleaved_q4();
+}
 bool SpeculativeSession::opencl() const { return impl_->opencl; }
 
 }  // namespace genesys_da_ih

@@ -36,6 +36,7 @@
 #include "ggml_types.hpp"
 #include "gguf.hpp"
 #include "gpu_model.hpp"
+#include "smollm3_layout.hpp"
 #include "hybrid_model.hpp"
 #include "json.hpp"
 #include "opencl_runtime.hpp"
@@ -765,6 +766,38 @@ void test_kv_paged() {
     plain.read_window(0, 0, 31, keys, values);
     CHECK(keys[0] == 0.0f);
     CHECK(keys[31 * 32] == 31.0f);
+}
+
+void test_smollm3_layouts() {
+    // Reconstruct every byte, including the last scale and signed zero bits.
+    std::vector<uint8_t> data(64 * 210), restored(data.size());
+    for (size_t i = 0; i < data.size(); ++i) data[i] = static_cast<uint8_t>(i * 13 + i / 211);
+    const auto packed = smollm3::pack_q6(data.data(), data.size());
+    CHECK(packed.size() == data.size());
+    for (size_t b = 0; b < 64; ++b) {
+        const auto *tile = packed.data() + (b / 32) * 6720;
+        std::copy_n(tile + b % 32 * 192, 192, restored.begin() + b * 210);
+        std::copy_n(tile + 6144 + b % 32 * 18, 18, restored.begin() + b * 210 + 192);
+    }
+    CHECK(restored == data);
+    constexpr size_t rows = 6, blocks = 3;
+    const auto *up = data.data() + rows * blocks * 144;
+    const auto pair = smollm3::interleave_q4(data.data(), up, rows, blocks);
+    CHECK(pair.size() == rows * blocks * 288);
+    for (size_t r = 0; r < rows; ++r) {
+        for (size_t b = 0; b < blocks; ++b) {
+            const auto *g = pair.data() + ((r / 2 * blocks + b) * 4 + r % 2) * 144;
+            const size_t offset = (r * blocks + b) * 144;
+            CHECK(std::equal(g, g + 144, data.data() + offset));
+            CHECK(std::equal(g + 288, g + 432, up + offset));
+        }
+    }
+    bool incomplete = false, odd = false;
+    try { smollm3::pack_q6(data.data(), data.size() - 1); }
+    catch (const std::invalid_argument &) { incomplete = true; }
+    try { smollm3::interleave_q4(data.data(), up, rows - 1, blocks); }
+    catch (const std::invalid_argument &) { odd = true; }
+    CHECK(incomplete && odd);
 }
 
 void test_intel_sg8_requirements() {
@@ -1602,6 +1635,45 @@ void test_generation_session_greedy() {
     CHECK(lean.steps.size() == 5);
     CHECK(lean.steps[0].logits.empty());
     CHECK(lean.generated_tokens == result.generated_tokens);
+}
+
+void test_generation_greedy_request() {
+    GenerationConfig config;
+    config.context_length = 32;
+    config.vocab_size = 4;
+    int projections = 0;
+    GenerationSession session(config, [&](const std::vector<int32_t> &input, int64_t start,
+                                          LogitRows rows, int32_t *id) {
+        if (!id) return position_forward(4)(input, start, rows, nullptr);
+        ++projections;
+        *id = static_cast<int32_t>((start + input.size() - 1) % 4);
+        return std::vector<float>{};
+    }, 0);
+    GenerationRequest r;
+    r.prompt_tokens = {1, 2, 3};
+    r.max_new_tokens = 3;
+    r.include_top_k = false;
+    r.use_greedy_token = true;
+    r.sampler.temperature = 0.0;
+    r.forced_token = [](const std::vector<int32_t> &ids) { return ids.size() == 1 ? 1 : -1; };
+    CHECK(session.generate(r).generated_tokens == std::vector<int32_t>({2, 1, 0}));
+    CHECK(projections == 3);
+    r.forced_token = {};
+    r.logits_filter = [](std::vector<float> &row, const std::vector<int32_t> &) { row[1] = 100; };
+    CHECK(session.generate(r).generated_tokens == std::vector<int32_t>({1, 1, 1}));
+    r.logits_filter = {};
+    r.include_logits = true;
+    CHECK(session.generate(r).steps[0].logits.size() == 4);
+    r.include_logits = false;
+    r.logprobs = true;
+    CHECK(session.generate(r).steps[0].has_logprob);
+    r.logprobs = false;
+    r.sampler.temperature = 0.4;
+    session.generate(r);
+    r.sampler.temperature = 0.0;
+    r.sampler.logit_bias.emplace_back(3, 100.0f);
+    CHECK(session.generate(r).generated_tokens == std::vector<int32_t>({3, 3, 3}));
+    CHECK(projections == 3);
 }
 
 void test_generation_session_start_position() {
@@ -4109,6 +4181,7 @@ int main() {
     test_json();
     test_half_and_dequant();
     test_cpu_matrix_quantized();
+    test_smollm3_layouts();
     test_intel_sg8_requirements();
     test_smollm3_rewind();
     test_kv_cache();
@@ -4134,6 +4207,7 @@ int main() {
     test_stop_controller();
     test_generation_session_stop_string();
     test_generation_session_greedy();
+    test_generation_greedy_request();
     test_generation_session_start_position();
     test_generation_session_chunking();
     test_generation_session_tokenwise_prefill();

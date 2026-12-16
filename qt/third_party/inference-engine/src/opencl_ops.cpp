@@ -17,6 +17,7 @@
 #include "opencl_kernel_source.hpp"
 #include "opencl_runtime.hpp"
 #include "sha256.hpp"
+#include "smollm3_layout.hpp"
 #include "util.hpp"
 #include "weights.hpp"
 
@@ -636,23 +637,29 @@ Json run_operator_checks(const std::string & model_path,
 
     // Tied maxima in different lanes, with the lower token in the later lane.
     {
-        std::vector<float> logits(1027, -3.0f);
-        logits[511] = logits[1024] = 2.0f;
+        constexpr int32_t vocab = 4099;
+        std::vector<float> logits(3 * vocab, -3.0f);
+        logits[511] = logits[4096] = 2.0f;
+        logits[vocab] = std::numeric_limits<float>::quiet_NaN();
+        logits[vocab + 75] = std::numeric_limits<float>::infinity();
+        logits[2 * vocab - 1] = -1.0f;
+        std::fill(logits.begin() + 2 * vocab, logits.end(), -std::numeric_limits<float>::infinity());
         void * input = runtime.create_buffer(logits.data(), logits.size() * sizeof(float));
-        void * partial = runtime.create_empty_buffer(512 * sizeof(int32_t));
-        void * output = runtime.create_empty_buffer(sizeof(int32_t));
+        void * partial = runtime.create_empty_buffer(3 * 32 * sizeof(int32_t));
+        void * output = runtime.create_empty_buffer(3 * sizeof(int32_t));
         double wall1, wall2, device1, device2;
-        runner.measure_once(runtime.kernel("greedy_candidates"), {512}, {},
-                            {KernelArg::buffer_arg(input), KernelArg::int_arg(1027),
+        runner.measure_once(runtime.kernel("greedy_candidates"), {2048, 3}, {64, 1},
+                            {KernelArg::buffer_arg(input), KernelArg::int_arg(vocab),
                              KernelArg::buffer_arg(partial)}, wall1, device1);
-        runner.measure_once(runtime.kernel("greedy_winner"), {1}, {},
+        runner.measure_once(runtime.kernel("greedy_winner"), {3}, {},
                             {KernelArg::buffer_arg(input), KernelArg::buffer_arg(partial),
-                             KernelArg::int_arg(512), KernelArg::buffer_arg(output)}, wall2, device2);
-        int32_t winner;
-        runtime.read_buffer(output, &winner, sizeof(winner));
-        runner.add("greedy_argmax", "1027 logits, tied maxima",
-                   compare({static_cast<float>(winner)}, {511.0f}), 0.0,
-                   wall1 + wall2, device1 + device2);
+                             KernelArg::int_arg(32), KernelArg::int_arg(vocab),
+                             KernelArg::buffer_arg(output)}, wall2, device2);
+        int32_t winners[3];
+        runtime.read_buffer(output, winners, sizeof(winners));
+        runner.add("greedy_argmax", "3x4099 logits, tied maxima, NaN and infinity",
+                   compare(std::vector<float>(winners, winners + 3), {511.0f, 4098.0f, 0.0f}),
+                   0.0, wall1 + wall2, device1 + device2);
     }
 
     // KV write.
@@ -1393,10 +1400,26 @@ Json run_operator_checks(const std::string & model_path,
                     runner.measure(runtime.kernel("swiglu_q4k_quad_sg8"),
                                    {((rows - 1 + 1) / 2) * 8}, {8},
                                    {buf(weights), buf(up), buf(x), buf(paired), cols,
-                                    KernelArg::int_arg(static_cast<int32_t>(rows - 1))},
+                                    KernelArg::int_arg(static_cast<int32_t>(rows - 1)),
+                                    KernelArg::int_arg(0)},
                                    sg_wall, sg_device);
                     runner.add("swiglu_q4k_quad_sg8", tensor_name,
                                compare(read_float_buffer(runtime, paired, rows - 1), activated),
+                               1e-4, sg_wall, sg_device);
+                    // Rotate the rows for the up projection, including the wraparound.
+                    auto rotated = slice.bytes;
+                    std::rotate(rotated.begin(), rotated.begin() + stride, rotated.end());
+                    const auto packed = smollm3::interleave_q4(
+                        slice.bytes.data(), rotated.data(), rows, slice.cols / 256);
+                    const auto gu = buf(runtime.create_buffer(packed.data(), packed.size()));
+                    const float g = reference.back();
+                    activated.push_back((g / (1.0f + std::exp(-g))) * reference[0]);
+                    runner.measure(runtime.kernel("swiglu_q4k_quad_sg8"), {rows / 2 * 8}, {8},
+                                   {gu, gu, buf(x), buf(paired), cols,
+                                    KernelArg::int_arg(static_cast<int32_t>(rows)),
+                                    KernelArg::int_arg(1)}, sg_wall, sg_device);
+                    runner.add("swiglu_q4k_interleaved", tensor_name,
+                               compare(read_float_buffer(runtime, paired, rows), activated),
                                1e-4, sg_wall, sg_device);
                     if (rows % 8 == 0) {
                         // Split one reference into three distinct projections, Q twice K/V.
@@ -1466,7 +1489,7 @@ Json run_operator_checks(const std::string & model_path,
                     KernelArg::buffer_arg(t8_out),
                     KernelArg::int_arg(static_cast<int32_t>(slice.cols)),
                     KernelArg::int_arg(static_cast<int32_t>(slice.rows)),
-                    KernelArg::int_arg(0), KernelArg::int_arg(0)};
+                    KernelArg::int_arg(0), KernelArg::int_arg(0), KernelArg::int_arg(0)};
                 const size_t t8_group = static_cast<size_t>((slice.rows + 1) / 2) * 8;
                 double t8_wall = 0.0;
                 double t8_device = 0.0;
@@ -1479,6 +1502,32 @@ Json run_operator_checks(const std::string & model_path,
                            5e-3, t8_wall, t8_device);
                 runner.results.back().tensor_name = tensor_name;
                 runner.results.back().tensor_type = type;
+                if (intel_blocks && slice.rows % 32 == 0) {
+                    const bool q4 = type == "Q4_K";
+                    const auto data = q4
+                        ? smollm3::interleave_q4(slice.bytes.data(), slice.bytes.data(),
+                                                 slice.rows, slice.cols / 256)
+                        : smollm3::pack_q6(slice.bytes.data(), slice.bytes.size());
+                    const auto packed = KernelArg::buffer_arg(runtime.create_buffer(data.data(), data.size()));
+                    for (int n : {2, 4, 8}) {
+                        const int group = n == 2 ? 1 : (n == 4 && q4 ? 4 : 2);
+                        const std::string tail = n == 2 ? "t2" : n == 8 ? "t8_r2" :
+                                                 (q4 ? "t4_r4" : "t4_r2");
+                        const auto kernel = runtime.kernel(prefix + "_decode_sg8_batch_" + tail);
+                        auto args = t8_args;
+                        if (n == 2) args.resize(6);
+                        const size_t size = static_cast<size_t>(n * slice.rows);
+                        const size_t global = static_cast<size_t>(slice.rows / group * 8);
+                        runtime.run(kernel, {global}, {8}, args);
+                        const auto reference = read_float_buffer(runtime, t8_out, size);
+                        args[0] = packed;
+                        args.back() = KernelArg::int_arg(q4 ? 2 : 1);
+                        runner.measure(kernel, {global}, {8}, args, t8_wall, t8_device);
+                        runner.add(prefix + "_packed_" + tail, tensor_name,
+                                   compare(read_float_buffer(runtime, t8_out, size), reference),
+                                   1e-5, t8_wall, t8_device);
+                    }
+                }
             }
 
             // ILP decode variants: one accumulator per sub-block so the
@@ -1546,6 +1595,7 @@ Json run_operator_checks(const std::string & model_path,
                         }
                         const auto reference = read_float_buffer(runtime, sg16_out, expected.size());
                         block_args[2] = KernelArg::buffer_arg(block_out);
+                        block_args.push_back(KernelArg::int_arg(0));
                         runner.measure(runtime.kernel("matvec_q6k_block_sg16"),
                                        {expected.size() * 16}, {16}, block_args,
                                        sg16_wall, sg16_device);
@@ -1553,6 +1603,18 @@ Json run_operator_checks(const std::string & model_path,
                                        std::to_string(slice.cols - trim),
                                    compare(read_float_buffer(runtime, block_out, expected.size()),
                                            reference), 1e-5, sg16_wall, sg16_device);
+                        const size_t bytes = slice.rows * ((slice.cols - trim) / 256) * 210;
+                        if (bytes % (32 * 210) == 0) {
+                            const auto data = smollm3::pack_q6(slice.bytes.data(), bytes);
+                            block_args[0] = KernelArg::buffer_arg(runtime.create_buffer(data.data(), bytes));
+                            block_args.back() = KernelArg::int_arg(1);
+                            runner.measure(runtime.kernel("matvec_q6k_block_sg16"),
+                                           {expected.size() * 16}, {16}, block_args,
+                                           sg16_wall, sg16_device);
+                            runner.add("matvec_q6k_packed_sg16", std::to_string(slice.cols - trim),
+                                       compare(read_float_buffer(runtime, block_out, expected.size()),
+                                               reference), 1e-5, sg16_wall, sg16_device);
+                        }
                     }
                 }
             }
@@ -1584,10 +1646,11 @@ Json run_operator_checks(const std::string & model_path,
                 void * out = runtime.create_empty_buffer(expected.size() * sizeof(float));
                 const std::string kernel_name = "embedding_" + fused_suffix(type) + "_f32";
                 void * kernel = runtime.kernel(kernel_name);
-                const std::vector<KernelArg> args = {
+                std::vector<KernelArg> args = {
                     KernelArg::buffer_arg(weights), KernelArg::buffer_arg(token_buffer),
                     KernelArg::buffer_arg(out),
                     KernelArg::int_arg(static_cast<int32_t>(n_embd))};
+                if (type == "Q6_K") args.push_back(KernelArg::int_arg(0));
                 const int64_t block =
                     (type == "Q4_K" || type == "Q6_K") ? 256 : 32;
                 double wall = 0.0;

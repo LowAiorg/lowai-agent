@@ -1,6 +1,7 @@
 #include "gpu_model.hpp"
 
 #include "plan.hpp"
+#include "smollm3_layout.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -325,6 +326,19 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
             "(vload_half) without the extension");
     }
 
+    // Packed matrices require the bounded SG8 prefill path for every batch.
+    // Keep staging buffers, host-pointer mode and explicit kernel overrides intact.
+    const auto enabled = [](const char * name, bool fallback) {
+        const char * value = std::getenv(name);
+        return value && *value ? *value != '0' : fallback;
+    };
+    const bool packable = smollm3_fast_ && !stream_weights_ && !prefix_only_ &&
+                          max_batch_ % 4 == 0 && !enabled("IH_OPENCL_HOST_PTR", false);
+    pack_q6_ = packable && enabled("IH_OPENCL_PACK_Q6", false) &&
+               enabled("IH_LAST_ROW_GEMV", true) && enabled("IH_DECODE_SG16", true) &&
+               std::find(subgroup_sizes.begin(), subgroup_sizes.end(), 16u) != subgroup_sizes.end();
+    interleave_q4_ = packable && fuse_ops_ && enabled("IH_OPENCL_INTERLEAVE_Q4", false) &&
+                     enabled("IH_OPENCL_SWIGLU_QUAD", true);
     token_embd_ = upload("token_embd.weight", true);
     if (token_embd_.type != "F32" && token_embd_.type != "F16" &&
         token_embd_.type != "BF16" && token_embd_.type != "Q6_K" &&
@@ -556,10 +570,10 @@ OpenCLModel::OpenCLModel(const GgufModel & model, const ArchitectureSpec & spec,
                                                 "the granitemoe configuration");
             }
         } else {
-            layer.gate =
-                upload(prefix + "ffn_gate.weight", true, stream_layer, StreamRole::gate);
-            layer.up =
-                upload(prefix + "ffn_up.weight", true, stream_layer, StreamRole::up);
+            if (!interleave_q4_ || !upload_interleaved_ffn(layer, prefix)) {
+                layer.gate = upload(prefix + "ffn_gate.weight", true, stream_layer, StreamRole::gate);
+                layer.up = upload(prefix + "ffn_up.weight", true, stream_layer, StreamRole::up);
+            }
             layer.down =
                 upload(prefix + "ffn_down.weight", true, stream_layer, StreamRole::down);
         }
@@ -727,6 +741,41 @@ uint64_t OpenCLModel::buffer_count() const { return runtime_.buffer_count(); }
 uint64_t OpenCLModel::write_calls() const { return runtime_.write_calls(); }
 uint64_t OpenCLModel::read_calls() const { return runtime_.read_calls(); }
 
+bool OpenCLModel::upload_interleaved_ffn(Layer & layer, const std::string & prefix) {
+    const auto gate_name = prefix + "ffn_gate.weight";
+    const auto up_name = prefix + "ffn_up.weight";
+    const auto & gate = model_.tensor(gate_name);
+    const auto & up = model_.tensor(up_name);
+    if (gate.type_name != "Q4_K" || up.type_name != gate.type_name ||
+        gate.shape.size() != 2 || gate.shape != up.shape || gate.shape[0] % 256 ||
+        gate.shape[1] % 2 || gate.nbytes > runtime_.device().max_alloc_bytes / 2) return false;
+    const auto g = model_.tensor_view(gate_name);
+    const auto u = model_.tensor_view(up_name);
+    if (!g.valid() || !u.valid() || g.size != u.size ||
+        g.size != gate.shape[1] * (gate.shape[0] / 256) * 144) return false;
+    const auto packed = smollm3::interleave_q4(g.data, u.data, gate.shape[1], gate.shape[0] / 256);
+    Tensor & tensor = layer.gate;
+    try {
+        tensor.buffer = runtime_.create_buffer(packed.data(), packed.size());
+    } catch (const DeviceUnavailableError &) {
+        // Two separate allocations may still fit on this driver.
+        return false;
+    }
+    tensor.matrix = true;
+    tensor.type = gate.type_name;
+    tensor.cols = gate.shape[0];
+    tensor.rows = gate.shape[1];
+    tensor.bytes = gate.nbytes;
+    tensor.layout = 1;
+    layer.up = tensor;
+    layer.up.layout = 2;
+    weights_bytes_ += packed.size();
+    interleaved_q4_bytes_ += packed.size();
+    model_.drop_tensor_pages(gate_name);
+    model_.drop_tensor_pages(up_name);
+    return true;
+}
+
 OpenCLModel::Tensor OpenCLModel::upload(const std::string & name, bool matrix,
                                        bool stream, StreamRole stream_role) {
     const TensorInfo & info = model_.tensor(name);
@@ -833,6 +882,18 @@ OpenCLModel::Tensor OpenCLModel::upload(const std::string & name, bool matrix,
     }
     const TensorView view = model_.tensor_view(name);
     if (view.valid()) {
+        // Attention V may be consumed by a mixed QKV kernel which reads GGUF.
+        if (pack_q6_ && matrix && tensor.type == "Q6_K" && view.size % (32 * 210) == 0 &&
+            (name == "token_embd.weight" || name == "output.weight" ||
+             stream_role == StreamRole::down)) {
+            const auto packed = smollm3::pack_q6(view.data, view.size);
+            tensor.buffer = runtime_.create_buffer(packed.data(), packed.size());
+            tensor.layout = 1;
+            packed_q6_bytes_ += packed.size();
+            weights_bytes_ += packed.size();
+            model_.drop_tensor_pages(name);
+            return tensor;
+        }
         const char * host_ptr = std::getenv("IH_OPENCL_HOST_PTR");
         const bool use_host_ptr =
             host_ptr != nullptr && host_ptr[0] != '\0' && host_ptr[0] != '0';
@@ -1193,7 +1254,7 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
     // keeps the previous path as a same-binary control.
     const char * last_row_env = std::getenv("IH_LAST_ROW_GEMV");
     const bool last_row_gemv = !(last_row_env != nullptr && last_row_env[0] == '0');
-    if (last_row_gemv && tokens == 1 && input_row > 0 &&
+    if ((last_row_gemv || weights.layout) && tokens == 1 && input_row > 0 &&
         weights.cols <= spec_.embedding_length) {
         const int32_t offset = static_cast<int32_t>(input_row * weights.cols);
         run("copy_row_f32", {static_cast<size_t>(weights.cols)},
@@ -1302,11 +1363,12 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
              static_cast<size_t>(local_size)) *
             static_cast<size_t>(local_size);
         if (tokens == 2) {
-            const std::vector<KernelArg> args = {
+            std::vector<KernelArg> args = {
                 KernelArg::buffer_arg(weights.buffer), KernelArg::buffer_arg(input),
                 KernelArg::buffer_arg(output),
                 KernelArg::int_arg(static_cast<int32_t>(weights.cols)),
                 KernelArg::int_arg(static_cast<int32_t>(weights.rows))};
+            if (weights.type != "Q8_0") args.push_back(KernelArg::int_arg(weights.layout));
             run(std::string("matvec_") + suffix + "_decode_sg8_batch_t2",
                 {global_size}, {static_cast<size_t>(local_size)}, args);
         } else {
@@ -1333,12 +1395,13 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
                 // uses the same four-token kernel and its original offsets.
                 const int32_t tiles = smollm3_fast_ ? static_cast<int32_t>(tokens / 8) : 1;
                 for (; offset + 8 <= tokens; offset += tiles * 8) {
-                    const std::vector<KernelArg> args = {
+                    std::vector<KernelArg> args = {
                         KernelArg::buffer_arg(weights.buffer),
                         KernelArg::buffer_arg(input), KernelArg::buffer_arg(output),
                         KernelArg::int_arg(static_cast<int32_t>(weights.cols)),
                         KernelArg::int_arg(static_cast<int32_t>(weights.rows)),
                         KernelArg::int_arg(offset), KernelArg::int_arg(offset)};
+                    args.push_back(KernelArg::int_arg(weights.layout));
                     if (tiles > 1) {
                         run(t8_kernel, {row_global, static_cast<size_t>(tiles)},
                             {static_cast<size_t>(local_size), 1}, args);
@@ -1364,12 +1427,13 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
                      static_cast<size_t>(local_size)) *
                     static_cast<size_t>(local_size);
                 for (; offset < tokens; offset += 4) {
-                    const std::vector<KernelArg> args = {
+                    std::vector<KernelArg> args = {
                         KernelArg::buffer_arg(weights.buffer),
                         KernelArg::buffer_arg(input), KernelArg::buffer_arg(output),
                         KernelArg::int_arg(static_cast<int32_t>(weights.cols)),
                         KernelArg::int_arg(static_cast<int32_t>(weights.rows)),
                         KernelArg::int_arg(offset), KernelArg::int_arg(offset)};
+                    if (weights.type != "Q8_0") args.push_back(KernelArg::int_arg(weights.layout));
                     run(kernel, {row_global}, {static_cast<size_t>(local_size)}, args);
                 }
             }
@@ -1393,7 +1457,7 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
             // ~3.5 % slower than the single-accumulator SG8 kernel on the UHD
             // 620, so they are opt-in only: IH_DECODE_SG8_ILP=1.
             const char * ilp_env = std::getenv("IH_DECODE_SG8_ILP");
-            const bool ilp = k_quant && ilp_env != nullptr && ilp_env[0] == '1';
+            const bool ilp = !weights.layout && k_quant && ilp_env != nullptr && ilp_env[0] == '1';
             if (smollm3_fast_ && !ilp && weights.type == "Q4_K" && weights.rows % 2 == 0) {
                 run("matvec_q4k_pair_sg8", {static_cast<size_t>(weights.rows / 2) * 8},
                     {8}, args);
@@ -1406,7 +1470,7 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
             // variant was measured ~21 % slower and was not kept.
             const char * sg16_env = std::getenv("IH_DECODE_SG16");
             bool sg16 = weights.type == "Q6_K" && !ilp &&
-                        !(sg16_env != nullptr && sg16_env[0] == '0');
+                        (weights.layout || !(sg16_env != nullptr && sg16_env[0] == '0'));
             if (sg16) {
                 const auto & info = runtime_.device();
                 const auto & sizes = info.subgroup_sizes;
@@ -1432,6 +1496,7 @@ void OpenCLModel::run_matmul(const Tensor & weights, void * input, void * output
                     ((total + static_cast<size_t>(local_size) - 1) /
                      static_cast<size_t>(local_size)) *
                     static_cast<size_t>(local_size);
+                if (smollm3_fast_) sg_args.push_back(KernelArg::int_arg(weights.layout));
                 run(smollm3_fast_ ? "matvec_q6k_block_sg16" : "matvec_q6k_decode_sg16",
                     {global_size}, {static_cast<size_t>(local_size)}, sg_args);
             } else {
@@ -1542,14 +1607,14 @@ bool OpenCLModel::run_swiglu(const Tensor & gate, const Tensor & up, void * inpu
     if (smollm3_fast_ && fuse_ops_ && tokens == 1 && gate.type == "Q4_K" &&
         up.type == gate.type && gate.cols == up.cols && gate.rows == up.rows) {
         const char * quad_env = std::getenv("IH_OPENCL_SWIGLU_QUAD");
-        const bool quad = gate.rows >= 2 &&
-                          !(quad_env != nullptr && quad_env[0] == '0');
+        const bool quad = gate.layout || (gate.rows >= 2 &&
+                              !(quad_env != nullptr && quad_env[0] == '0'));
         if (quad) {
             run("swiglu_q4k_quad_sg8", {static_cast<size_t>((gate.rows + 1) / 2) * 8}, {8},
                 {KernelArg::buffer_arg(gate.buffer), KernelArg::buffer_arg(up.buffer),
                  KernelArg::buffer_arg(input), KernelArg::buffer_arg(output),
                  KernelArg::int_arg(static_cast<int32_t>(gate.cols)),
-                 KernelArg::int_arg(static_cast<int32_t>(gate.rows))});
+                 KernelArg::int_arg(static_cast<int32_t>(gate.rows)), KernelArg::int_arg(gate.layout)});
         } else {
             run("swiglu_q4k_pair_sg8", {static_cast<size_t>(gate.rows) * 8}, {8},
                 {KernelArg::buffer_arg(gate.buffer), KernelArg::buffer_arg(up.buffer),
@@ -2203,8 +2268,9 @@ void OpenCLModel::reset_batch_sequence(int64_t sequence) {
 }
 
 bool OpenCLModel::rewind_dense(int64_t length) {
-    if (spec_.architecture != "smollm3" || spec_.shortconv_l_cache || paged_ ||
-        batch_.active || length < 0 || length > position_) return false;
+    if ((spec_.architecture != "smollm3" && spec_.architecture != "llama") ||
+        spec_.shortconv_l_cache || paged_ || batch_.active || length < 0 ||
+        length > position_) return false;
     for (const Layer & layer : layers_) {
         if (layer.kv_capacity < context_length_) return false;
     }
@@ -2374,20 +2440,7 @@ std::vector<float> OpenCLModel::forward_mamba3(const std::vector<int32_t> & toke
     run_matmul(output_weight_, norm_.buffer, logits_.buffer, output_rows,
                static_cast<int32_t>(count - output_rows));
     if (greedy_token) {
-        if (output_rows != 1) throw PlanError("GPU argmax requires one projected row");
-        const int32_t lanes = static_cast<int32_t>(std::min<int64_t>(512, vocab));
-        if (!greedy_candidates_) {
-            greedy_candidates_ = runtime_.create_empty_buffer(lanes * sizeof(int32_t));
-        }
-        run("greedy_candidates", {static_cast<size_t>(lanes)},
-            {KernelArg::buffer_arg(logits_.buffer),
-             KernelArg::int_arg(static_cast<int32_t>(vocab)),
-             KernelArg::buffer_arg(greedy_candidates_)});
-        run("greedy_winner", {1},
-            {KernelArg::buffer_arg(logits_.buffer),
-             KernelArg::buffer_arg(greedy_candidates_),
-             KernelArg::int_arg(lanes), KernelArg::buffer_arg(token_ids_.buffer)});
-        runtime_.read_buffer(token_ids_.buffer, greedy_token, sizeof(*greedy_token));
+        read_greedy(greedy_token, static_cast<size_t>(output_rows));
         advance_positions(start, count);
         return {};
     }
@@ -2399,6 +2452,41 @@ std::vector<float> OpenCLModel::forward_mamba3(const std::vector<int32_t> & toke
 
 std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
                                         std::optional<int64_t> start_pos, LogitRows rows, int32_t * greedy_token) {
+    return forward_impl(tokens, start_pos, rows, greedy_token, 1);
+}
+
+std::vector<int32_t> OpenCLModel::forward_greedy(const std::vector<int32_t> & tokens,
+                                                  int64_t start, LogitRows rows) {
+    if (rows == LogitRows::none) throw PlanError("GPU argmax requires projected rows");
+    std::vector<int32_t> ids(rows == LogitRows::last ? 1 : tokens.size());
+    forward_impl(tokens, start, rows, ids.data(), ids.size());
+    return ids;
+}
+
+void OpenCLModel::read_greedy(int32_t * tokens, size_t rows) {
+    constexpr int32_t groups = 32;
+    constexpr size_t local = 64;
+    const auto vocab = static_cast<int32_t>(spec_.vocab_size);
+    if (!greedy_candidates_) {
+        greedy_candidates_ = runtime_.create_empty_buffer(max_batch_ * groups * sizeof(int32_t));
+    }
+    run("greedy_candidates", {groups * local, rows}, {local, 1},
+        {KernelArg::buffer_arg(logits_.buffer), KernelArg::int_arg(vocab),
+         KernelArg::buffer_arg(greedy_candidates_)});
+    // The input IDs are dead by this point. The in-order queue lets us reuse
+    // this allocation for the winning IDs before a single blocking read.
+    run("greedy_winner", {rows},
+        {KernelArg::buffer_arg(logits_.buffer), KernelArg::buffer_arg(greedy_candidates_),
+         KernelArg::int_arg(groups), KernelArg::int_arg(vocab),
+         KernelArg::buffer_arg(token_ids_.buffer)});
+    runtime_.read_buffer(token_ids_.buffer, tokens, rows * sizeof(int32_t));
+}
+
+std::vector<float> OpenCLModel::forward_impl(const std::vector<int32_t> & tokens,
+                                             std::optional<int64_t> start_pos, LogitRows rows,
+                                             int32_t * greedy_token, size_t capacity) {
+    if (greedy_token && rows == LogitRows::all && tokens.size() > capacity)
+        throw PlanError("GPU argmax exceeds output capacity");
     if (tokens.empty()) {
         throw UnsupportedOperationError("forward requires at least one token");
     }
@@ -2462,11 +2550,16 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
          token_embd_.type == "Q5_1")
             ? 32
             : 256;
+    std::vector<KernelArg> embedding_args = {
+        KernelArg::buffer_arg(token_embd_.buffer), KernelArg::buffer_arg(token_ids_.buffer),
+        KernelArg::buffer_arg(x_.buffer), KernelArg::int_arg(static_cast<int32_t>(n_embd))};
+    if (token_embd_.type == "Q6_K") {
+        embedding_args.push_back(KernelArg::int_arg(token_embd_.layout));
+    }
     run(embedding_kernel,
         {static_cast<size_t>(count),
          static_cast<size_t>(scalar_embedding ? n_embd : n_embd / embedding_block)},
-        {KernelArg::buffer_arg(token_embd_.buffer), KernelArg::buffer_arg(token_ids_.buffer),
-         KernelArg::buffer_arg(x_.buffer), KernelArg::int_arg(static_cast<int32_t>(n_embd))});
+        embedding_args);
     if (spec_.embedding_scale != 0.0 && spec_.embedding_scale != 1.0) {
         run("scale_f32", {static_cast<size_t>(count * n_embd)},
             {KernelArg::buffer_arg(x_.buffer),
@@ -3859,18 +3952,7 @@ std::vector<float> OpenCLModel::forward(const std::vector<int32_t> & tokens,
     }
 
     if (greedy_token) {
-        if (output_rows != 1) throw PlanError("GPU argmax requires one projected row");
-        const int32_t lanes = static_cast<int32_t>(std::min<int64_t>(512, vocab));
-        if (!greedy_candidates_) {
-            greedy_candidates_ = runtime_.create_empty_buffer(lanes * sizeof(int32_t));
-        }
-        run("greedy_candidates", {static_cast<size_t>(lanes)},
-            {KernelArg::buffer_arg(logits_.buffer), KernelArg::int_arg(static_cast<int32_t>(vocab)),
-             KernelArg::buffer_arg(greedy_candidates_)});
-        run("greedy_winner", {1},
-            {KernelArg::buffer_arg(logits_.buffer), KernelArg::buffer_arg(greedy_candidates_),
-             KernelArg::int_arg(lanes), KernelArg::buffer_arg(token_ids_.buffer)});
-        runtime_.read_buffer(token_ids_.buffer, greedy_token, sizeof(*greedy_token));
+        read_greedy(greedy_token, static_cast<size_t>(output_rows));
         advance_positions(start, count);
         return {};
     }
@@ -4048,6 +4130,8 @@ Json OpenCLModel::backend_json() const {
     out["q4k_variant"] = tiled_q4k_ ? (q4k_vec_ ? "tiled_t8_vec" : "tiled_t8") : "baseline";
     out["decode_variant"] = decode_sg_ ? "sg8" : (vec_decode_ ? "vec4" : "scalar");
     out["smollm3_fast"] = smollm3_fast_;
+    out["packed_q6_bytes"] = packed_q6_bytes_;
+    out["interleaved_q4_bytes"] = interleaved_q4_bytes_;
     out["expert_count"] = spec_.expert_count;
     out["expert_used_count"] = spec_.expert_used_count;
     out["moe"] = spec_.expert_count > 0 ? "granitemoe" : "off";

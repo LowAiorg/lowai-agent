@@ -44,6 +44,30 @@ class BenchmarkQualityTests(unittest.TestCase):
             env = benchmark_quality.engine_env("/tmp", Path("test.gguf"), args)
             self.assertEqual(env["IH_OPENCL_SMOLLM3"], "0")
 
+    def test_opencl_flags_and_draft_are_isolated(self):
+        args = SimpleNamespace(context=2048, max_tokens=1024, threads=4,
+                               batch=256, backend="opencl_gen9")
+        with patch.dict("os.environ", IH_OPENCL_PACK_Q6="1", GENESYS_OPENCL_GREEDY="0",
+                        GENESYS_SPECULATIVE_MODEL="other", GENESYS_TRACE_TOKEN_IDS="1"):
+            env = benchmark_quality.engine_env("/tmp", Path("test.gguf"), args)
+            self.assertNotIn("IH_OPENCL_PACK_Q6", env)
+            self.assertNotIn("GENESYS_OPENCL_GREEDY", env)
+            self.assertNotIn("GENESYS_SPECULATIVE_MODEL", env)
+            self.assertNotIn("GENESYS_TRACE_TOKEN_IDS", env)
+            args.opencl_pack_q6 = False
+            args.opencl_interleave_q4 = True
+            args.opencl_greedy = True
+            args.speculative_model = Path("draft.gguf")
+            args.speculative_tokens = 8
+            args.trace_token_ids = True
+            env = benchmark_quality.engine_env("/tmp", Path("test.gguf"), args)
+            self.assertEqual(env["IH_OPENCL_PACK_Q6"], "0")
+            self.assertEqual(env["IH_OPENCL_INTERLEAVE_Q4"], "1")
+            self.assertEqual(env["GENESYS_OPENCL_GREEDY"], "1")
+            self.assertEqual(env["GENESYS_SPECULATIVE_MODEL"], str(args.speculative_model.resolve()))
+            self.assertEqual(env["GENESYS_SPECULATIVE_TOKENS"], "8")
+            self.assertEqual(env["GENESYS_TRACE_TOKEN_IDS"], "1")
+
     def test_unavailable_gpu_is_a_failed_run(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

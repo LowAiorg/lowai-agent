@@ -2311,19 +2311,37 @@ __kernel void matvec_q2k_expert_tokens_t4_sg8(
 }
 #endif
 
+// Mirrored by smollm3_layout.hpp. A packed tile stores 32 aligned bit
+// planes followed by the 32 original 18-byte scale records.
+typedef struct {
+    __global const uchar * bits;
+    __global const char * scales;
+    float d;
+} dense_q6;
+
+static dense_q6 dense_q6_at(__global const uchar * weights, size_t i, int packed) {
+    const size_t tile = (i >> 5) * (32 * 210);
+    const int slot = i & 31;
+    const __global uchar * bits = weights + (packed ? tile + slot * 192 : i * 210);
+    const __global uchar * meta = packed ? weights + tile + 32 * 192 + slot * 18 : bits + 192;
+    dense_q6 block = {bits, (const __global char *)meta,
+                      vload_half(0, (const __global half *)(meta + 16))};
+    return block;
+}
+
 __kernel void embedding_q6k_f32(
         __global const uchar * weights, // [vocab, blocks, 210]
         __global const int * tokens,
         __global float * out,           // [tokens, n_embd]
-        const int n_embd) {
+        const int n_embd, const int packed) {
     const int t = (int) get_global_id(0);
     const int b = (int) get_global_id(1);
     const int blocks = n_embd >> 8;
-    const __global uchar * blk = weights + ((size_t) tokens[t] * blocks + b) * 210;
-    const __global uchar * ql = blk;
-    const __global uchar * qh = blk + 128;
-    const __global char * scales = (const __global char *) (blk + 192);
-    const float d = (float) vload_half(0, (const __global half *) (blk + 208));
+    const dense_q6 block = dense_q6_at(weights, (size_t)tokens[t] * blocks + b, packed);
+    const __global uchar * ql = block.bits;
+    const __global uchar * qh = ql + 128;
+    const __global char * scales = block.scales;
+    const float d = block.d;
     const int base = t * n_embd + b * 256;
     for (int e = 0; e < 256; ++e) {
         const int s = e >> 5;
@@ -2724,7 +2742,7 @@ __kernel void swiglu_q4k_pair_sg8(__global const uint * gate, __global const uin
 // FFN hidden dimension is large enough to keep many subgroups resident.
 static float4 q4k_quad_sg8(__global const uint * row0, __global const uint * row1,
                            __global const uint * row2, __global const uint * row3,
-                           __global const float * x, const int blocks) {
+                           __global const float * x, const int blocks, const int step) {
     const int lane = get_sub_group_local_id();
     float sum[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     for (int b = 0; b < blocks; ++b) {
@@ -2734,7 +2752,7 @@ static float4 q4k_quad_sg8(__global const uint * row0, __global const uint * row
         #pragma unroll
         for (int r = 0; r < 4; ++r) {
             const __global uint * block =
-                (r == 0 ? row0 : (r == 1 ? row1 : (r == 2 ? row2 : row3))) + b * 36;
+                (r == 0 ? row0 : (r == 1 ? row1 : (r == 2 ? row2 : row3))) + b * step;
             qs[r] = intel_sub_group_block_read4(block + 4);
             const uint header = intel_sub_group_block_read(block);
             dm[r] = convert_float2(as_half2(sub_group_broadcast(header, 0)));
@@ -2777,17 +2795,17 @@ static float4 q4k_quad_sg8(__global const uint * row0, __global const uint * row
 SG8
 __kernel void swiglu_q4k_quad_sg8(__global const uint * gate, __global const uint * up,
                                   __global const float * x, __global float * out,
-                                  const int cols, const int rows) {
+                                  const int cols, const int rows, const int interleaved) {
     const int row = (int) (get_global_id(0) >> 3) * 2;
     if (row >= rows) return;
     const bool has1 = row + 1 < rows;
     const int blocks = cols >> 8;
     const size_t stride = (size_t) blocks * 36;
-    const __global uint * g0 = gate + (size_t) row * stride;
-    const __global uint * g1 = has1 ? g0 + stride : g0;
-    const __global uint * u0 = up + (size_t) row * stride;
-    const __global uint * u1 = has1 ? u0 + stride : u0;
-    const float4 gu = q4k_quad_sg8(g0, g1, u0, u1, x, blocks);
+    const __global uint * g0 = gate + (size_t)row * stride * (interleaved ? 2 : 1);
+    const size_t next = interleaved ? 36 : stride;
+    const __global uint * u0 = interleaved ? g0 + 72 : up + (size_t)row * stride;
+    const float4 gu = q4k_quad_sg8(g0, has1 ? g0 + next : g0, u0, has1 ? u0 + next : u0,
+                                    x, blocks, interleaved ? 144 : 36);
     if (get_sub_group_local_id() == 0) {
         out[row] = (gu.x / (1.0f + exp(-gu.x))) * gu.z;
         if (has1) out[row + 1] = (gu.y / (1.0f + exp(-gu.y))) * gu.w;
@@ -4780,7 +4798,7 @@ __kernel void matvec_q6k_decode_sg8_ilp(
 SG16
 __kernel void matvec_q6k_block_sg16(
         __global const uchar * weights, __global const float * x, __global float * out,
-        const int cols, const int rows) {
+        const int cols, const int rows, const int packed) {
     const int row = get_global_id(0) >> 4;
     if (row >= rows) return;
     const int lane = get_sub_group_local_id();
@@ -4788,8 +4806,9 @@ __kernel void matvec_q6k_block_sg16(
     float acc[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     for (int b = 0; b < blocks; ++b) {
         const size_t index = (size_t) row * blocks + b;
-        const __global uchar * block = weights + index * 210;
-        const int odd = index & 1;
+        const dense_q6 q6 = dense_q6_at(weights, index, packed);
+        const __global uchar * block = q6.bits;
+        const int odd = !packed && (index & 1);
         const __global uint * words = (const __global uint *)(block - 2 * odd);
         uint2 lo = intel_sub_group_block_read2(words);
         uint high = intel_sub_group_block_read(words + 32);
@@ -4802,8 +4821,8 @@ __kernel void matvec_q6k_block_sg16(
         }
         const uint hi0 = intel_sub_group_shuffle(high, lane & 7);
         const uint hi1 = intel_sub_group_shuffle(high, (lane & 7) + 8);
-        const __global char * scales = (const __global char *)(block + 192);
-        const float d = vload_half(0, (const __global half *)(block + 208));
+        const __global char * scales = q6.scales;
+        const float d = q6.d;
         #pragma unroll
         for (int p = 0; p < 4; ++p) {
             const int shift = (p & 1) * 4 + (lane >> 3) * 2;
@@ -4917,25 +4936,35 @@ __kernel void matvec_q8_0_decode_sg8_batch_t2(
     }
 }
 
+// The interleaved SwiGLU buffer exposes gate (view 1) and up (view 2).
+// View 0 indexes the original GGUF, also used by other models and DSpark.
+static __global const uchar * q4_row(__global const uchar * weights, int row,
+                                      int blocks, int view) {
+    const size_t first = view ? (size_t)(row / 2) * blocks * 4 + 2 * (view - 1) + (row & 1)
+                              : (size_t)row * blocks;
+    return weights + first * 144;
+}
+
 SG8
 __kernel void matvec_q4k_decode_sg8_batch_t2(
         __global const uchar * weights,
         __global const float * x,
         __global float * out,
         const int cols,
-        const int rows) {
+        const int rows,
+        const int layout) {
     const int gid = (int) get_global_id(0);
     const int row = gid >> 3;
     if (row >= rows) return;
     const int lane = gid & 7;
     const int within = lane * 4;
     const int blocks = cols >> 8;
-    const __global uchar * base = weights + (size_t) row * blocks * 144;
+    const __global uchar * base = q4_row(weights, row, blocks, layout);
     float sums[2];
     #pragma unroll
     for (int j = 0; j < 2; ++j) sums[j] = 0.0f;
     for (int b = 0; b < blocks; ++b) {
-        const __global uchar * blk = base + b * 144;
+        const __global uchar * blk = base + b * (layout ? 576 : 144);
         const float d = (float) vload_half(0, (const __global half *) blk);
         const float dmin = (float) vload_half(0, (const __global half *) (blk + 2));
         int sc[8];
@@ -4979,23 +5008,23 @@ __kernel void matvec_q6k_decode_sg8_batch_t2(
         __global const float * x,
         __global float * out,
         const int cols,
-        const int rows) {
+        const int rows,
+        const int layout) {
     const int gid = (int) get_global_id(0);
     const int row = gid >> 3;
     if (row >= rows) return;
     const int lane = gid & 7;
     const int within = lane * 4;
     const int blocks = cols >> 8;
-    const __global uchar * base = weights + (size_t) row * blocks * 210;
     float sums[2];
     #pragma unroll
     for (int j = 0; j < 2; ++j) sums[j] = 0.0f;
     for (int b = 0; b < blocks; ++b) {
-        const __global uchar * blk = base + b * 210;
-        const __global uchar * ql = blk;
-        const __global uchar * qh = blk + 128;
-        const __global char * scales = (const __global char *) (blk + 192);
-        const float d = (float) vload_half(0, (const __global half *) (blk + 208));
+        const dense_q6 blk = dense_q6_at(weights, (size_t)row * blocks + b, layout);
+        const __global uchar * ql = blk.bits;
+        const __global uchar * qh = ql + 128;
+        const __global char * scales = blk.scales;
+        const float d = blk.d;
         const int offset = b * 256;
         #pragma unroll
         for (int g = 0; g < 2; ++g) {
@@ -5196,7 +5225,8 @@ __kernel void matvec_q4k_decode_sg8_batch_t4_r4(
         const int cols,
         const int rows,
         const int x_offset,
-        const int out_offset) {
+        const int out_offset,
+        const int layout) {
     const int gid = (int) get_global_id(0);
     const int group = gid >> 3;
     const int row0 = group * 4;
@@ -5208,19 +5238,19 @@ __kernel void matvec_q4k_decode_sg8_batch_t4_r4(
     const bool v1 = row0 + 1 < rows;
     const bool v2 = row0 + 2 < rows;
     const bool v3 = row0 + 3 < rows;
-    const __global uchar * base0 = weights + (size_t) (row0 + 0) * blocks * 144;
-    const __global uchar * base1 = v1 ? weights + (size_t) (row0 + 1) * blocks * 144 : base0;
-    const __global uchar * base2 = v2 ? weights + (size_t) (row0 + 2) * blocks * 144 : base0;
-    const __global uchar * base3 = v3 ? weights + (size_t) (row0 + 3) * blocks * 144 : base0;
+    const __global uchar * base0 = q4_row(weights, row0 + 0, blocks, layout);
+    const __global uchar * base1 = v1 ? q4_row(weights, row0 + 1, blocks, layout) : base0;
+    const __global uchar * base2 = v2 ? q4_row(weights, row0 + 2, blocks, layout) : base0;
+    const __global uchar * base3 = v3 ? q4_row(weights, row0 + 3, blocks, layout) : base0;
     float s00 = 0.0f, s01 = 0.0f, s02 = 0.0f, s03 = 0.0f;
     float s10 = 0.0f, s11 = 0.0f, s12 = 0.0f, s13 = 0.0f;
     float s20 = 0.0f, s21 = 0.0f, s22 = 0.0f, s23 = 0.0f;
     float s30 = 0.0f, s31 = 0.0f, s32 = 0.0f, s33 = 0.0f;
     for (int b = 0; b < blocks; ++b) {
-        const __global uchar * blk0 = base0 + b * 144;
-        const __global uchar * blk1 = base1 + b * 144;
-        const __global uchar * blk2 = base2 + b * 144;
-        const __global uchar * blk3 = base3 + b * 144;
+        const __global uchar * blk0 = base0 + b * (layout ? 576 : 144);
+        const __global uchar * blk1 = base1 + b * (layout ? 576 : 144);
+        const __global uchar * blk2 = base2 + b * (layout ? 576 : 144);
+        const __global uchar * blk3 = base3 + b * (layout ? 576 : 144);
         const float d0 = (float) vload_half(0, (const __global half *) blk0);
         const float dm0 = (float) vload_half(0, (const __global half *) (blk0 + 2));
         const float d1 = (float) vload_half(0, (const __global half *) blk1);
@@ -5342,7 +5372,8 @@ __kernel void matvec_q6k_decode_sg8_batch_t4_r2(
         const int cols,
         const int rows,
         const int x_offset,
-        const int out_offset) {
+        const int out_offset,
+        const int layout) {
     const int gid = (int) get_global_id(0);
     const int group = gid >> 3;
     const int row0 = group * 2;
@@ -5352,21 +5383,19 @@ __kernel void matvec_q6k_decode_sg8_batch_t4_r2(
     const int blocks = cols >> 8;
     const bool v0 = row0 < rows;
     const bool v1 = row0 + 1 < rows;
-    const __global uchar * base0 = weights + (size_t) (row0 + 0) * blocks * 210;
-    const __global uchar * base1 = v1 ? weights + (size_t) (row0 + 1) * blocks * 210 : base0;
     float s00 = 0.0f, s01 = 0.0f, s02 = 0.0f, s03 = 0.0f;
     float s10 = 0.0f, s11 = 0.0f, s12 = 0.0f, s13 = 0.0f;
     for (int b = 0; b < blocks; ++b) {
-        const __global uchar * blk0 = base0 + b * 210;
-        const __global uchar * blk1 = base1 + b * 210;
-        const __global uchar * ql0 = blk0;
-        const __global uchar * qh0 = blk0 + 128;
-        const __global char * scales0 = (const __global char *) (blk0 + 192);
-        const float d0 = (float) vload_half(0, (const __global half *) (blk0 + 208));
-        const __global uchar * ql1 = blk1;
-        const __global uchar * qh1 = blk1 + 128;
-        const __global char * scales1 = (const __global char *) (blk1 + 192);
-        const float d1 = (float) vload_half(0, (const __global half *) (blk1 + 208));
+        const dense_q6 blk0 = dense_q6_at(weights, (size_t)row0 * blocks + b, layout);
+        const __global uchar * ql0 = blk0.bits;
+        const __global uchar * qh0 = ql0 + 128;
+        const __global char * scales0 = blk0.scales;
+        const float d0 = blk0.d;
+        const dense_q6 blk1 = dense_q6_at(weights, (size_t)(v1 ? row0 + 1 : row0) * blocks + b, layout);
+        const __global uchar * ql1 = blk1.bits;
+        const __global uchar * qh1 = ql1 + 128;
+        const __global char * scales1 = blk1.scales;
+        const float d1 = blk1.d;
         #pragma unroll
         for (int g = 0; g < 2; ++g) {
             const int4 qhA = convert_int4(vload4(0, qh0 + g * 32 + within));
@@ -5447,7 +5476,8 @@ __kernel void matvec_q4k_decode_sg8_batch_t8_r2(
         const int cols,
         const int rows,
         const int x_start,
-        const int out_start) {
+        const int out_start,
+        const int layout) {
     const int x_offset = x_start + (int) get_global_id(1) * 8;
     const int out_offset = out_start + (int) get_global_id(1) * 8;
     const int gid = (int) get_global_id(0);
@@ -5458,8 +5488,8 @@ __kernel void matvec_q4k_decode_sg8_batch_t8_r2(
     const int within = lane * 4;
     const int blocks = cols >> 8;
     const bool v1 = row0 + 1 < rows;
-    const __global uchar * base0 = weights + (size_t) (row0 + 0) * blocks * 144;
-    const __global uchar * base1 = v1 ? weights + (size_t) (row0 + 1) * blocks * 144 : base0;
+    const __global uchar * base0 = q4_row(weights, row0 + 0, blocks, layout);
+    const __global uchar * base1 = v1 ? q4_row(weights, row0 + 1, blocks, layout) : base0;
     float s0[8];
     float s1[8];
     #pragma unroll
@@ -5468,8 +5498,8 @@ __kernel void matvec_q4k_decode_sg8_batch_t8_r2(
         s1[t] = 0.0f;
     }
     for (int b = 0; b < blocks; ++b) {
-        const __global uchar * blk0 = base0 + b * 144;
-        const __global uchar * blk1 = base1 + b * 144;
+        const __global uchar * blk0 = base0 + b * (layout ? 576 : 144);
+        const __global uchar * blk1 = base1 + b * (layout ? 576 : 144);
         const float d0 = (float) vload_half(0, (const __global half *) blk0);
         const float dm0 = (float) vload_half(0, (const __global half *) (blk0 + 2));
         const float d1 = (float) vload_half(0, (const __global half *) blk1);
@@ -5518,7 +5548,8 @@ __kernel void matvec_q6k_decode_sg8_batch_t8_r2(
         const int cols,
         const int rows,
         const int x_start,
-        const int out_start) {
+        const int out_start,
+        const int layout) {
     const int x_offset = x_start + (int) get_global_id(1) * 8;
     const int out_offset = out_start + (int) get_global_id(1) * 8;
     const int gid = (int) get_global_id(0);
@@ -5529,8 +5560,6 @@ __kernel void matvec_q6k_decode_sg8_batch_t8_r2(
     const int within = lane * 4;
     const int blocks = cols >> 8;
     const bool v1 = row0 + 1 < rows;
-    const __global uchar * base0 = weights + (size_t) (row0 + 0) * blocks * 210;
-    const __global uchar * base1 = v1 ? weights + (size_t) (row0 + 1) * blocks * 210 : base0;
     float s0[8];
     float s1[8];
     #pragma unroll
@@ -5539,16 +5568,16 @@ __kernel void matvec_q6k_decode_sg8_batch_t8_r2(
         s1[t] = 0.0f;
     }
     for (int b = 0; b < blocks; ++b) {
-        const __global uchar * blk0 = base0 + b * 210;
-        const __global uchar * blk1 = base1 + b * 210;
-        const __global uchar * ql0 = blk0;
-        const __global uchar * qh0 = blk0 + 128;
-        const __global char * scales0 = (const __global char *) (blk0 + 192);
-        const float d0 = (float) vload_half(0, (const __global half *) (blk0 + 208));
-        const __global uchar * ql1 = blk1;
-        const __global uchar * qh1 = blk1 + 128;
-        const __global char * scales1 = (const __global char *) (blk1 + 192);
-        const float d1 = (float) vload_half(0, (const __global half *) (blk1 + 208));
+        const dense_q6 blk0 = dense_q6_at(weights, (size_t)row0 * blocks + b, layout);
+        const __global uchar * ql0 = blk0.bits;
+        const __global uchar * qh0 = ql0 + 128;
+        const __global char * scales0 = blk0.scales;
+        const float d0 = blk0.d;
+        const dense_q6 blk1 = dense_q6_at(weights, (size_t)(v1 ? row0 + 1 : row0) * blocks + b, layout);
+        const __global uchar * ql1 = blk1.bits;
+        const __global uchar * qh1 = ql1 + 128;
+        const __global char * scales1 = blk1.scales;
+        const float d1 = blk1.d;
         #pragma unroll
         for (int g = 0; g < 2; ++g) {
             const int4 qhA = convert_int4(vload4(0, qh0 + g * 32 + within));
@@ -7720,20 +7749,41 @@ __kernel void softcap_f32(
     }
 }
 
-// Each lane starts at token zero to match the host's strict comparison,
-// including its handling of NaN in the first logit.
+// Mirror Sampler::argmax_row: finite logits only, lowest token on ties,
+// token 0 for an entirely invalid row. -1 denotes a lane without a candidate.
+__attribute__((reqd_work_group_size(64, 1, 1)))
 __kernel void greedy_candidates(__global const float * logits, int vocab,
                                 __global int * candidates) {
-    int best = 0;
-    float score = logits[0];
+    const size_t row = get_global_id(1);
+    const int lane = get_local_id(0);
+    logits += row * vocab;
+    int best = -1;
+    float score = -INFINITY;
     for (size_t i = get_global_id(0); i < (size_t)vocab; i += get_global_size(0)) {
-        float value = logits[i];
-        if (value > score) {
+        const float value = logits[i];
+        if ((as_uint(value) & 0x7fffffffu) < 0x7f800000u && value > score) {
             score = value;
             best = (int)i;
         }
     }
-    candidates[get_global_id(0)] = best;
+    __local int indices[64];
+    __local float scores[64];
+    indices[lane] = best;
+    scores[lane] = score;
+    for (int step = 32; step > 0; step >>= 1) {
+        barrier(CLK_LOCAL_MEM_FENCE);
+        if (lane < step) {
+            const float other = scores[lane + step];
+            const int next = indices[lane + step];
+            if (other > score || (other == score && next < best)) {
+                score = other;
+                best = next;
+                scores[lane] = score;
+                indices[lane] = best;
+            }
+        }
+    }
+    if (lane == 0) candidates[row * get_num_groups(0) + get_group_id(0)] = best;
 }
 
 // LFM2 causal depthwise short convolution. bcx holds [token][b|c|x] with
@@ -8012,15 +8062,18 @@ __kernel void mamba3_gate_silu(
 }
 
 __kernel void greedy_winner(__global const float * logits,
-                            __global const int * candidates, int count,
+                            __global const int * candidates, int count, int vocab,
                             __global int * token) {
-    int best = 0;
+    const size_t row = get_global_id(0);
+    logits += row * vocab;
+    candidates += row * count;
+    int best = -1;
     for (int i = 0; i < count; ++i) {
-        int next = candidates[i];
-        if (logits[next] > logits[best] ||
-            (logits[next] == logits[best] && next < best)) best = next;
+        const int next = candidates[i];
+        if (next >= 0 && (best < 0 || logits[next] > logits[best] ||
+            (logits[next] == logits[best] && next < best))) best = next;
     }
-    token[0] = best;
+    token[row] = max(best, 0);
 }
 
 // Copy a contiguous float range between two buffers. Used by the DFlash KV

@@ -38,6 +38,9 @@ public:
     int64_t context() const;
     int64_t draftTokens() const;
     bool opencl() const;
+    bool denseVerification() const;
+    bool packedQ6() const;
+    bool interleavedQ4() const;
 
 private:
     struct Impl;

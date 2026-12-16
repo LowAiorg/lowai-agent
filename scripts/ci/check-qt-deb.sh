@@ -20,6 +20,7 @@ test -s "$work/root/usr/share/doc/genesys-da/SDD-MAESTRO.md"
 test -s "$work/root/usr/share/doc/genesys-da/SDD-PENDIENTES.md"
 test -s "$work/root/usr/share/doc/genesys-da/REGISTRO-HISTORICO.md"
 test -s "$work/root/usr/share/doc/genesys-da/SMOLLM3-OPENCL.md"
+test -s "$work/root/usr/share/doc/genesys-da/DEEPSEEK-V2.md"
 test -s "$work/root/usr/share/doc/genesys-da/inference-engine/LICENSE"
 test -s "$work/root/usr/share/doc/genesys-da/inference-engine/ORIGIN"
 test -s "$work/root/usr/share/doc/genesys-da/LICENSE-llama.cpp"
@@ -35,6 +36,7 @@ export GENESYS_HOME="$work/data"
 export GENESYS_QT_HOME="$work/qt-data"
 unset GENESYS_CPP_MODEL GENESYS_BACKEND GENESYS_MODEL_DOWNLOADER GENESYS_ENGINE
 "$bin/genesys-da-model-download" --list >"$work/catalog.json"
+grep -q 'deepseek-coder-v2-lite' "$work/catalog.json"
 grep -q 'qwen2.5' "$work/catalog.json"
 for engine in genesys-da-engine-cpp genesys-da-inference-engine; do
     if "$bin/$engine" >"$work/engine.json"; then

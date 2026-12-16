@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(genesys_da_qt VERSION 0.1.12 LANGUAGES C CXX)
+project(genesys_da_qt VERSION 0.1.13 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -38,7 +38,7 @@ install(FILES ../memvid-agent-core/llama-cpp-turboquant/LICENSE
 install(TARGETS genesys-da-qt genesys-da-dictate RUNTIME DESTINATION bin)
 install(FILES assets/genesys-avatar-found.png DESTINATION share/genesys-da RENAME genesys-da.png)
 install(FILES ../docs/SDD-MAESTRO.md ../docs/SDD-PENDIENTES.md
-    ../docs/REGISTRO-HISTORICO.md ../docs/SMOLLM3-OPENCL.md ../LICENSE
+    ../docs/REGISTRO-HISTORICO.md ../docs/SMOLLM3-OPENCL.md ../docs/DEEPSEEK-V2.md ../LICENSE
     DESTINATION share/doc/genesys-da)
 install(DIRECTORY ../docs/evidencias DESTINATION share/doc/genesys-da)
 if(BUILD_TESTING)
@@ -99,6 +99,13 @@ if(BUILD_TESTING)
         add_test(NAME inference-engine-rewind-matrix COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/rewind_matrix.py"
             $<TARGET_FILE:genesys-da-inference-engine>)
+        foreach(backend cpu opencl_gen9)
+            add_test(NAME inference-deepseek-v2-${backend} COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/deepseek_v2.py"
+                $<TARGET_FILE:genesys-da-inference-engine> --backend ${backend})
+            set_tests_properties(inference-deepseek-v2-${backend} PROPERTIES
+                SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
+        endforeach()
         add_test(NAME inference-engine-speculative COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/speculative.py"
             $<TARGET_FILE:genesys-da-inference-engine>)

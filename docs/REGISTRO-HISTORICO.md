@@ -3,7 +3,8 @@
 Este archivo conserva las matrices de la migración y el índice de pruebas de
 diciembre de 2026. Las cifras, cantidades de modelos y estados de cada campaña
 corresponden a su fecha. El catálogo incorporó LFM2.5-230M después de la serie
-original de 22 modelos. Las pruebas antiguas no certifican el motor actual.
+original de 22 modelos y DeepSeek-Coder-V2-Lite como modelo 24 el 16
+de diciembre. Las pruebas antiguas no certifican el motor actual.
 
 La [especificación de latencia](SDD-MAESTRO.md) define las pruebas actuales.
 El manifiesto de verificación del 8 de diciembre conserva los resultados
@@ -79,6 +80,7 @@ en el [catálogo](../memvid-agent-core/src/models_catalog.json).
 | `llama-3.2-1b` | `1d0e9419ec4e` | T3 CPU automatizado; hash exacto; repite el primer turno en el smoke | T3 CPU sí; T4 pendiente | HF: no declarada |
 | `llama-3.2-3b` | `6c99cc00ae91` | T3 CPU automatizado; smoke exacto CPU; CUDA OOM a 2 capas | T3 CPU sí; T4 OOM controlado | HF: Llama 3.2 |
 | `minicpm3-4b` | `64913247e927` | T3 CPU automatizado; hash exacto | T3 CPU sí; T4 pendiente | HF: no declarada |
+| `deepseek-coder-v2-lite` | `603bd3f8a028` | 16 de diciembre, plantilla del GGUF | [CPU y OpenCL híbrido verificados](DEEPSEEK-V2.md) | HF: other (revisar) |
 | `deepseek-coder-6.7b` | `92da6238854f` | `auto` falla por plantilla ausente; `manual:deepseek` genera pero introduce U+FFFD en el código | No apto aún; corrupción UTF-8 en `code` | HF: other (revisar) |
 | `qwen2.5-coder-7b` | `1664fccab734` | T3 CPU automatizado; hash exacto | T3 CPU sí; T4 pendiente | HF: Apache-2.0 |
 | `qwen3-8b` | `d98cdcbd03e1` | T3 con marcadores `<think>` visibles; hash exacto | No apto aún; requiere manejo de razonamiento | HF: Apache-2.0 |
@@ -111,6 +113,7 @@ Metadatos registrados el 6 de diciembre de 2026. Para cada peso rige la licencia
 | `llama-3.2-1b` | Llama-3.2-1B-Instruct | No declarada | [Abrir](https://huggingface.co/hugging-quants/Llama-3.2-1B-Instruct-Q4_K_M-GGUF) | Pendiente; revisar términos |
 | `llama-3.2-3b` | Llama-3.2-3B-Instruct | Llama 3.2 | [Abrir](https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-GGUF) | Pendiente de confirmar uso/redistribución |
 | `minicpm3-4b` | MiniCPM3-4B | No declarada | [Abrir](https://huggingface.co/openbmb/MiniCPM3-4B-GGUF) | Pendiente; revisar términos |
+| `deepseek-coder-v2-lite` | DeepSeek-Coder-V2-Lite-Instruct | other (revisar) | [Abrir](https://huggingface.co/lmstudio-community/DeepSeek-Coder-V2-Lite-Instruct-GGUF) | Revisar deepseek-license antes de redistribuir |
 | `deepseek-coder-6.7b` | DeepSeek-Coder-6.7B-Instruct | other (revisar) | [Abrir](https://huggingface.co/TheBloke/deepseek-coder-6.7B-instruct-GGUF) | Pendiente; revisar términos |
 | `qwen2.5-coder-7b` | Qwen2.5-Coder-7B-Instruct | Apache-2.0 | [Abrir](https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF) | Pendiente de confirmar uso/redistribución |
 | `qwen3-8b` | Qwen3-8B-Instruct | Apache-2.0 | [Abrir](https://huggingface.co/Qwen/Qwen3-8B-GGUF) | Pendiente de confirmar uso/redistribución |

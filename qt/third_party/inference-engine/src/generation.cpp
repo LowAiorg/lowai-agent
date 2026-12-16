@@ -51,14 +51,22 @@ GenerationResult GenerationSession::generate(const GenerationRequest & request) 
     if (!request.stop_strings.empty() && !config_.token_text) {
         throw UsageError("stop strings require an incremental token decoder");
     }
-    if (config_.use_greedy_token && request.logits_filter) {
+    const auto & params = request.sampler;
+    const bool greedy = config_.use_greedy_token ||
+        (request.use_greedy_token && params.temperature == 0.0 &&
+         params.repeat_penalty == 1.0 && params.presence_penalty == 0.0 &&
+         params.frequency_penalty == 0.0 && params.logit_bias.empty() &&
+         !request.logits_filter && !request.keep_prompt_logits && !request.include_logits &&
+         !request.include_top_k && !request.logprobs && request.top_logprobs == 0 &&
+         request.prompt_rows == LogitRows::last);
+    if (greedy && request.logits_filter) {
         throw UsageError("logits_filter is not available with GPU greedy projection");
     }
     if (request.top_logprobs < 0) {
         throw UsageError("top_logprobs must be non-negative");
     }
     const bool want_logprobs = request.logprobs || request.top_logprobs > 0;
-    if (want_logprobs && config_.use_greedy_token) {
+    if (want_logprobs && greedy) {
         throw UsageError("logprobs are not available with GPU greedy projection");
     }
     const int64_t prompt_count = static_cast<int64_t>(request.prompt_tokens.size());
@@ -94,7 +102,7 @@ GenerationResult GenerationSession::generate(const GenerationRequest & request) 
     }
 
     int32_t selected_token = 0;
-    int32_t * selection = config_.use_greedy_token ? &selected_token : nullptr;
+    int32_t * selection = greedy ? &selected_token : nullptr;
 
     const double prefill_started = static_cast<double>(monotonic_ns()) / 1e9;
     std::vector<float> prompt_logits;
@@ -149,7 +157,7 @@ GenerationResult GenerationSession::generate(const GenerationRequest & request) 
 
     // Decode always consumes one row. Projecting `all` during prefill keeps the
     // last row here so no backend-specific row arithmetic leaks into callers.
-    if (!config_.use_greedy_token) {
+    if (!greedy) {
         if (static_cast<int64_t>(logits.size()) < vocab) {
             throw UnsupportedOperationError("prefill did not return a logits row");
         }
@@ -184,14 +192,15 @@ GenerationResult GenerationSession::generate(const GenerationRequest & request) 
     for (int64_t step = 0; step < request.max_new_tokens; ++step) {
         const float * sampling_row = logits.data();
         std::vector<float> filtered;
-        if (!config_.use_greedy_token && request.logits_filter) {
+        if (!greedy && request.logits_filter) {
             filtered = logits;
             request.logits_filter(filtered, result.generated_tokens);
             sampling_row = filtered.data();
         }
-        const int32_t token =
-            config_.use_greedy_token ? selected_token
-                                     : sampler_.sample(sampling_row, vocab, history);
+        const int32_t forced = request.forced_token ? request.forced_token(result.generated_tokens) : -1;
+        if (forced >= vocab) throw UsageError("forced token outside the vocabulary");
+        const int32_t token = forced >= 0 ? forced :
+            (greedy ? selected_token : sampler_.sample(sampling_row, vocab, history));
 
         const bool is_stop =
             std::find(request.stop_ids.begin(), request.stop_ids.end(), token) !=
@@ -220,10 +229,10 @@ GenerationResult GenerationSession::generate(const GenerationRequest & request) 
                 step_result.top_logprobs.emplace_back(entry.token, entry.logprob);
             }
         }
-        if (!config_.use_greedy_token && request.include_logits) {
+        if (!greedy && request.include_logits) {
             step_result.logits.assign(logits.begin(), logits.end());
         }
-        if (!config_.use_greedy_token && request.include_top_k) {
+        if (!greedy && request.include_top_k) {
             step_result.top_k = top_k_row(logits.data(), vocab, request.top_k);
         }
         step_result.seconds = step_seconds;
