@@ -27,8 +27,8 @@ chmod 755 "$bin_dir/genesys-da"
 cat > "$apps_dir/genesys-da.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Genesys Desktop Agent
-Comment=Asistente local con motor inference-engine
+Name=LowAI Agent
+Comment=Agente local de IA con motor inference-engine
 Exec="$bin_dir/genesys-da"
 Icon=$prefix/share/genesys-da/genesys-da.png
 Terminal=false

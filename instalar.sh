@@ -11,8 +11,8 @@ escaped=${escaped//\`/\\\`}
 cat > "$app_dir/genesys-da.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Genesys Desktop Agent
-Comment=Asistente local con inferencia en C++
+Name=LowAI Agent
+Comment=Agente local de IA con inferencia y memoria privadas
 Exec="$escaped/iniciar.sh"
 Icon=$escaped/qt/assets/genesys-avatar-found.png
 Terminal=false
