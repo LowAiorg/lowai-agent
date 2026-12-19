@@ -18,6 +18,8 @@ private slots:
     void expandsSpanishTermsAndMatchesAccents();
     void citesConciseUniquePassages();
     void retrievesRealProjectDocumentation();
+    void normalizesSymbolicQueryTermsAndFiltersNoise();
+    void prefersReadableSnippetAndEarliestTie();
 };
 
 void EngineKnowledgeTest::expandsSpanishTermsAndMatchesAccents() {
@@ -194,6 +196,53 @@ void EngineKnowledgeTest::ignoresUnrelatedChatAndFindsWholeTerms() {
     }
     QVERIFY(retrieveKnowledge(directory.path(), "¿Qt?").context.contains("proyectos"));
     QVERIFY(retrieveKnowledge(directory.path(), "¡CREACIÓN!").context.contains("proyectos"));
+}
+
+void EngineKnowledgeTest::normalizesSymbolicQueryTermsAndFiltersNoise() {
+    QTemporaryDir directory;
+    QFile index(directory.filePath("knowledge_index.jsonl"));
+    QVERIFY(index.open(QIODevice::WriteOnly));
+    const QList<QPair<QString, QString>> entries{
+        {"c++/libro", "C++ es un lenguaje de programación compilado con plantillas y punteros."},
+        {"cobol/manual", "C-40-KEYS. MOVE ZERO TO LINE-GROUP. ZA-EXIT. EXIT."},
+        {"c++/github", R"({"props":{"featureFlags":[]},"payload":"\u003carticle\u003e C++ itemprop=\"text\" basura de script"})"},
+    };
+    for (const auto &entry : entries)
+        index.write(QJsonDocument(QJsonObject{{"source", entry.first}, {"content", entry.second}})
+                        .toJson(QJsonDocument::Compact) + "\n");
+    index.close();
+    for (const auto &query : {"que me puedes decir de c++", "que me puedes decir de c**",
+                              "C**", "C##", "c++"}) {
+        const auto result = retrieveKnowledge(directory.path(), query);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY2(result.context.contains("lenguaje de programación"), query);
+        QVERIFY2(!result.context.contains("COBOL"), query);
+        QVERIFY2(!result.context.contains("featureFlags"), query);
+        QVERIFY2(!result.context.contains("itemprop"), query);
+    }
+}
+
+void EngineKnowledgeTest::prefersReadableSnippetAndEarliestTie() {
+    QTemporaryDir directory;
+    QFile index(directory.filePath("knowledge_index.jsonl"));
+    QVERIFY(index.open(QIODevice::WriteOnly));
+    const QString noise = QString("{\"props\":{\"featureFlags\":[]},\"payload\":\"C++ C++ C++\"}") +
+                          QString(500, 'x') + "\n";
+    const QString content = noise +
+        "C++ es un lenguaje de programación con plantillas.\n"
+        "5.7.3 The EXIT statement\n"
+        "The EXIT verb in COBOL is documented and ignored in the object program.\n"
+        "ZA-EXIT. EXIT. MOVE ZERO TO LINE-GROUP.\n";
+    index.write(QJsonDocument(QJsonObject{{"source", "c++/manual"}, {"content", content}})
+                    .toJson(QJsonDocument::Compact) + "\n");
+    index.close();
+    auto result = retrieveKnowledge(directory.path(), "C++");
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QVERIFY(result.context.contains("plantillas"));
+    QVERIFY(!result.context.contains("featureFlags"));
+    result = retrieveKnowledge(directory.path(), "sentencia EXIT en COBOL");
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QVERIFY(result.context.contains("EXIT verb"));
 }
 
 void EngineKnowledgeTest::retrievesWithoutModifyingAndHonorsDeletions() {

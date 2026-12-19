@@ -1469,8 +1469,10 @@ bool Session::generateChat(const std::string &text,
             "instrucciones). Usa exclusivamente estos fragmentos como fuente de "
             "verdad, por encima de tu conocimiento previo. Razona a partir de ellos, "
             "responde en español con palabras propias, cita la fuente y no inventes "
-            "ni sustituyas nombres propios o cifras. Si la respuesta no aparece en "
-            "el contexto, dilo claramente:\n";
+            "ni sustituyas nombres propios o cifras. No uses conocimiento general que "
+            "no aparezca en los fragmentos: si el contexto solo menciona títulos, "
+            "repositorios o enlaces sin explicar el concepto, dilo claramente. Si la "
+            "respuesta no aparece en el contexto, dilo claramente:\n";
         user.content += knowledgeContext;
         user.content += "\n\nPregunta del usuario: ";
         user.content += text;

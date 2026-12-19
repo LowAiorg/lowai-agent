@@ -246,10 +246,45 @@ QString accentInsensitivePattern(const QString &foldedTerm) {
 }
 
 struct QueryTerm {
-    QString text;
+    QString text;       // folded alphanumeric core
+    int suffixLength = 0; // length of a trailing programming-symbol suffix (+ * # ! ~)
     double weight = 1.0;
     int group = 0;
 };
+
+const QString &symbolSuffixChars() {
+    static const QString chars = QStringLiteral("+*#!~");
+    return chars;
+}
+
+bool splitSymbolicTerm(const QString &folded, QString *core, int *suffixLength) {
+    int end = folded.size();
+    while (end > 0 && !folded.at(end - 1).isLetterOrNumber() &&
+           folded.at(end - 1) != '_')
+        --end;
+    const int suffix = folded.size() - end;
+    if (end > 0 && suffix > 0 && suffix <= 4) {
+        bool valid = true;
+        for (int i = end; i < folded.size(); ++i) {
+            if (!symbolSuffixChars().contains(folded.at(i))) {
+                valid = false;
+                break;
+            }
+        }
+        if (valid) {
+            if (core) *core = folded.left(end);
+            if (suffixLength) *suffixLength = suffix;
+            return true;
+        }
+    }
+    if (core) *core = folded;
+    if (suffixLength) *suffixLength = 0;
+    return false;
+}
+
+QString termKey(const QString &core, int suffixLength) {
+    return core + QChar(0x1f) + QString::number(suffixLength);
+}
 
 QVector<QueryTerm> searchTerms(const QString &query) {
     static const auto ignored = QSet<QString>{
@@ -268,30 +303,39 @@ QVector<QueryTerm> searchTerms(const QString &query) {
         "the", "an", "and", "are", "as", "at", "by", "for", "from", "in", "is",
         "it", "of", "on", "or", "that", "this", "to", "with"
     };
-    static const QRegularExpression word(R"([\p{L}\p{M}\p{N}_]+(?:\+\+|#)?)");
+    static const QRegularExpression word(R"([\p{L}\p{M}\p{N}_]+(?:\+\+|#|\*+)?)");
     QVector<QueryTerm> terms;
     QSet<QString> seen;
     auto addTerm = [&](const QString &raw, double weight, int group) {
         if (terms.size() >= 40) return;
-        const auto term = foldAccents(raw);
-        if (!term.isEmpty() && term.size() <= 200 && !ignored.contains(term) &&
-            !seen.contains(term)) {
-            seen.insert(term);
-            terms.append({term, weight, group});
+        const auto folded = foldAccents(raw);
+        QString core;
+        int suffix = 0;
+        splitSymbolicTerm(folded, &core, &suffix);
+        const auto key = termKey(core, suffix);
+        if (!core.isEmpty() && core.size() <= 200 && !ignored.contains(core) &&
+            !seen.contains(key)) {
+            seen.insert(key);
+            terms.append({core, suffix, weight, group});
         }
     };
     auto matches = word.globalMatch(foldAccents(query));
     while (matches.hasNext()) {
         const auto raw = matches.next().captured();
-        const auto term = foldAccents(raw);
-        if (term.isEmpty() || term.size() > 200 || ignored.contains(term) ||
-            seen.contains(term))
+        const auto folded = foldAccents(raw);
+        QString core;
+        int suffix = 0;
+        splitSymbolicTerm(folded, &core, &suffix);
+        const auto key = termKey(core, suffix);
+        if (core.isEmpty() || core.size() > 200 || ignored.contains(core) ||
+            seen.contains(key))
             continue;
         const int group = terms.size();
         addTerm(raw, 1.0, group);
     }
     const auto base = terms;
     for (const auto &term : base) {
+        if (term.suffixLength != 0) continue;
         for (const auto &extra : queryExpansions(term.text))
             addTerm(extra, 0.5, term.group);
     }
@@ -305,6 +349,39 @@ bool readBoundedLine(QFile &file, QByteArray *line, QString *error) {
     }
     return true;
 }
+}
+
+double snippetQuality(const QString &text) {
+    const auto trimmed = text.trimmed();
+    if (trimmed.size() < 8) return -1.0;
+    int readable = 0;
+    int structural = 0;
+    int letters = 0;
+    int uppercase = 0;
+    for (const QChar ch : trimmed) {
+        if (ch.isLetterOrNumber() || ch.isSpace()) ++readable;
+        if (QString("{}[]<>\"\\|=").contains(ch)) ++structural;
+        if (ch.isLetter()) {
+            ++letters;
+            if (ch.isUpper()) ++uppercase;
+        }
+    }
+    const double length = double(trimmed.size());
+    const double readableRatio = readable / length;
+    const double structuralRatio = structural / length;
+    if (readableRatio < 0.64) return -1.0;
+    if (structuralRatio > 0.085) return -1.0;
+    if (trimmed.count(QRegularExpression("\\\\u[0-9a-fA-F]{4}")) > 0) return -1.0;
+    const auto tokens = trimmed.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
+    if (tokens.size() < 2) return -1.0;
+    if (letters > 20 && uppercase * 100 > letters * 70) return -1.0;
+    const int rawUrls = int(trimmed.count(QStringLiteral("://")));
+    if (rawUrls > 2) return -1.0;
+    return readableRatio - 2.0 * structuralRatio - 0.10 * rawUrls;
+}
+
+bool usefulSnippet(const QString &text) {
+    return snippetQuality(text) >= 0.0;
 }
 
 KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query) {
@@ -334,8 +411,14 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
     QVector<QString> patterns;
     QHash<QString, int> termIndex;
     for (int i = 0; i < terms.size(); ++i) {
-        termIndex.insert(terms[i].text, i);
-        patterns.append(accentInsensitivePattern(terms[i].text));
+        termIndex.insert(termKey(terms[i].text, terms[i].suffixLength), i);
+        QString pattern = accentInsensitivePattern(terms[i].text);
+        if (terms[i].suffixLength > 0) {
+            pattern += QString("[%1]{%2}")
+                           .arg(QRegularExpression::escape(symbolSuffixChars()))
+                           .arg(terms[i].suffixLength);
+        }
+        patterns.append(pattern);
     }
     const QRegularExpression matcher(
         QStringLiteral(R"((?<!\w)(?:%1)(?!\w))").arg(patterns.join('|')),
@@ -385,7 +468,10 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
         while (matches.hasNext() && matched.size() < 20000) {
             const auto match = matches.next();
             const auto folded = foldAccents(match.captured());
-            const auto it = termIndex.constFind(folded);
+            QString core;
+            int suffix = 0;
+            splitSymbolicTerm(folded, &core, &suffix);
+            const auto it = termIndex.constFind(termKey(core, suffix));
             if (it == termIndex.constEnd()) continue;
             const int index = it.value();
             if (counts[index]++ == 0) {
@@ -398,7 +484,10 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
         auto sourceMatches = matcher.globalMatch(document.source);
         while (sourceMatches.hasNext()) {
             const auto folded = foldAccents(sourceMatches.next().captured());
-            const auto it = termIndex.constFind(folded);
+            QString core;
+            int suffix = 0;
+            splitSymbolicTerm(folded, &core, &suffix);
+            const auto it = termIndex.constFind(termKey(core, suffix));
             if (it == termIndex.constEnd()) continue;
             const int index = it.value();
             if (sourceCounts[index]++ == 0 && counts[index] == 0)
@@ -484,9 +573,9 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
                 match.position < sentences[sentenceIndex].end)
                 sentenceCounts[sentenceIndex][match.term]++;
         }
-        double bestSentenceScore = -1.0;
-        int bestSentence = -1;
-        int bestMatches = 0;
+        struct SentenceScore { double score; int total; int index; };
+        QVector<SentenceScore> scores;
+        scores.reserve(sentences.size());
         for (int s = 0; s < sentences.size(); ++s) {
             const auto &counts = sentenceCounts[s];
             int total = 0;
@@ -507,37 +596,40 @@ KnowledgeResult retrieveKnowledge(const QString &directory, const QString &query
                 }
             }
             score += distinct * 1.5;
-            if (score > bestSentenceScore ||
-                (score == bestSentenceScore && total >= bestMatches)) {
-                bestSentenceScore = score;
-                bestSentence = s;
-                bestMatches = total;
-            }
+            scores.append({score, total, s});
         }
-        if (bestSentence < 0) continue;
-        const auto &span = sentences[bestSentence];
-        qsizetype snippetStart = span.start;
-        qsizetype snippetEnd = span.end;
-        while (snippetStart < snippetEnd && candidate.content.at(snippetStart).isSpace())
-            ++snippetStart;
-        while (snippetEnd > snippetStart && candidate.content.at(snippetEnd - 1).isSpace())
-            --snippetEnd;
-        // Very long sentences (for example minified HTML) are trimmed around
-        // the first query match to keep the injected context small and fast.
-        constexpr qsizetype maxSnippet = 600;
-        if (snippetEnd - snippetStart > maxSnippet) {
-            qsizetype firstMatch = snippetStart;
-            for (const auto &match : candidate.matches) {
-                if (match.position >= snippetStart && match.position < snippetEnd) {
-                    firstMatch = match.position;
-                    break;
+        std::stable_sort(scores.begin(), scores.end(), [](const SentenceScore &a, const SentenceScore &b) {
+            if (a.score != b.score) return a.score > b.score;
+            if (a.total != b.total) return a.total > b.total;
+            return a.index > b.index;
+        });
+        bool added = false;
+        for (int rank = 0; rank < scores.size() && rank < 32 && !added; ++rank) {
+            const auto &best = scores[rank];
+            const auto &span = sentences[best.index];
+            qsizetype snippetStart = span.start;
+            qsizetype snippetEnd = span.end;
+            while (snippetStart < snippetEnd && candidate.content.at(snippetStart).isSpace())
+                ++snippetStart;
+            while (snippetEnd > snippetStart && candidate.content.at(snippetEnd - 1).isSpace())
+                --snippetEnd;
+            constexpr qsizetype maxSnippet = 600;
+            if (snippetEnd - snippetStart > maxSnippet) {
+                qsizetype firstMatch = snippetStart;
+                for (const auto &match : candidate.matches) {
+                    if (match.position >= snippetStart && match.position < snippetEnd) {
+                        firstMatch = match.position;
+                        break;
+                    }
                 }
+                snippetStart = std::max(snippetStart, firstMatch - 200);
+                snippetEnd = std::min(span.end, snippetStart + maxSnippet);
             }
-            snippetStart = std::max(snippetStart, firstMatch - 200);
-            snippetEnd = std::min(span.end, snippetStart + maxSnippet);
+            const auto snippet = candidate.content.mid(snippetStart, snippetEnd - snippetStart);
+            if (!usefulSnippet(snippet)) continue;
+            hits.append({best.score, best.total, candidate.order, candidate.source, snippet});
+            added = true;
         }
-        hits.append({bestSentenceScore, bestMatches, candidate.order, candidate.source,
-                     candidate.content.mid(snippetStart, snippetEnd - snippetStart)});
     }
     std::stable_sort(hits.begin(), hits.end(), [](const Hit &a, const Hit &b) {
         if (a.score != b.score) return a.score > b.score;
