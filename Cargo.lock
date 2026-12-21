@@ -904,6 +904,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "genesys-da-backend"
+version = "0.1.21"
+dependencies = [
+ "anyhow",
+ "aten-ia",
+ "chrono",
+ "libc",
+ "regex",
+ "serde_json",
+]
+
+[[package]]
 name = "getrandom"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1260,18 +1272,6 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "genesys-da-backend"
-version = "0.1.21"
-dependencies = [
- "anyhow",
- "aten-ia",
- "chrono",
- "libc",
- "regex",
- "serde_json",
 ]
 
 [[package]]

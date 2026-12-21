@@ -1,4 +1,3 @@
-
 <div align="center">
 
 # LowAI Agent
@@ -324,9 +323,38 @@ flowchart TD
 
 ## Inicio rápido
 
+### Dependencias de instalación · Ubuntu 26.04 LTS
+
+En una instalación limpia y actualizada de Ubuntu 26.04 LTS, ejecuta el siguiente bloque para preparar el entorno de compilación de LowAI Agent. Incluye las herramientas de C++, Qt 6, Rust, OpenMP, OpenCL, Python y voz, así como las bibliotecas de desarrollo necesarias.
+
+```bash
+sudo add-apt-repository -y universe && \
+sudo apt update && \
+sudo apt install -y \
+  build-essential gcc g++ clang libclang-dev \
+  cmake ninja-build make pkg-config \
+  git curl wget unzip ca-certificates \
+  qt6-base-dev qt6-base-dev-tools \
+  libicu-dev libzstd-dev zlib1g-dev \
+  libssl-dev libsqlite3-dev \
+  libomp-dev libopenblas-dev \
+  ocl-icd-opencl-dev opencl-headers clinfo \
+  libgl-dev libegl-dev libvulkan-dev \
+  python3 python3-dev python3-pip python3-venv \
+  libasound2-dev portaudio19-dev ffmpeg \
+  rustup && \
+rustup toolchain install 1.100.0 --component rustfmt && \
+rustup default 1.100.0
+```
+
+> [!NOTE]
+> La instalación de estas dependencias se ha comprobado en Ubuntu 26.04 LTS con Qt 6.10.2 y Rust 1.100.0. El proyecto requiere Qt 6.4 o superior y fija la versión de Rust en `rust-toolchain.toml`.
+>
+> Los paquetes OpenCL de desarrollo no sustituyen al controlador de la GPU. Para utilizar la aceleración OpenCL, instala el controlador compatible con tu hardware y comprueba su detección con `clinfo -l`. CUDA requiere dependencias adicionales y es opcional.
+
 ### Instalación local
 
-La instalación se realiza en el entorno del usuario, sin necesidad de `sudo`.
+Una vez instaladas las dependencias del sistema, ejecuta el siguiente comando desde la raíz del repositorio. La aplicación se instala en el entorno del usuario, sin necesidad de `sudo`.
 
 ```bash
 ./instalar-qt-inference-engine.sh
@@ -380,7 +408,7 @@ Instalación opcional del sistema de voz basado en Vosk.
 | Componente | Tecnología |
 | :--- | :--- |
 | Distribución objetivo | Ubuntu |
-| Instalación local | Sin sudo |
+| Instalación local | Sin sudo, una vez instaladas las dependencias del sistema |
 | Empaquetado | CPack |
 | Formato de distribución | `.deb` |
 | Compilaciones | Portable / AVX2 / CUDA |
